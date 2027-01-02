@@ -16,7 +16,7 @@ use pretty_assertions::assert_eq;
 use tddy_connectrpc::connect_router;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+use tddy_daemon_rpc::test_util::{test_service_with_tools, TestDaemon};
 use tddy_rpc::{MultiRpcService, Request, RpcBridge};
 use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
 use tddy_service::proto::session_agents_svc::{
@@ -35,10 +35,11 @@ async fn the_roster_stream_over_daemon_http_yields_the_roster_the_daemon_holds()
     write_agent_defs(sessions.path(), &[("linter", "")]);
     let session_id = "1780828020298-remote-roster";
     write_managed_session(sessions.path(), session_id);
-    let daemon = test_service(
+    let daemon = test_service_with_tools(
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_session_lifecycle_testing::a_host_assembly(),
+        tddy_tool_engine::session_tools(),
     );
     let agent_id = agent_id_for(&daemon, "linter").await;
     let daemon_instance_id = local_daemon_instance_id(&daemon).await;

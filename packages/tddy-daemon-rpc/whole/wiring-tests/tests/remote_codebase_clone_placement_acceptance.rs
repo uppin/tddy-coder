@@ -190,7 +190,7 @@ async fn a_codebase_host_with_a_conversation_change() -> ACodebaseHost {
     let host = a_daemon(CODEBASE, sessions.path(), |config| {
         PeerRouting::local_only(config)
     });
-    let daemon = TestDaemon::from_host(host);
+    let daemon = TestDaemon::from_host(host.with_session_tools(tddy_tool_engine::session_tools()));
     daemon
         .execute_tool(Request::direct(ExecuteToolRequest {
             session_token: TEST_TOKEN.to_string(),
@@ -304,13 +304,16 @@ fn a_relay_in_front_of(codebase: ACodebaseHost) -> ARelayInFrontOfTheCodebaseHos
     });
     let relay_sessions = tempfile::tempdir().expect("relay sessions dir");
     let forwarder = Arc::clone(&hop);
-    let relay = TestDaemon::from_host(a_daemon(RELAY, relay_sessions.path(), move |config| {
-        PeerRouting::new(
-            config.clone(),
-            Arc::new(TheTwoDaemons),
-            Some(CommonRoom::new(forwarder, config)),
-        )
-    }));
+    let relay = TestDaemon::from_host(
+        a_daemon(RELAY, relay_sessions.path(), move |config| {
+            PeerRouting::new(
+                config.clone(),
+                Arc::new(TheTwoDaemons),
+                Some(CommonRoom::new(forwarder, config)),
+            )
+        })
+        .with_session_tools(tddy_tool_engine::session_tools()),
+    );
     ARelayInFrontOfTheCodebaseHost {
         relay,
         hop,

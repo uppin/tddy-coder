@@ -9,6 +9,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 //! Changeset: docs/dev/1-WIP/2026-10-25-home-inbox-terminal-read.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

@@ -17,6 +17,7 @@
 //! docs/ft/daemon/claude-cli-session.md.
 //! Changeset: docs/dev/1-WIP/2026-10-25-home-inbox-question-answer.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

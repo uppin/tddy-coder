@@ -156,6 +156,7 @@ async fn a_project_home_world() -> World {
             sessions.path().to_path_buf(),
             tddy_session_lifecycle_testing::a_host_assembly(),
         )
+        .with_session_tools(tddy_tool_engine::session_tools())
         .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
         .with_host_worktrees(std::sync::Arc::new(
             tddy_worktree_service::host_worktrees::GitHostWorktrees,

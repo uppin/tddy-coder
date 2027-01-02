@@ -551,6 +551,7 @@ async fn a_daemon_with_one_agent_attached(model_base_url: &str) -> DaemonServing
                 ..tddy_session_lifecycle_testing::a_host_assembly()
             },
         )
+        .with_session_tools(tddy_tool_engine::session_tools())
         .with_model_loops(Arc::new(tddy_discovery::subagent::SpecializedModelLoops)),
     );
     let service = daemon.as_arc();

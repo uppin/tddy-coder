@@ -59,7 +59,7 @@ fn a_daemon_hosting_tddy_coder() -> ADaemon {
         tddy_session_lifecycle_testing::a_host_assembly(),
     );
     let tools = the_app_debug_tools_of(&host, &data_dir, audit.path());
-    let daemon = TestDaemon::from_host(host);
+    let daemon = TestDaemon::from_host(host.with_session_tools(tddy_tool_engine::session_tools()));
     daemon.handlers().attach_app_debug(tools.clone());
     ADaemon {
         daemon,
@@ -416,7 +416,7 @@ async fn a_daemon_restart_leaves_no_session_granted() {
     );
     let audit = tempfile::tempdir().expect("no temp dir");
     let tools = the_app_debug_tools_of(&host, &before.data_dir, audit.path());
-    let after = TestDaemon::from_host(host);
+    let after = TestDaemon::from_host(host.with_session_tools(tddy_tool_engine::session_tools()));
     after.handlers().attach_app_debug(tools.clone());
 
     // Then no grant survived: none is listed, and the session's agent is offered nothing

@@ -140,6 +140,7 @@ async fn a_session_conversing_with_a_local_agent(model: StubModel) -> Conversing
             sessions.path().to_path_buf(),
             tddy_session_lifecycle_testing::a_host_assembly(),
         )
+        .with_session_tools(tddy_tool_engine::session_tools())
         .with_model_loops(Arc::new(SpecializedModelLoops)),
     );
     service.as_arc().install_sandbox_rpc_bridge();

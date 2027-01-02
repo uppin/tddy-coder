@@ -8,6 +8,7 @@
 //! Feature docs: docs/ft/web/session-drawer.md § Session names,
 //! docs/ft/daemon/project-concept.md § Project-home tools.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::PathBuf;

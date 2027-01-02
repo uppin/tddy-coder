@@ -66,7 +66,7 @@ pub fn signing_test_service_with_coding_agent_launcher(
 }
 
 fn a_daemon_over(host: DaemonSessionHost) -> TestDaemon {
-    let daemon = TestDaemon::from_host(host);
+    let daemon = TestDaemon::from_host(host.with_session_tools(tddy_tool_engine::session_tools()));
     daemon.as_arc().install_sandbox_rpc_bridge();
     daemon
 }

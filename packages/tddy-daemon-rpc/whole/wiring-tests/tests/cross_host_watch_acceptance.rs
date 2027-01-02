@@ -14,7 +14,8 @@
 //!
 //! Answering a remote child's question or permission, and typing a turn into a remote child
 //! (`SendSessionMessage`), already route to the child's host: `cross_host_answer_wait_acceptance`
-//! and `project_home_turn_control_acceptance` prove them, so they are not repeated here.
+//! and `project_home_turn_control_acceptance` (both in `whole/tool-tests`) prove them, so they are not
+//! repeated here.
 //!
 //! Feature: docs/ft/daemon/project-concept.md § Watching sessions; session messages.
 

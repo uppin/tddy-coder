@@ -5,6 +5,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 //! Changeset: docs/dev/changesets/2026-10-25-start-parity-spawn-conversation.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

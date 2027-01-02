@@ -5,7 +5,7 @@
 
 use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_changeset_format::session_metadata::SessionMetadata;
-use tddy_daemon_rpc::test_util::test_service;
+use tddy_daemon_rpc::test_util::test_service_with_tools;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ListExecToolsRequest,
@@ -39,10 +39,11 @@ fn seed_session(sessions_base: &std::path::Path, session_id: &str, repo_path: &s
 async fn list_exec_tools_returns_non_empty_catalog_with_valid_schemas() {
     // Given
     let sessions_tmp = tempfile::tempdir().unwrap();
-    let service = test_service(
+    let service = test_service_with_tools(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_session_lifecycle_testing::a_host_assembly(),
+        tddy_tool_engine::session_tools(),
     );
 
     // When
@@ -116,10 +117,11 @@ async fn execute_tool_path_traversal_returns_permission_denied_status() {
     let worktree_dir = tempfile::tempdir().unwrap();
     let session_id = "traversal-test-session";
     seed_session(sessions_tmp.path(), session_id, worktree_dir.path());
-    let service = test_service(
+    let service = test_service_with_tools(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_session_lifecycle_testing::a_host_assembly(),
+        tddy_tool_engine::session_tools(),
     );
 
     // When
@@ -153,10 +155,11 @@ async fn execute_tool_unknown_tool_name_returns_is_error_not_rpc_error() {
     let worktree_dir = tempfile::tempdir().unwrap();
     let session_id = "unknown-tool-session";
     seed_session(sessions_tmp.path(), session_id, worktree_dir.path());
-    let service = test_service(
+    let service = test_service_with_tools(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_session_lifecycle_testing::a_host_assembly(),
+        tddy_tool_engine::session_tools(),
     );
 
     // When
@@ -191,10 +194,11 @@ async fn execute_tool_background_shell_then_await_round_trips() {
     let worktree_dir = tempfile::tempdir().unwrap();
     let session_id = "shell-await-session";
     seed_session(sessions_tmp.path(), session_id, worktree_dir.path());
-    let service = test_service(
+    let service = test_service_with_tools(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_session_lifecycle_testing::a_host_assembly(),
+        tddy_tool_engine::session_tools(),
     );
 
     // When — launch a background shell: `echo hello` completes quickly
@@ -321,10 +325,11 @@ async fn execute_tool_connect_by_id_works_on_cli_session_worktree() {
         &metadata,
     )
     .unwrap();
-    let service = test_service(
+    let service = test_service_with_tools(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_session_lifecycle_testing::a_host_assembly(),
+        tddy_tool_engine::session_tools(),
     );
 
     // When

@@ -401,8 +401,16 @@ See [daemon-endpoint.md](../../tddy-daemon/docs/daemon-endpoint.md).
   its `Arc` (one a suite installed itself and also serves over LiveKit), built from that same host
   so every `Arc` is shared. `handlers()` exposes the bundle; `with_roster_keepalive_interval` and
   `with_workspace_sandbox_provisioner` forward to the lifecycle fixture.
-- `test_service(sessions_base)` — the default fixture: the lifecycle `test_host` with the handlers
-  installed and the sandbox RPC bridge set up.
+- `test_service(fs, sessions_base, assembly)` — the default fixture: the lifecycle `test_host` with
+  the handlers installed and the sandbox RPC bridge set up. The host has no exec tools.
+- `test_service_with_tools(fs, sessions_base, assembly, tools)` — the same, over a host that runs its
+  sessions' tools with `tools`.
+
+Neither `test_util` nor `tests/support` installs the tool engine on its own. A suite that needs it
+passes `tddy_tool_engine::session_tools()` to its host; the support's hosts install it when the
+`real-tools` feature is on, which only the tests-only parts `whole/tool-tests`, `whole/wiring-tests`
+and `whole/worktree-tests` turn on. The suites of this package that run real exec tools are in
+`whole/tool-tests`.
 
 `pub mod test_util` is compiled unconditionally.
 

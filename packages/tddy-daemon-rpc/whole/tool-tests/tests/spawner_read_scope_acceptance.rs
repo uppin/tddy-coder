@@ -1,20 +1,17 @@
-//! Acceptance: the session that started a claude-cli child answers the child's permission prompt
-//! with `AnswerSessionPermission`, and the child's waiting hook wakes with that answer
-//! (`#home-inbox` 6/8).
+//! Acceptance: a session that spawns conversations (a grill-me session) reads the activity of the
+//! sessions it started with `ReadSessionActivity` — so it learns the `request_id` of its child's
+//! permission prompt and answers it with `AnswerSessionPermission` — and is refused any session it
+//! did not start (`#home-inbox` 11/11).
 //!
-//! The child's hook is the real `AwaitQuestionAnswer` of the daemon's own activity surface, held
-//! open in a task; the answer is the real exec-tool call a home agent makes. An orchestrator is
-//! present when the daemon serves its terminal, so each orchestrator here runs a stand-in terminal
-//! that does nothing but stay alive.
+//! The world is `#home-inbox` 6/8's (`project_home_answer_permission_acceptance.rs`): one host with a
+//! project-home session, a grill-me session, and a claude-cli child of each. The child's hook is the
+//! real `AwaitQuestionAnswer`, held open in a task; the read and the answer are the real exec-tool
+//! calls the grill-me agent makes.
 //!
-//! The child's orchestrator and its pending question are written into its session directory as
-//! `#start-parity` 2/9's start and `#home-inbox` 3/8's capture record them, so these tests depend on
-//! this node alone.
-//!
-//! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools,
-//! docs/ft/daemon/claude-cli-session.md.
-//! Changeset: docs/dev/1-WIP/2026-10-25-home-inbox-permission-answer.md
+//! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
+//! Changeset: docs/dev/changesets/2026-10-29-home-inbox-sweep.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;
@@ -28,7 +25,9 @@ use tddy_service_interface::proto::activity::{
     ActivityService as _, AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse,
     AwaitQuestionOutcome,
 };
-use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
+use tddy_service_interface::proto::exec_tools::{
+    ExecToolService, ExecuteToolRequest, ListExecToolsRequest,
+};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const HOOK_TOKEN: &str = "tok-child-hook";
@@ -38,8 +37,6 @@ const WAIT_TIMEOUT: Duration = Duration::from_secs(10);
 
 struct World {
     a: Host,
-    home: String,
-    other_home: String,
     spawner: String,
     child_of_home: String,
     child_of_spawner: String,
@@ -47,16 +44,13 @@ struct World {
     _terminals: tempfile::TempDir,
 }
 
-/// One host holding two project-home sessions, a spawn-capable (grill-me) session, and a claude-cli
-/// child of the first home and of the spawner. Both orchestrators are running: the daemon serves
-/// their terminals.
+/// One host holding a project-home session and a spawn-capable (grill-me) session, each with a
+/// claude-cli child. Both orchestrators are running: the daemon serves their terminals.
 async fn a_world() -> World {
     let peers = Arc::new(InProcessPeers::default());
     let a = a_host(HOST_A, &peers);
     let home = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.make_project_home(&home);
-    let other_home = a_workspace_in(&a.daemon, THIS_PROJECT).await;
-    a.make_project_home(&other_home);
     let spawner = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.with_recipe(&spawner, "grill-me");
     let child_of_home = a_workspace_in(&a.daemon, THIS_PROJECT).await;
@@ -64,13 +58,11 @@ async fn a_world() -> World {
     let child_of_spawner = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.make_claude_cli_child_of(&child_of_spawner, &spawner);
     let terminals = tempfile::tempdir().unwrap();
-    for orchestrator in [&home, &other_home, &spawner] {
+    for orchestrator in [&home, &spawner] {
         a.runs_a_terminal_for(orchestrator, &terminals).await;
     }
     World {
         a,
-        home,
-        other_home,
         spawner,
         child_of_home,
         child_of_spawner,
@@ -148,26 +140,6 @@ impl Host {
         .unwrap();
     }
 
-    /// `child`'s agent asks a question with `AskUserQuestion`, as `#home-inbox` 3/8 records it.
-    fn asks_a_question(&self, child: &str) {
-        write_pending_question_on(
-            &tddy_fs_testing::DiskFs,
-            &self.session_dir(child),
-            &PendingQuestion {
-                kind: "select".to_string(),
-                header: "Language".to_string(),
-                question: "Which language?".to_string(),
-                options: vec!["Rust".to_string(), "Go".to_string()],
-                allow_other: true,
-                request_id: REQUEST_ID.to_string(),
-                tool_name: "AskUserQuestion".to_string(),
-                tool_input_json: r#"{"questions":[{"question":"Which language?"}]}"#.to_string(),
-                ..Default::default()
-            },
-        )
-        .unwrap();
-    }
-
     /// Start a stand-in terminal as `session_id`'s main one, which only stays alive: the daemon now
     /// serves it, so the session is a present orchestrator.
     async fn runs_a_terminal_for(&self, session_id: &str, scripts: &tempfile::TempDir) {
@@ -236,21 +208,10 @@ impl AWaitingHook {
     }
 }
 
-fn answered(option_id: &str, by: &str, message: &str) -> AwaitQuestionAnswerResponse {
-    AwaitQuestionAnswerResponse {
-        outcome: AwaitQuestionOutcome::Answered as i32,
-        option_id: option_id.to_string(),
-        cancelled: false,
-        message: message.to_string(),
-        answered_by: by.to_string(),
-        ..Default::default()
-    }
-}
-
 // ── what a tool call answered ────────────────────────────────────────────────────────────────
 
 /// What came back from a tool call as the agent sees it: an answer, or why there is none. A call
-/// the daemon refuses outright is a refusal here too, so a missing tool reads as one.
+/// the daemon refuses outright is a refusal here too, so a tool it does not serve reads as one.
 struct Answer {
     refused: bool,
     text: String,
@@ -278,30 +239,15 @@ impl Answer {
 }
 
 impl World {
-    /// `AnswerSessionPermission` for [`REQUEST_ID`] on `child`, called by `caller`: `option_id`,
-    /// with `message`.
-    async fn answers(
-        &self,
-        caller: &str,
-        child: &str,
-        option_id: &str,
-        message: Option<&str>,
-    ) -> Answer {
-        let mut args = serde_json::json!({
-            "session_id": child,
-            "request_id": REQUEST_ID,
-            "option_id": option_id,
-        });
-        if let Some(message) = message {
-            args["message"] = serde_json::json!(message);
-        }
+    /// `tool_name` with `args`, called by `caller`'s agent.
+    async fn calls(&self, caller: &str, tool_name: &str, args: serde_json::Value) -> Answer {
         let result = self
             .a
             .daemon
             .execute_tool(Request::direct(ExecuteToolRequest {
                 session_token: TEST_TOKEN.to_string(),
                 session_id: caller.to_string(),
-                tool_name: "AnswerSessionPermission".to_string(),
+                tool_name: tool_name.to_string(),
                 args_json: args.to_string(),
                 daemon_instance_id: String::new(),
                 conversation_id: String::new(),
@@ -325,141 +271,148 @@ impl World {
             },
         }
     }
+
+    /// `caller` reads `target`'s activity, the question it waits on included.
+    async fn reads_the_activity_of(&self, caller: &str, target: &str) -> Answer {
+        self.calls(
+            caller,
+            "ReadSessionActivity",
+            serde_json::json!({ "session_id": target }),
+        )
+        .await
+    }
+
+    /// The exec tools `session_id`'s agent is offered.
+    async fn tools_offered_to(&self, session_id: &str) -> Vec<String> {
+        self.a
+            .daemon
+            .list_exec_tools(Request::direct(ListExecToolsRequest {
+                session_token: TEST_TOKEN.to_string(),
+                daemon_instance_id: String::new(),
+                session_id: session_id.to_string(),
+            }))
+            .await
+            .expect("the session's tools are listed")
+            .into_inner()
+            .tools
+            .into_iter()
+            .map(|tool| tool.name)
+            .collect()
+    }
+}
+
+fn answered(option_id: &str, by: &str, message: &str) -> AwaitQuestionAnswerResponse {
+    AwaitQuestionAnswerResponse {
+        outcome: AwaitQuestionOutcome::Answered as i32,
+        option_id: option_id.to_string(),
+        cancelled: false,
+        message: message.to_string(),
+        answered_by: by.to_string(),
+        ..Default::default()
+    }
 }
 
 // ── the tests ────────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]
-async fn answer_session_permission_from_the_childs_home_wakes_the_waiting_hook() {
-    // Given a child of the home whose hook waits on Claude's permission prompt
+async fn a_grill_me_spawner_is_offered_read_session_activity() {
+    // Given a grill-me session
     let world = a_world().await;
-    world.a.asks_for_a_permission(&world.child_of_home);
-    let hook = world.a.the_hook_of(&world.child_of_home).await;
 
-    // When the home allows it once
-    let answer = world
-        .answers(&world.home, &world.child_of_home, "allow_once", None)
-        .await
-        .assert_answered();
+    // When its agent's tools are listed
+    let offered = world.tools_offered_to(&world.spawner).await;
 
-    // Then the hook wakes with the allow, naming the home
-    assert_eq!(
-        hook.woken_with().await,
-        answered("allow_once", &world.home, ""),
-        "how the hook's wait ended"
-    );
-    // And the tool says what it recorded
-    assert_eq!(
-        (
-            answer["answered_by"].as_str(),
-            answer["option_id"].as_str(),
-            answer["request_id"].as_str()
-        ),
-        (
-            Some(world.home.as_str()),
-            Some("allow_once"),
-            Some(REQUEST_ID)
-        ),
-        "the tool's answer: {answer}"
+    // Then it may read a session's activity beside answering its prompts
+    assert!(
+        offered.iter().any(|tool| tool == "ReadSessionActivity"),
+        "the spawner's tools: {offered:?}"
     );
 }
 
 #[tokio::test]
-async fn a_caller_that_is_not_the_childs_orchestrator_is_refused_as_permission_denied() {
-    // Given a child of the home whose hook waits on Claude's permission prompt
-    let world = a_world().await;
-    world.a.asks_for_a_permission(&world.child_of_home);
-    let hook = world.a.the_hook_of(&world.child_of_home).await;
-
-    // When another home session of the same project answers it
-    let refused = world
-        .answers(&world.other_home, &world.child_of_home, "allow_once", None)
-        .await;
-
-    // Then it is refused as permission denied, naming the caller
-    refused
-        .assert_refused_saying("permission denied")
-        .assert_refused_saying(&world.other_home);
-    // And the hook kept waiting: it is woken by its own home's answer, not the refused one
-    world
-        .answers(&world.home, &world.child_of_home, "reject_once", None)
-        .await
-        .assert_answered();
-    assert_eq!(
-        hook.woken_with().await,
-        answered("reject_once", &world.home, ""),
-        "how the hook's wait ended"
-    );
-}
-
-#[tokio::test]
-async fn a_spawn_capable_orchestrator_answers_its_own_child() {
-    // Given a child a grill-me session started, whose hook waits on Claude's permission prompt
+async fn a_grill_me_spawner_reads_its_childs_pending_request_id_and_answers_it() {
+    // Given a child the grill-me session started, whose hook waits on Claude's permission prompt
     let world = a_world().await;
     world.a.asks_for_a_permission(&world.child_of_spawner);
     let hook = world.a.the_hook_of(&world.child_of_spawner).await;
 
-    // When the grill-me session rejects it, saying why
+    // When the grill-me session reads its child's activity
+    let activity = world
+        .reads_the_activity_of(&world.spawner, &world.child_of_spawner)
+        .await
+        .assert_answered();
+
+    // Then it sees the permission the child waits on, with its request_id
+    let request_id = activity["pending_question"]["request_id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("no pending request_id in {activity}"))
+        .to_string();
+    assert_eq!(request_id, REQUEST_ID, "the pending question's request_id");
+
+    // And when it answers that request, the child's hook wakes with the answer, naming it
     world
-        .answers(
+        .calls(
             &world.spawner,
-            &world.child_of_spawner,
-            "reject_once",
-            Some("not before the release notes are written"),
+            "AnswerSessionPermission",
+            serde_json::json!({
+                "session_id": world.child_of_spawner,
+                "request_id": request_id,
+                "option_id": "allow_once",
+            }),
         )
         .await
         .assert_answered();
-
-    // Then the hook wakes with the rejection and its message, naming the grill-me session
     assert_eq!(
         hook.woken_with().await,
-        answered(
-            "reject_once",
-            &world.spawner,
-            "not before the release notes are written"
-        ),
+        answered("allow_once", &world.spawner, ""),
         "how the hook's wait ended"
     );
 }
 
 #[tokio::test]
-async fn a_second_answer_is_refused_naming_who_answered_first() {
-    // Given a child whose home has already allowed its permission prompt
+async fn a_grill_me_spawner_reading_a_session_it_did_not_start_is_refused_as_permission_denied() {
+    // Given a child the project-home session started, waiting on a permission prompt
     let world = a_world().await;
     world.a.asks_for_a_permission(&world.child_of_home);
-    let hook = world.a.the_hook_of(&world.child_of_home).await;
-    world
-        .answers(&world.home, &world.child_of_home, "allow_once", None)
-        .await
-        .assert_answered();
 
-    // When the home answers it again, the other way
-    let again = world
-        .answers(&world.home, &world.child_of_home, "reject_once", None)
+    // When the grill-me session reads that child's activity
+    let refused = world
+        .reads_the_activity_of(&world.spawner, &world.child_of_home)
         .await;
 
-    // Then the second answer is refused, naming who answered first, and the hook got the first
-    again
-        .assert_refused_saying("already answered")
-        .assert_refused_saying(&world.home);
-    assert_eq!(
-        hook.woken_with().await,
-        answered("allow_once", &world.home, ""),
-        "how the hook's wait ended"
-    );
+    // Then it is refused as permission denied, naming the spawner and why
+    refused
+        .assert_refused_saying("PermissionDenied")
+        .assert_refused_saying(&world.spawner)
+        .assert_refused_saying("started");
+    // And it was refused for its scope, not for want of the tool: its own child it may read
+    world
+        .reads_the_activity_of(&world.spawner, &world.child_of_spawner)
+        .await
+        .assert_answered();
 }
 
 #[tokio::test]
-async fn a_question_question_is_refused_naming_answer_session_question() {
-    // Given a child of the home that asks a question rather than for a permission
+async fn a_grill_me_spawner_reading_a_child_whose_changeset_is_unreadable_is_refused() {
+    // Given a child the grill-me session started, whose changeset can no longer be parsed
     let world = a_world().await;
-    world.a.asks_a_question(&world.child_of_home);
+    std::fs::write(
+        world
+            .a
+            .session_dir(&world.child_of_spawner)
+            .join("changeset.yaml"),
+        "orchestrator_session_id: [not, a, string\n",
+    )
+    .unwrap();
 
-    // When the home answers it as a permission
+    // When the grill-me session reads that child's activity
     let refused = world
-        .answers(&world.home, &world.child_of_home, "allow_once", None)
+        .reads_the_activity_of(&world.spawner, &world.child_of_spawner)
         .await;
 
-    // Then it is refused, pointing at the tool that answers questions
-    refused.assert_refused_saying("AnswerSessionQuestion");
+    // Then it is refused, as it cannot be shown to have started it: the scope fails closed
+    refused
+        .assert_refused_saying("PermissionDenied")
+        .assert_refused_saying(&world.spawner)
+        .assert_refused_saying("started");
 }
