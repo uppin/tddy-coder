@@ -3,7 +3,7 @@
 //! Two daemons in one process, as in `cross_host_sync_acceptance.rs`: host A holds the queue, host B
 //! the reporting session; the route between them can be cut.
 //!
-//! PRD: `docs/ft/coder/1-WIP/PRD-2027-01-01-queue-truth-session-reports.md`.
+//! Product doc: `docs/ft/coder/pr-stacking.md` (A session reports to its own item).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};

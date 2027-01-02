@@ -6,7 +6,7 @@
 //! reason. The command's stdout, exit code, stderr and the call it made are its whole interface, so
 //! this suite runs the real binary and asserts on exactly those.
 //!
-//! Feature: docs/ft/coder/1-WIP/PRD-2027-01-01-queue-truth-session-reports.md
+//! Feature: docs/ft/coder/pr-stacking.md (A session reports to its own item)
 
 #![cfg(unix)]
 

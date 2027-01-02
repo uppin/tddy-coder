@@ -510,6 +510,32 @@ orchestrator walking directories.
   grows while its session works shows its size from when the session started until it ends.
 - **No cleanup action.** The queue shows the state; removing a worktree is the existing project-home worktree tools'.
 
+### A session reports to its own item *(added 2027-01-02, `#queue-truth` 11/12)*
+
+A worker writes its progress to **its own** work item instead of sending its orchestrator a message, so the queue view
+shows where each session is without anyone relaying it.
+
+- **The tool and the command.** `work_item_report { queue_id, item_id, daemon_instance_id?, status?, note?, badges? }`
+  and `tddy-tools report --queue <owner-session-id> --item <id> [--host <id>] [--status …] [--note …] [--badge key=text:tone]`.
+  The status and the note are one line each; a badge is `key=text` in a tone (info, success, warning, danger) and `key=`
+  clears it. Every text is at most 80 characters, and a report with nothing in it is refused. `tddy-tools send` stays for
+  conversation.
+- **Who may call it.** A session an item addresses (it is the item's session or one it links), for **that item only**;
+  any other item is refused (`may_report_to`). There is no new access level: an addressed session is otherwise still
+  read-only, and the owner is offered the tool too because an orchestrator can itself work an item of another queue.
+- **What it writes.** `report.status` (text), `report.note` (text; each note is a change-log entry, the latest shows on
+  the item) and `report.badge.<key>` (toned) signals, through the queue's one write door, as source
+  `session-report:<session id>`. A warning or danger badge wakes the queue's owner like any signal does.
+- **A queue on this host.** Written through the door; the call answers once it is written.
+- **A queue on another host.** The report is **not** a forwarded call (that would be lost while the host is down). The
+  session's own record names its orchestrator's queue and host, so the report is written for the item *that record*
+  links — the call must name the same queue and host, or it is refused — through the routing door: sent to the queue's
+  host now, and the call answers only when that host has it. When it does not, the call fails naming the host and the
+  reason (`tddy-tools report` exits non-zero) **and** the report stays in the outbox, delivered by the next pass like any
+  other cross-host item state — so the agent may go on, and the report still arrives.
+- **Not decided here.** A Coder target session reaches its queue through its state file (`#queue-truth` 5/12), not through
+  this tool.
+
 ### A queue's lineage: line edges and dependency edges *(added 2026-11-23)*
 
 A queue's structure has **two kinds of edge**, never conflated:
