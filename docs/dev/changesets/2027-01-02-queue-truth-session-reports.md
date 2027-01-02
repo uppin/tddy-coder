@@ -25,4 +25,5 @@
 - `tddy-agent-launch`, the `orchestrate-work` skill and `yolo-streak`: briefs name `tddy-tools report`.
 - Flat-deps rows 1, 2, 3, 5 and 6 had not landed: the handler, the routing and the CLI go through today's files, as
   `#queue-truth` 3/12 and 9/12 did, and add no dependency edge.
+- Deferred, recorded in [`docs/dev/todo/2027-01-02-queue-truth-report-from-a-remote-orchestrators-host-untested.md`](../todo/2027-01-02-queue-truth-report-from-a-remote-orchestrators-host-untested.md): a worker on a remote orchestrator's host passing tool admission for `work_item_report` is untested.
 - Verified on CI only (no local Bazel build or test: the host was near its disk floor).
