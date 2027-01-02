@@ -14940,6 +14940,7 @@ version = "0.1.0"
 dependencies = [
  "portable-pty",
  "tddy-task-handle",
+ "tddy-task-terminal",
 ]
 
 [[package]]

@@ -4,5 +4,6 @@ tddy_rust_crate(
     name = "tddy-pty-contract",
     deps = [
         "//packages/tddy-task/handle:tddy-task-handle",
+        "//packages/tddy-task/terminal:tddy-task-terminal",
     ],
 )

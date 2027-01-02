@@ -12,5 +12,6 @@ tddy_rust_api(
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-task/handle:tddy-task-handle",
         "//packages/tddy-task/terminal:tddy-task-terminal",
+        "//packages/tddy-pty/contract:tddy-pty-contract",
     ],
 )
