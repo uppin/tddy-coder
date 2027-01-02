@@ -9,7 +9,7 @@ use super::project_stacks::work_queue_target;
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
 use std::path::PathBuf;
 use std::sync::Arc;
-use tddy_host_service::peer_forwarding::PeerForwarding;
+use tddy_host_service_api::api::peer_forwarding::PeerForwarding;
 use tddy_projects::project_storage;
 use tddy_rpc::{Code, Request, Response, Status};
 use tddy_service_interface::proto::types::BranchSession;

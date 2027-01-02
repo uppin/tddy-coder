@@ -490,4 +490,3 @@ mod host_lifecycle;
 mod host_roster;
 
 mod host_shutdown;
-pub use derived_host_resolution::{DerivedHostResolutionError, ResolvedDerivedHost};

@@ -11,62 +11,17 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-11-16-remote-shell-orchestrator-target-start.md
 
-use std::fmt;
-
-use tddy_rpc::{Code, Request};
-use tddy_service_interface::proto::host::{HostService, ListDerivedHostsRequest, ProbeOutcome};
-use tddy_service_interface::proto::session::SessionTarget;
+use async_trait::async_trait;
+use tddy_host_service_api::api::caller_hosts::{
+    CallerHosts, DerivedHostResolutionError, ResolvedDerivedHost,
+};
+use tddy_rpc::{Code, Request, Response, Status};
+use tddy_service_interface::proto::host::{
+    HostService, ListDerivedHostsRequest, ListDerivedHostsResponse, ListSshConfigHostsRequest,
+    ListSshConfigHostsResponse, ProbeOutcome,
+};
 
 use super::HostServiceImpl;
-
-/// A derived host as a start is addressed at it: the daemon the session starts on, and the target
-/// its agent runs on.
-#[derive(Debug, Clone, PartialEq)]
-pub struct ResolvedDerivedHost {
-    /// The parent daemon: `StartSessionRequest.daemon_instance_id`.
-    pub parent_instance_id: String,
-    /// The host: `StartSessionRequest.target`.
-    pub target: SessionTarget,
-}
-
-/// Why a derived-host id was not resolved.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum DerivedHostResolutionError {
-    /// The caller's session token names no signed-in session.
-    Unauthenticated,
-    /// The hosts could not be listed. Carries the listing's reason.
-    Listing(String),
-    /// No derived host of the caller's has this id. Carries the ids that were listed, so the agent
-    /// is told what it can name.
-    Unknown { id: String, listed: Vec<String> },
-    /// The host is listed but cannot be used now. Carries the daemon's reason.
-    Unusable { id: String, reason: String },
-}
-
-impl fmt::Display for DerivedHostResolutionError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Unauthenticated => f.write_str("invalid or expired session"),
-            Self::Listing(reason) => write!(f, "the derived hosts could not be listed: {reason}"),
-            Self::Unknown { id, listed } if listed.is_empty() => {
-                write!(
-                    f,
-                    "no derived host is called {id:?}: this host reaches none"
-                )
-            }
-            Self::Unknown { id, listed } => write!(
-                f,
-                "no derived host is called {id:?}; the hosts reached are: {}",
-                listed.join(", ")
-            ),
-            Self::Unusable { id, reason } => {
-                write!(f, "the derived host {id:?} cannot be used now: {reason}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for DerivedHostResolutionError {}
 
 impl HostServiceImpl {
     /// The derived host `id` names, for the caller `session_token` signs in: its parent and its
@@ -126,5 +81,46 @@ impl HostServiceImpl {
                 reason: "the host lists no target a session can start on".to_string(),
             }),
         }
+    }
+}
+
+#[async_trait]
+impl CallerHosts for HostServiceImpl {
+    async fn list_ssh_config_hosts(
+        &self,
+        session_token: &str,
+    ) -> Result<ListSshConfigHostsResponse, Status> {
+        HostService::list_ssh_config_hosts(
+            self,
+            Request::direct(ListSshConfigHostsRequest {
+                session_token: session_token.to_string(),
+                daemon_instance_id: String::new(),
+            }),
+        )
+        .await
+        .map(Response::into_inner)
+    }
+
+    async fn list_derived_hosts(
+        &self,
+        session_token: &str,
+    ) -> Result<ListDerivedHostsResponse, Status> {
+        HostService::list_derived_hosts(
+            self,
+            Request::direct(ListDerivedHostsRequest {
+                session_token: session_token.to_string(),
+                daemon_instance_id: String::new(),
+            }),
+        )
+        .await
+        .map(Response::into_inner)
+    }
+
+    async fn resolve_derived_host(
+        &self,
+        session_token: &str,
+        id: &str,
+    ) -> Result<ResolvedDerivedHost, DerivedHostResolutionError> {
+        HostServiceImpl::resolve_derived_host(self, session_token, id).await
     }
 }

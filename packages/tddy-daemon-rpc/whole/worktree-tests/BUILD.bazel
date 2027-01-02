@@ -59,6 +59,7 @@ tddy_rust_crate(
         "//packages/tddy-host-roster",
         "//packages/tddy-host-roster/api:api",
         "//packages/tddy-host-service",
+        "//packages/tddy-host-service/api:api",
         "//packages/tddy-index-daemon",
         "//packages/tddy-limits",
         "//packages/tddy-lsp/api:api",

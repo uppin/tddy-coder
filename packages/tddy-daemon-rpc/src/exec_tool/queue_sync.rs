@@ -86,7 +86,7 @@ impl QueueHostRoute for PeerQueueRoute {
             .credentials
             .routing
             .eligible_daemon_source()
-            .routing_instance_id_of(&tddy_host_service::multi_host::DaemonInstanceId(
+            .routing_instance_id_of(&tddy_host_service_api::api::multi_host::DaemonInstanceId(
                 queue_daemon_instance_id.to_string(),
             ))
             .map(|routed| routed.0)

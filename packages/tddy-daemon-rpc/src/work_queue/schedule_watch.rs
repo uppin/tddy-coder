@@ -67,6 +67,7 @@ impl Armer {
         probe: Option<
             tddy_session_lifecycle::connection_service::session_acting_identity::AccountIdentityProbe,
         >,
+        gh: Arc<dyn tddy_host_service_api::api::github_cli::HostGithubCli>,
     ) -> tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess
     {
         use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
@@ -75,7 +76,7 @@ impl Armer {
             Self::Signed { user, .. } => SessionAccountAccess::for_subject(fs, vaults, &user.login),
         }
         .with_host_user_probe(probe)
-        .with_github_cli(crate::forked_gh(fs))
+        .with_github_cli(gh)
     }
 
     /// A token to present now.

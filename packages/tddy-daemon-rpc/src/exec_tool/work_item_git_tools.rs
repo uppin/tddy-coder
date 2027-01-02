@@ -239,7 +239,9 @@ impl ExecToolRpcHandler {
                 &req.session_token,
             )
             .with_host_user_probe(self.project_home_host.account_identity_probe.clone())
-            .with_github_cli(crate::forked_gh(&self.fs)),
+            .with_github_cli(crate::forked_gh::attached(
+                &self.project_home_host.forked_gh,
+            )),
             github_cli: self.project_home_host.github_cli.clone(),
             github: self.project_home_host.work_queue_github.get().cloned(),
             notification_bus: self.project_home_host.notification_bus.clone(),

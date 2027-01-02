@@ -19,7 +19,9 @@ use prost::Message;
 use tddy_daemon_extensions::PeerForwarder;
 use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_daemon_rpc::test_util::TestDaemon;
-use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
+use tddy_host_service_api::api::multi_host::{
+    DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource,
+};
 use tddy_projects::project_storage::{self, ProjectData, ProjectLifecycle};
 use tddy_rpc::{Code, Request, RequestMetadata, RequestTransport, Status};
 use tddy_service_interface::proto::project::{

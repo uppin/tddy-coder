@@ -71,6 +71,9 @@ pub struct WorkQueueRpcHandler {
     credential_vaults: Option<Arc<dyn CredentialVaults>>,
     /// The `gh` a Local gh orchestrator's repoint reads its token from.
     github_cli: Arc<dyn tddy_host_service_api::api::github_cli::HostGithubCli>,
+    /// The `gh` a session's account access asks, shared with the exec-tool handler
+    /// [`RpcHandlers::attach_forked_gh`](crate::RpcHandlers::attach_forked_gh) fills.
+    pub(crate) forked_gh: crate::forked_gh::ForkedGhSlot,
     rpc_activity: RpcActivity,
     peer_routing: PeerRouting,
     /// The terminals and jails this daemon holds, which say which sessions are live.
@@ -146,6 +149,7 @@ impl WorkQueueRpcHandler {
             session_records: host.session_records(),
             credential_vaults: host.credential_vaults(),
             github_cli: host.github_cli(),
+            forked_gh: Default::default(),
             rpc_activity: host.rpc_activity(),
             peer_routing: host.peer_routing(),
             terminals: host.terminal_sessions(),

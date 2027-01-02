@@ -103,7 +103,7 @@ test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_session_end
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_session_entry
 test //packages/tddy-daemon-rpc/whole/worktree-tests:test-project_home_session_tools_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_session_watch_acceptance
-test //packages/tddy-daemon-rpc:test-project_home_start_target_acceptance
+test //packages/tddy-daemon-rpc/whole/worktree-tests:test-project_home_start_target_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_terminal_keys_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_terminal_read_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_terminal_styles_acceptance
@@ -119,7 +119,7 @@ test //packages/tddy-daemon-rpc/whole/wiring-tests:test-query_branch_resolution_
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-registry_assistant_as_agent_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-relay_peer_forwarding_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-remote_managed_worktree_exec_tool_acceptance
-test //packages/tddy-daemon-rpc:test-repoint_local_gh_token
+test //packages/tddy-daemon-rpc/whole/wiring-tests:test-repoint_local_gh_token
 test //packages/tddy-daemon-rpc:test-repoint_target_validation_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-roster_stream_over_daemon_http_integration
 test //packages/tddy-daemon-rpc:test-rpc_handlers_acceptance
@@ -139,7 +139,7 @@ test //packages/tddy-daemon-rpc/whole/wiring-tests:test-set_project_local_gh
 test //packages/tddy-daemon-rpc:test-spawn_capable_session_tools_acceptance
 test //packages/tddy-daemon-rpc:test-spawner_read_scope_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-stack_plan_tools_acceptance
-test //packages/tddy-daemon-rpc:test-start_options_acceptance
+test //packages/tddy-daemon-rpc/whole/worktree-tests:test-start_options_acceptance
 test //packages/tddy-daemon-rpc:test-start_session_tool_acceptance
 test //packages/tddy-daemon-rpc:test-stream_execute_tool_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-supervisor_clone_delegation

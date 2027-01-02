@@ -11,6 +11,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-11-16-remote-shell-orchestrator-target-start.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

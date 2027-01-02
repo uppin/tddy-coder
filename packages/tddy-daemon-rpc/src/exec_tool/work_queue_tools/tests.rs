@@ -259,13 +259,7 @@ impl VaultBackedHost {
             project_id: A_PROJECT.to_string(),
             os_user: "somebody".to_string(),
             identity: self.access.clone(),
-            github_cli: Arc::new(tddy_host_service::GithubCli::on_spawn_child_path(
-                tddy_fs_testing::disk_fs(),
-                Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
-                    tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-                    tddy_fs_testing::disk_fs(),
-                )),
-            )),
+            github_cli: crate::forked_gh::attached(&Default::default()),
             clients: Some(Arc::new(APrSeven)),
         }
     }

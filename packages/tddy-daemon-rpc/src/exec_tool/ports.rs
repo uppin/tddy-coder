@@ -12,7 +12,7 @@ use tddy_changeset_format::session_lifecycle::{
 };
 use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute;
-use tddy_host_service::peer_forwarding::PeerForwarding;
+use tddy_host_service_api::api::peer_forwarding::PeerForwarding;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::exec_tools::{
     ApprovalRequest, ApprovalResponse, ConversationWorktreeRequest, ConversationWorktreeResponse,

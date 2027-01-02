@@ -9,7 +9,7 @@ use super::WorkQueueRpcHandler;
 use tddy_changeset_format::session_lifecycle::{
     unified_session_dir_path, validate_session_id_segment,
 };
-use tddy_host_service::peer_forwarding::PeerForwarding;
+use tddy_host_service_api::api::peer_forwarding::PeerForwarding;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
     AddWorkItemRequest, AddWorkItemResponse, LinkWorkItemRequest, LinkWorkItemResponse,

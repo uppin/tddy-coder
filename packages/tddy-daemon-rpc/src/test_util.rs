@@ -11,7 +11,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_host_service::HostServiceImpl;
+use tddy_host_service_api::api::caller_hosts::{
+    CallerHosts, DerivedHostResolutionError, ResolvedDerivedHost,
+};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::catalog::{
     CatalogService, ListAgentModelsRequest, ListAgentModelsResponse, ListAgentsRequest,
@@ -23,6 +25,9 @@ use tddy_service_interface::proto::exec_tools::{
     ExecToolService, ExecuteToolChunk, ExecuteToolRequest, ExecuteToolResponse,
     ListExecToolsRequest, ListExecToolsResponse, ListSessionToolCallsRequest,
     ListSessionToolCallsResponse,
+};
+use tddy_service_interface::proto::host::{
+    ListDerivedHostsResponse, ListSshConfigHostsResponse, ProbeOutcome,
 };
 use tddy_service_interface::proto::project::{
     AddProjectToHostRequest, AddProjectToHostResponse, CreateProjectRequest, CreateProjectResponse,
@@ -36,25 +41,62 @@ use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use crate::RpcHandlers;
 
-/// The host service a test daemon's project-home tools answer from when a suite attaches
-/// none of its own: one built from the host's own config and resolver, as the handler
-/// itself was built before the service became the composition root's to attach. A suite
-/// that needs fixture operator files or Coder accounts attaches its own to the handlers
-/// it installs instead, and wraps them with [`TestDaemon::from_handlers`]. Built from the
-/// host's parts, never the host itself — no handler here holds the session host
-/// (`rpc_handlers_shape` AC4/AC5).
-fn a_bare_host_service(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    config: &tddy_daemon_kernel_config::DaemonConfig,
-    tddy_data_dir: &std::path::Path,
+/// The caller's hosts a test daemon's project-home tools answer from when a suite attaches none of
+/// its own: a daemon that reaches no host, for the callers its resolver knows. A suite that needs
+/// fixture operator files or Coder accounts attaches the real host service to the handlers it
+/// installs instead, and wraps them with [`TestDaemon::from_handlers`].
+pub(crate) struct NoCallerHosts {
     user_resolver: tddy_daemon_kernel_api::api::SessionUserResolver,
-) -> Arc<HostServiceImpl> {
-    Arc::new(HostServiceImpl::new(
-        config.clone(),
-        tddy_data_dir,
-        user_resolver,
-        std::sync::Arc::clone(fs),
-    ))
+}
+
+impl NoCallerHosts {
+    pub(crate) fn over(user_resolver: tddy_daemon_kernel_api::api::SessionUserResolver) -> Self {
+        Self { user_resolver }
+    }
+
+    fn signed_in(&self, session_token: &str) -> Result<(), Status> {
+        (self.user_resolver)(session_token)
+            .map(|_| ())
+            .ok_or_else(|| Status::unauthenticated("invalid or expired session"))
+    }
+}
+
+#[async_trait]
+impl CallerHosts for NoCallerHosts {
+    async fn list_ssh_config_hosts(
+        &self,
+        session_token: &str,
+    ) -> Result<ListSshConfigHostsResponse, Status> {
+        self.signed_in(session_token)?;
+        Ok(ListSshConfigHostsResponse {
+            outcome: ProbeOutcome::Ok as i32,
+            ..Default::default()
+        })
+    }
+
+    async fn list_derived_hosts(
+        &self,
+        session_token: &str,
+    ) -> Result<ListDerivedHostsResponse, Status> {
+        self.signed_in(session_token)?;
+        Ok(ListDerivedHostsResponse {
+            outcome: ProbeOutcome::Ok as i32,
+            ..Default::default()
+        })
+    }
+
+    async fn resolve_derived_host(
+        &self,
+        session_token: &str,
+        id: &str,
+    ) -> Result<ResolvedDerivedHost, DerivedHostResolutionError> {
+        self.signed_in(session_token)
+            .map_err(|_| DerivedHostResolutionError::Unauthenticated)?;
+        Err(DerivedHostResolutionError::Unknown {
+            id: id.to_string(),
+            listed: Vec::new(),
+        })
+    }
 }
 
 /// A lifecycle [`TestDaemon`](tddy_session_lifecycle::test_util::TestDaemon) with this crate's
@@ -68,19 +110,14 @@ pub struct TestDaemon {
 
 impl TestDaemon {
     /// Install the handlers on `host`, which must already carry every `with_*` the suite wants:
-    /// the handlers share its state from here on (see [`RpcHandlers::install`]), and the bare
-    /// host service is attached for them.
+    /// the handlers share its state from here on (see [`RpcHandlers::install`]), and hosts that
+    /// reach none are attached for them.
     #[must_use]
     pub fn from_host(host: DaemonSessionHost) -> Self {
-        let host_service = a_bare_host_service(
-            &host.fs(),
-            host.config(),
-            host.tddy_data_dir(),
-            host.user_resolver(),
-        );
+        let caller_hosts = Arc::new(NoCallerHosts::over(host.user_resolver()));
         let (host, handlers) =
             RpcHandlers::install(host.with_session_tools(tddy_tool_engine::session_tools()));
-        handlers.attach_host_service(host_service);
+        handlers.attach_host_service(caller_hosts);
         Self::from_handlers(
             tddy_session_lifecycle::test_util::TestDaemon::from_arc(Arc::new(host)),
             handlers,
@@ -89,7 +126,7 @@ impl TestDaemon {
 
     /// Wrap handlers a suite installed on its own host and wired itself — above all the host
     /// service it attached through [`RpcHandlers::attach_host_service`], its fixture service
-    /// over an operator home. No bare service is attached here: the handlers arrive complete.
+    /// over an operator home. Nothing is attached here: the handlers arrive complete.
     #[must_use]
     pub fn from_handlers(
         daemon: tddy_session_lifecycle::test_util::TestDaemon,
@@ -106,12 +143,7 @@ impl TestDaemon {
     pub fn serving(daemon: tddy_session_lifecycle::test_util::TestDaemon) -> Self {
         let handlers = RpcHandlers::from_host(daemon.connection());
         let host = daemon.connection();
-        handlers.attach_host_service(a_bare_host_service(
-            &host.fs(),
-            host.config(),
-            host.tddy_data_dir(),
-            host.user_resolver(),
-        ));
+        handlers.attach_host_service(Arc::new(NoCallerHosts::over(host.user_resolver())));
         Self { daemon, handlers }
     }
 

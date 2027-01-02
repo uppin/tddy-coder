@@ -40,7 +40,7 @@ impl ProjectHomePort for DaemonProjectHome {
                 launch: &self.launch,
                 catalog: &self.catalog,
                 projects: &self.projects,
-                host_service: &self.host_service,
+                host_service: self.host_service.as_ref(),
                 provider_accounts: self.provider_accounts.as_deref(),
             },
             project_id,
