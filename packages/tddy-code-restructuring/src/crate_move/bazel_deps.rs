@@ -163,8 +163,38 @@ impl Manifests {
     }
 }
 
+/// What a move whose `edit` changes a manifest leaves to do: in a Bazel workspace the move does not write
+/// the lock file, and only a build after it may.
+///
+/// # Errors
+///
+/// Refuses when the workspace's module file is there and cannot be read.
+pub(super) fn lock_file_note(
+    workspace: &Workspace<'_>,
+    edit: &WorkspaceEdit,
+) -> Result<Option<String>> {
+    let changed: Vec<String> = edit
+        .changes
+        .iter()
+        .filter_map(|change| match change {
+            FileEdit::Change { path, edits } if !edits.is_empty() => Some(path),
+            _ => None,
+        })
+        .filter(|path| Path::new(path).ends_with("Cargo.toml"))
+        .map(|path| format!("`{path}`"))
+        .collect();
+    if changed.is_empty() || read(workspace, MODULE_FILE)?.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(format!(
+        "the move changes {} and does not write `Cargo.lock`, though a build that checks the apply may: run \
+         `//:crates_repin` once the plan is applied, and commit the lock file with the move",
+        changed.join(", ")
+    )))
+}
+
 /// The directory of the nearest package manifest above `file`.
-fn crate_of(workspace: &Workspace<'_>, file: &str) -> Result<Option<String>> {
+pub(super) fn crate_of(workspace: &Workspace<'_>, file: &str) -> Result<Option<String>> {
     let mut directory = Path::new(file);
     while let Some(parent) = directory.parent() {
         directory = parent;
@@ -301,17 +331,18 @@ fn declares_a_crate(call: &Call) -> bool {
 }
 
 /// The calls of `text` that take a label of `attribute`, with the attribute each takes it in. A crate
-/// macro takes its test and build dependencies itself; the plain rules take them in `rust_test`'s and
-/// `cargo_build_script`'s `deps`.
+/// macro takes what its tests and build script need itself; of the plain rules, `rust_test` and
+/// `cargo_build_script` do.
 pub(super) fn declaring_calls(text: &str, attribute: &'static str) -> Vec<(usize, &'static str)> {
     let calls = build_file::calls(text);
     let Some(index) = calls.iter().position(declares_a_crate) else {
         return Vec::new();
     };
     let plain = ["rust_library", "rust_binary", "rust_proc_macro"];
-    let elsewhere = match attribute {
-        "dev_deps" => "rust_test",
-        "build_deps" => "cargo_build_script",
+    let (elsewhere, named) = match attribute {
+        "dev_deps" => ("rust_test", "deps"),
+        "test_compile_data" => ("rust_test", "compile_data"),
+        "build_deps" => ("cargo_build_script", "deps"),
         _ => return vec![(index, attribute)],
     };
     if !plain.contains(&calls[index].rule.as_str()) {
@@ -321,7 +352,7 @@ pub(super) fn declaring_calls(text: &str, attribute: &'static str) -> Vec<(usize
         .iter()
         .enumerate()
         .filter(|(_, call)| call.rule == elsewhere)
-        .map(|(index, _)| (index, "deps"))
+        .map(|(index, _)| (index, named))
         .collect()
 }
 

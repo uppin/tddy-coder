@@ -22,6 +22,10 @@ pub(crate) struct ChildModule {
     /// declares it, not to the module's own children directory, so the file lookup needs the
     /// attribute rather than the name alone.
     pub(crate) path: Option<String>,
+    /// The span of that attribute's literal, quotes included.
+    pub(crate) path_literal: Option<Range<usize>>,
+    /// Where the declaration starts, behind its attributes and in front of its visibility.
+    pub(crate) declared_at: usize,
 }
 
 /// What a module's own text declares at its top level.
@@ -99,18 +103,24 @@ fn record_child_module(
         if body.is_some() {
             *open_child = Some(items.children.len());
         }
+        let literal = path_attribute_before(scan, at);
         items.children.push(ChildModule {
             name: name.to_string(),
             body,
             // Plain `pub`: a `pub(…)` writes `)` right before the keyword.
             is_public: at > 0 && scan.ident(at - 1) == Some("pub"),
-            path: path_attribute_before(scan, at),
+            path: literal
+                .clone()
+                .and_then(|span| string_literal_value(&scan.text[span])),
+            path_literal: literal,
+            declared_at: visibility_span(scan, at)
+                .map_or(scan.tokens[at].start, |visibility| visibility.start),
         });
     }
 }
 
-/// The value of a `#[path = "…"]` attribute attached to the item whose `mod` keyword is at token
-/// `at`, read from the raw text between the `=` and the `]` the tokens delimit.
+/// The span of the value of a `#[path = "…"]` attribute attached to the item whose `mod` keyword is at
+/// token `at`, read from the raw text between the `=` and the `]` the tokens delimit.
 ///
 /// The scan masks literals and comments, so the attribute groups before the keyword are visible in
 /// the tokens while their string values are not: the walk goes backwards over the item's `#[…]`
@@ -119,7 +129,7 @@ fn record_child_module(
 /// sequence, and a `#[cfg_attr(…, path = …)]` spelling are outside what a module declaration here
 /// writes: the first is refused (no value read), the last is left unread, and the module resolves
 /// by name or the move is refused as it was before.
-fn path_attribute_before(scan: &Scan<'_>, at: usize) -> Option<String> {
+fn path_attribute_before(scan: &Scan<'_>, at: usize) -> Option<Range<usize>> {
     let mut cursor = at;
     loop {
         cursor = cursor.checked_sub(1)?;
@@ -145,8 +155,10 @@ fn path_attribute_before(scan: &Scan<'_>, at: usize) -> Option<String> {
         }
         let open = cursor + 1;
         if scan.ident(open + 1) == Some("path") && scan.is_punct(open + 2, b'=') {
-            let written = &scan.text[scan.tokens[open + 2].end..scan.tokens[close].start];
-            return string_literal_value(written.trim());
+            let from = scan.tokens[open + 2].end;
+            let written = &scan.text[from..scan.tokens[close].start];
+            let start = from + written.len() - written.trim_start().len();
+            return Some(start..start + written.trim().len());
         }
     }
 }
@@ -185,6 +197,11 @@ fn read_use(scan: &Scan<'_>, at: usize, items: &mut ModuleItems) -> usize {
 /// The `pub`, `pub(crate)` or `pub(in …)` text written right before the keyword at token `at`, as
 /// written; `None` for an item with no visibility.
 fn visibility_before(scan: &Scan<'_>, at: usize) -> Option<String> {
+    visibility_span(scan, at).map(|span| scan.text[span].to_string())
+}
+
+/// The span of the visibility in front of the keyword at token `at`, when it has one.
+fn visibility_span(scan: &Scan<'_>, at: usize) -> Option<Range<usize>> {
     let first = match at.checked_sub(1)? {
         closing if scan.is_punct(closing, b')') => (0..closing)
             .rev()
@@ -192,8 +209,7 @@ fn visibility_before(scan: &Scan<'_>, at: usize) -> Option<String> {
             .checked_sub(1)?,
         keyword => keyword,
     };
-    (scan.ident(first) == Some("pub"))
-        .then(|| scan.text[scan.tokens[first].start..scan.tokens[at - 1].end].to_string())
+    (scan.ident(first) == Some("pub")).then(|| scan.tokens[first].start..scan.tokens[at - 1].end)
 }
 
 #[cfg(test)]

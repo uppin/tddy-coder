@@ -11,12 +11,14 @@ use crate::edit::{FileEdit, TextEdit, WorkspaceEdit};
 use crate::plan::RefactorOp;
 use crate::registry::Workspace;
 use defining::repointed_path;
+use fixtures::Fixtures;
 use grouped_use::repointed_group;
 
 use super::malformed;
 use super::Result;
 
 mod defining;
+mod fixtures;
 mod grouped_use;
 
 /// Where a test binary sits, and where it is going.
@@ -121,10 +123,14 @@ fn test_binary_in_a_crate(source: &str) -> Result<(String, String)> {
 /// short produces a test that compiles and still names the wrong crate, so every path is resolved
 /// with [`defining_crate`](crate::crate_move::module_home::defining_crate).
 ///
+/// The module files the test declares stay where they are, and the moved file places them with `#[path]`:
+/// see [`Fixtures`].
+///
 /// # Errors
 ///
-/// Refuses when the anchor is not a test binary, when the destination is not a crate, or when a
-/// path the moved test names cannot be resolved to a defining crate.
+/// Refuses when the anchor is not a test binary, when the destination is not a crate, when a
+/// path the moved test names cannot be resolved to a defining crate, or when a module file it declares
+/// cannot be read from its new home.
 pub fn resolve_test_binary_move(
     workspace: &Workspace<'_>,
     moving: &TestBinaryMove,
@@ -134,7 +140,13 @@ pub fn resolve_test_binary_move(
     // cannot author may be copied from.
     let origin_manifest = workspace.read(&format!("{}/Cargo.toml", moving.origin.dir))?;
     let mut crossing = Crossing::between(workspace, &moving.origin, &moving.destination)?;
-    let repointed = repointed_references(workspace, moving, &text, &crossing)?;
+    let fixtures = Fixtures::of(workspace, moving, &text)?;
+    crossing.carry_test_files(fixtures.groups(workspace, moving)?);
+    let mut repointed = repointed_references(workspace, moving, &text, &crossing)?;
+    repointed.edits.extend(fixtures.placing);
+    for fixture in fixtures.texts.values() {
+        record_crates_a_fixture_names(fixture, &moving.origin, &crossing, &mut repointed.named);
+    }
     let named = crossing.without_interfaces(workspace, repointed.named)?;
 
     let edit = WorkspaceEdit {
@@ -241,6 +253,33 @@ fn repointed_references(
     }
 
     Ok(references)
+}
+
+/// The crates a module file of the moved test names, which the destination compiles with it.
+///
+/// The file is not edited, so a path through the origin goes on naming the origin. A name is taken for a
+/// crate only where the origin declares it: the file compiles there today.
+fn record_crates_a_fixture_names(
+    text: &str,
+    origin: &Destination,
+    crossing: &Crossing,
+    named: &mut BTreeMap<String, Option<Destination>>,
+) {
+    let mut in_the_header = BTreeMap::new();
+    record_crates_declared_in_the_header(text, origin, &mut in_the_header);
+    for (name, home) in in_the_header {
+        if home.is_some() || crossing.origin_declares(&name) {
+            record(named, name, home);
+        }
+    }
+    record_crates_the_code_names(text, origin, crossing, named);
+
+    let names_the_origin = origin_named_paths(text, &origin.extern_name)
+        .iter()
+        .any(|occurrence| occurrence.prose == Prose::Code);
+    if names_the_origin {
+        record(named, origin.extern_name.clone(), Some(origin.clone()));
+    }
 }
 
 /// The crates the moved test's `use` header names that are somebody else's to resolve.

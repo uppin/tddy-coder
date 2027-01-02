@@ -248,6 +248,7 @@ pub fn cluster_resolution(
     let (edit, report) = cluster::resolved_cluster(engine, workspace, cluster)?;
     let mut notes = carried::carried_notes(workspace, cluster)?;
     notes.extend(test_modules::notes_of(engine, workspace, cluster)?);
+    notes.extend(bazel_deps::lock_file_note(workspace, &edit)?);
     Ok(crate::Resolution {
         report,
         notes,
@@ -437,6 +438,8 @@ mod interface_origin_tests;
 mod new_interface_tests;
 #[cfg(test)]
 mod package_lists_tests;
+#[cfg(test)]
+mod shared_fixtures_tests;
 pub(crate) mod sharers;
 
 pub(crate) mod unlisted;

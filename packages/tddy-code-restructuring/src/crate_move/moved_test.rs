@@ -5,7 +5,7 @@
 //! capability or data of their own, what every test of the package is run with. A move carries none
 //! of it, so what names the moved test refuses the move, and what holds for all of them is noted.
 
-use super::build_file;
+use super::{bazel_deps, build_file};
 use super::{malformed, resolve_test_binary_move, Result, TestBinaryMove};
 use crate::edit::Resolution;
 use crate::registry::Workspace;
@@ -32,8 +32,9 @@ pub(crate) fn test_binary_resolution(
     workspace: &Workspace<'_>,
     moving: &TestBinaryMove,
 ) -> Result<Resolution> {
-    let notes = left_behind(workspace, moving)?;
+    let mut notes = left_behind(workspace, moving)?;
     let edit = resolve_test_binary_move(workspace, moving)?;
+    notes.extend(bazel_deps::lock_file_note(workspace, &edit)?);
     Ok(Resolution {
         notes,
         ..Resolution::of(edit)

@@ -2,7 +2,8 @@
 //!
 //! A Rust 2018 module `a` is `a.rs` or `a/mod.rs`, and the files of its children sit in the
 //! directory `a/` either way. A child declared with `#[path = "…"]` is read where the attribute
-//! says, relative to the declaring file's own directory, as rustc resolves it. Moving the module
+//! says, relative to the declaring file's own directory, as rustc resolves it, and the files of its
+//! own children are beside it, whatever it is called. Moving the module
 //! means moving all of them, which is the part a move of the module's own file alone leaves
 //! behind. Read from the text of the tree (through the workspace, so an earlier operation's
 //! pending edits are seen), with no server.
@@ -51,17 +52,53 @@ pub(crate) fn file_of_child(
 /// Refused when a declaration leads to no file, which is a tree that does not compile as it stands
 /// and so has nothing sound to move.
 pub(crate) fn files_of(workspace: &Workspace<'_>, file: &str) -> Result<Vec<String>> {
-    let text = workspace.read(file)?;
-    let mut files = vec![file.to_string()];
-    below(
-        workspace,
-        &text,
-        0..text.len(),
-        &children_directory(file),
-        &own_directory(file),
-        &mut files,
-    )?;
+    with_those_below(workspace, file.to_string(), &workspace.read(file)?, false)
+}
+
+/// The file of `child`, which a crate root in `directory` declares, and every file of the modules below
+/// it.
+///
+/// # Errors
+///
+/// Refuses when a declaration leads to no file.
+pub(crate) fn files_declared_in_a_root(
+    workspace: &Workspace<'_>,
+    directory: &Path,
+    child: &ChildModule,
+) -> Result<Vec<String>> {
+    let (file, text) = declared_file(workspace, directory, directory, child)?;
+    with_those_below(workspace, file, &text, child.path.is_some())
+}
+
+/// The files [`files_declared_in_a_root`] finds for a declaration that places `file` with `#[path]`.
+///
+/// # Errors
+///
+/// Refuses when a declaration leads to no file.
+pub(crate) fn files_once_placed(workspace: &Workspace<'_>, file: &str) -> Result<Vec<String>> {
+    with_those_below(workspace, file.to_string(), &workspace.read(file)?, true)
+}
+
+/// `file`, which reads `text`, and every file below it.
+fn with_those_below(
+    workspace: &Workspace<'_>,
+    file: String,
+    text: &str,
+    is_placed: bool,
+) -> Result<Vec<String>> {
+    let (directory, own) = (directory_below(&file, is_placed), own_directory(&file));
+    let mut files = vec![file];
+    below(workspace, text, 0..text.len(), &directory, &own, &mut files)?;
     Ok(files)
+}
+
+/// The directory the children of the module in `file` live in: beside a file a `#[path]` attribute
+/// places, which rustc reads as it reads a `mod.rs`, and [`children_directory`] otherwise.
+fn directory_below(file: &str, is_placed: bool) -> PathBuf {
+    match is_placed {
+        true => own_directory(file),
+        false => children_directory(file),
+    }
 }
 
 /// The directory the file that declares a module lives in, which a `#[path = "…"]` attribute on
@@ -91,7 +128,7 @@ fn below(
             continue;
         }
         let (file, child_text) = declared_file(workspace, directory, declaring_directory, &child)?;
-        let child_directory = children_directory(&file);
+        let child_directory = directory_below(&file, child.path.is_some());
         let child_declaring_directory = own_directory(&file);
         files.push(file);
         below(
@@ -266,7 +303,7 @@ mod tests {
                 "#[cfg(test)]\n#[path = \"a_tests.rs\"]\nmod tests;\n",
             ),
             ("src/a_tests.rs", "mod inner;\n"),
-            ("src/a_tests/inner.rs", ""),
+            ("src/inner.rs", ""),
         ]);
 
         // When the files below `a.rs` are read
@@ -274,10 +311,7 @@ mod tests {
 
         // Then the placed file is read where the attribute says, relative to the declaring
         // file's directory, and its own children beside it
-        assert_eq!(
-            files,
-            ["src/a.rs", "src/a_tests.rs", "src/a_tests/inner.rs"]
-        );
+        assert_eq!(files, ["src/a.rs", "src/a_tests.rs", "src/inner.rs"]);
     }
 
     #[test]

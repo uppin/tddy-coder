@@ -548,7 +548,11 @@ through another crate's `pub use` is left as written with a note, because it sti
   alone: a test binary already is its own crate root, so they mean the same thing in the
   destination. A grouped `use` (`use origin::{a, b};`) is split where its members come from different
   crates; a glob of the origin (`origin::*`) is refused — name the paths the test uses. String literals are never rewritten, so a `CARGO_MANIFEST_DIR`-relative path to
-  a sibling crate's source is a hand edit after the move. `tests/common/mod.rs` is not a test binary
+  a sibling crate's source is a hand edit after the move. A module file the test declares
+  (`mod support;`) stays in the origin, and the moved test reads it through `#[path]`; the crates it
+  names become dev-dependencies of the destination. In a Bazel workspace, run `//:crates_repin` after a
+  move that changes a manifest. Put suites that go together in one plan: they share one compile check
+  before and one after. `tests/common/mod.rs` is not a test binary
   and is refused as an anchor; it is a module of whichever binaries declare it.
 
 - **`to_file: true` does both steps in one operation, and is the way to do this.** `extract_module`
