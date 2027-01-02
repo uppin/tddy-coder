@@ -44,8 +44,8 @@ No item changes place, so the engine session has no repro case in it: it is one 
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `tools/flat-dependencies/allowlist/P128.json` is deleted.
-- [ ] `//tools/flat-dependencies:all` with the row gone.
+- [x] Commit 2: `tools/flat-dependencies/allowlist/P128.json` is deleted.
+- [x] `//tools/flat-dependencies:all` with the row gone: see `## Decisions`, contract self-review.
 - No stubs are pushed.
 
 ## Green wave
@@ -133,3 +133,5 @@ No suite moves, and no test is renamed or lost.
   off `tddy-core` does.
 - **The three suites write their record through the interface** and not through a builder moved to `tddy-changeset/fixtures`.
 - **No hand move.** Nothing changes place.
+- **Contract self-review.** With P128 deleted, `guard_test` fails on `tddy-daemon-rpc` → `tddy-core`, and on `tddy-daemon-rpc` → `tddy-coding-agent-specs`, which n84a's contract deletes and its
+  implementation cuts; on no other edge. The other three tests of `//tools/flat-dependencies:all` pass. Nothing was compiled. The row is no cascade.
