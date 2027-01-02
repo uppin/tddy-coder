@@ -85,6 +85,7 @@ tddy-service-replay = { path = "../../../tddy-service/replay" }
 tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
 tddy-fs-contract = { path = "../../../tddy-fs/contract" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
+tddy-tool-engine-session-tools = { path = "../../../tddy-tool-engine/session-tools" }
 tddy-work-queue = { path = "../../../tddy-work-queue" }
 tddy-accounts-records = { path = "../../../tddy-accounts/records" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

@@ -12,7 +12,7 @@ use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
 use tddy_changeset_format::session_work_queue::SessionWorkQueues;
 use tddy_changeset_format::session_work_queue_files::SessionWorkQueueFiles;
 use tddy_changeset_format::work_queue_store::WorkQueueStore;
-use tddy_tool_engine::work_queue_tools::WorkQueueOp;
+use tddy_tool_engine_session_tools::work_queue_tools::WorkQueueOp;
 
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 

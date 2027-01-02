@@ -17,6 +17,7 @@ tddy-task = { path = "../../../tddy-task" }
 tddy-task-contract = { path = "../../../tddy-task/contract" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-tool-engine = { path = "../.." }
+tddy-tool-engine-session-tools = { path = "../../session-tools" }
 tddy-work-queue-rules = { path = "../../../tddy-work-queue/rules" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 # The real git-gated worktree reads behind an orchestrator's reach into other worktrees.

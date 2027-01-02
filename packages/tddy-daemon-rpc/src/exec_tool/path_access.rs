@@ -24,12 +24,12 @@ use tddy_session_activity_rules::path_access::{
     PathAccessOutcome, PendingPathAccess, PATH_ACCESS_QUESTION_KIND, PATH_ACCESS_WAIT,
 };
 use tddy_session_activity_rules::path_grants::{mode_name, PathGrantMode};
-use tddy_tool_engine::path_access_tools::REQUEST_PATH_ACCESS_TOOL;
-use tddy_tool_engine::path_access_tools::{
+use tddy_tool_engine::reach::ReadReach;
+use tddy_tool_engine_session_tools::path_access_tools::REQUEST_PATH_ACCESS_TOOL;
+use tddy_tool_engine_session_tools::path_access_tools::{
     execute_path_access_tool, PathAccessAnswer, PathAccessPort, RequestPathAccessArgs,
     RequestedAccess,
 };
-use tddy_tool_engine::reach::ReadReach;
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 

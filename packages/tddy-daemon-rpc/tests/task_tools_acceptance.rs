@@ -25,10 +25,10 @@ use tddy_task_api::api::{
 };
 use tddy_task_contract::MemTasks;
 use tddy_task_handle::task_log::LogStream;
-use tddy_tool_engine::task_tools::{
+use tddy_tool_engine_contract::ToolOutcome;
+use tddy_tool_engine_session_tools::task_tools::{
     execute_task_tool, CANCEL_TASK, GREP_TASK_OUTPUT, LIST_TASKS, READ_TASK_OUTPUT, WAIT_FOR_TASK,
 };
-use tddy_tool_engine_contract::ToolOutcome;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 const ORCHESTRATOR: &str = "orchestrator-1";

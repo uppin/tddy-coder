@@ -1,14 +1,15 @@
 //! The engine behind the [`OfferedTools`] port.
 
+use tddy_changeset_api::api::session_metadata::read_session_metadata_on;
 use tddy_tool_engine_api::api::offered_tools::{
     OfferedTools, OfferedToolsQuery, OfferedToolsUnknown,
 };
 use tddy_tool_engine_contract::ToolDef;
-
-use crate::project_home_tools::session_offered_catalog_for;
-use crate::work_queue_tools::caller_records::{
+use tddy_tool_engine_session_tools::work_queue_tools::caller_records::{
     with_work_and_group_session_tools_offered_to, with_work_tools_offered_to,
 };
+
+use crate::project_home_tools::session_offered_catalog_for;
 
 /// The catalogue of the session's role, with the work tools its queues offer it.
 pub struct EngineOfferedTools;
@@ -25,6 +26,7 @@ impl OfferedTools for EngineOfferedTools {
         match query.sessions_base {
             Some(sessions_base) => with_work_and_group_session_tools_offered_to(
                 query.fs,
+                &|fs, dir| read_session_metadata_on(fs, dir).map_err(|e| e.to_string()),
                 catalogue,
                 sessions_base,
                 query.session_id,
@@ -139,7 +141,7 @@ mod tests {
         let work_queue_tools: Vec<&str> = names
             .iter()
             .map(String::as_str)
-            .filter(|name| crate::work_queue_tools::is_stack_tool(name))
+            .filter(|name| tddy_tool_engine_session_tools::work_queue_tools::is_stack_tool(name))
             .collect();
         assert_eq!(
             work_queue_tools,

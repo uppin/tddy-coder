@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use tddy_changeset_format::work_queue_store::WorkQueueStore;
 use tddy_projects::project_storage::find_project_on;
 use tddy_tool_engine::project_home_tools::ProjectHomePort;
-use tddy_tool_engine::work_group_session_tools::{
+use tddy_tool_engine_session_tools::work_group_session_tools::{
     disk_allows_a_worktree, member_worktree_branch, MemberWorktreeRefusal,
 };
 use tddy_worktree_service_api::api::filesystem_space::LOW_FREE_SPACE_BYTES;
@@ -24,7 +24,7 @@ impl DaemonStackGitTools {
     /// served first — the queue's owner is not served this tool.
     pub(crate) async fn work_group_member_worktree(
         &self,
-        caller: &tddy_tool_engine::work_queue_tools::WorkQueueCaller,
+        caller: &tddy_tool_engine_session_tools::work_queue_tools::WorkQueueCaller,
         queue_id: &str,
         group_id: &str,
         item_id: &str,

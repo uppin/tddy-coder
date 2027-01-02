@@ -19,7 +19,7 @@ use tddy_tool_engine::lsp_root_tools::{
     execute_lsp_root_tool, is_orchestrator_lsp_tool, lsp_root_for_on, AddLspRootArgs, AddedRoot,
     LspRootPort, ADD_LSP_ROOT,
 };
-use tddy_tool_engine::path_access_tools::{
+use tddy_tool_engine_session_tools::path_access_tools::{
     PathAccessAnswer, PathAccessPort, RequestPathAccessArgs, RequestedAccess,
 };
 use tddy_toolcall_api::api::lsp::{LspExecutorLookup, LspQuery};

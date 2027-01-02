@@ -4,7 +4,7 @@
 //! tools are. The caller is the session the exec-tool path authenticated; its project, its
 //! orchestrator and the project's main session are read from the sessions' own records.
 //!
-//! - **Post.** The addressing rule ([`tddy_tool_engine::session_message_tools`]) decides whether
+//! - **Post.** The addressing rule ([`tddy_tool_engine_session_tools::session_message_tools`]) decides whether
 //!   the caller may address the recipient; the message is then published on the host's
 //!   notification bus as a `message` notification — the log records it, the waker and the long
 //!   polls wake on it, and the web stream, Telegram and the desktop skip it.
@@ -35,12 +35,12 @@ use tddy_session_activity_api::api::session_labels::SessionLabels;
 use tddy_session_activity_api::api::session_watches::WatchOwner;
 use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
 use tddy_tool_engine::project_home_watch_tools::NO_SESSION_WATCHES;
-use tddy_tool_engine::session_message_tools::{
+use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
+use tddy_tool_engine_contract::ToolOutcome;
+use tddy_tool_engine_session_tools::session_message_tools::{
     execute_session_message_tool, Addressable, MessageRefusal, PostMessageRequest,
     ReadMessagesRequest, SessionMessagePort, NO_SESSION_MESSAGES,
 };
-use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
-use tddy_tool_engine_contract::ToolOutcome;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::ExecToolRpcHandler;

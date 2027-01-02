@@ -9,9 +9,9 @@ use serde_json::{json, Value};
 
 use tddy_projects::project_storage::find_project_on;
 use tddy_tool_engine::project_home_tools::ProjectHomePort;
-use tddy_tool_engine::work_queue_tools::WorkQueueToolPort;
 use tddy_tool_engine_api::api::start_ledger::StartState;
 use tddy_tool_engine_api::api::start_session_args::StartSessionArgs;
+use tddy_tool_engine_session_tools::work_queue_tools::WorkQueueToolPort;
 use tddy_work_queue_rules::group_session::{
     brief_members, first_unmerged_member, group_session_brief,
 };
@@ -34,7 +34,7 @@ impl DaemonStackGitTools {
     /// branch and record it as the group's session.
     pub(crate) async fn work_group_spawn_session(
         &self,
-        caller: &tddy_tool_engine::work_queue_tools::WorkQueueCaller,
+        caller: &tddy_tool_engine_session_tools::work_queue_tools::WorkQueueCaller,
         queue_id: &str,
         group_id: &str,
         session_type: Option<String>,
@@ -59,7 +59,7 @@ impl DaemonStackGitTools {
     /// the worktree the group session would adopt.
     async fn spawn_preflight(
         &self,
-        caller: &tddy_tool_engine::work_queue_tools::WorkQueueCaller,
+        caller: &tddy_tool_engine_session_tools::work_queue_tools::WorkQueueCaller,
         queue_id: &str,
         group_id: &str,
     ) -> Result<SpawnPreflight, String> {
@@ -161,7 +161,7 @@ impl DaemonStackGitTools {
     #[allow(clippy::too_many_arguments)]
     async fn start_and_record(
         &self,
-        caller: &tddy_tool_engine::work_queue_tools::WorkQueueCaller,
+        caller: &tddy_tool_engine_session_tools::work_queue_tools::WorkQueueCaller,
         queue_id: &str,
         group_id: &str,
         preflight: SpawnPreflight,
@@ -233,7 +233,7 @@ impl DaemonStackGitTools {
     /// waits — or the reason it failed.
     async fn await_the_start(
         &self,
-        caller: &tddy_tool_engine::work_queue_tools::WorkQueueCaller,
+        caller: &tddy_tool_engine_session_tools::work_queue_tools::WorkQueueCaller,
         group_id: &str,
         handle: &tddy_tool_engine_api::api::start_ledger::StartHandle,
     ) -> Result<String, String> {

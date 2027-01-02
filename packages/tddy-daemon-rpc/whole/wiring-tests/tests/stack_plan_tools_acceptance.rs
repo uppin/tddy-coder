@@ -56,8 +56,8 @@ use tddy_service::proto::exec_tools::{
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_testing_commons::gh_cli::a_gh_cli;
-use tddy_tool_engine::work_queue_tools::is_stack_tool;
 use tddy_tool_engine::EXEC_TOOL_SERVICE;
+use tddy_tool_engine_session_tools::work_queue_tools::is_stack_tool;
 use tddy_work_queue::port::LocalWorkQueueEngine;
 
 /// The token the project's account resolves to: what the host's `gh` stub answers.
