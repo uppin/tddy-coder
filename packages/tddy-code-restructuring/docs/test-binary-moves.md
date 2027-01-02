@@ -45,8 +45,9 @@ declaration already has is rewritten for the new place.
 
 ## The lock file
 
-A move that changes a manifest does not touch `Cargo.lock`. In a Bazel workspace its output says so: run
-`//:crates_repin` once the plan is applied, and commit the lock file with the move. Module and cluster moves
+A move that changes a manifest does not write `Cargo.lock`, though the Bazel build that checks the apply
+may add the new dependencies to it. In a Bazel workspace its output says so: run `//:crates_repin` once the
+plan is applied, and commit the lock file with the move. Module and cluster moves
 say the same.
 
 ## Re-pointing: the whole file, through every facade

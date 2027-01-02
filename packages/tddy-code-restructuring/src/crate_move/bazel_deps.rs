@@ -163,8 +163,8 @@ impl Manifests {
     }
 }
 
-/// What a move whose `edit` changes a manifest leaves to do: in a Bazel workspace nothing brings the lock
-/// file up to date by itself.
+/// What a move whose `edit` changes a manifest leaves to do: in a Bazel workspace the move does not write
+/// the lock file, and only a build after it may.
 ///
 /// # Errors
 ///
@@ -187,8 +187,8 @@ pub(super) fn lock_file_note(
         return Ok(None);
     }
     Ok(Some(format!(
-        "the move changes {} and leaves `Cargo.lock` as it is: run `//:crates_repin` once the plan is \
-         applied, and commit the lock file with the move",
+        "the move changes {} and does not write `Cargo.lock`, though a build that checks the apply may: run \
+         `//:crates_repin` once the plan is applied, and commit the lock file with the move",
         changed.join(", ")
     )))
 }
