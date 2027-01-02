@@ -53,12 +53,15 @@ impl WorkQueueRpcHandler {
         let session_dir = self.session_dir_for_target(&sessions_base, &target)?;
         require_a_stack(&self.fs, &session_dir)?;
 
-        let repo_root = tddy_core::repo_root_for_session(self.fs.as_ref(), &session_dir)
-            .ok_or_else(|| {
-                Status::failed_precondition(
+        let repo_root = tddy_changeset::session_repo_root::repo_root_for_session(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .ok_or_else(|| {
+            Status::failed_precondition(
                 "no checkout is recorded for this session, so its repository could not be resolved",
             )
-            })?;
+        })?;
 
         let engine = self
             .work_queue_engine

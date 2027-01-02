@@ -86,9 +86,10 @@ pub(crate) async fn flow_site(
         inputs.queue_id,
     );
     let repo_root =
-        tddy_core::repo_root_for_session(fs.as_ref(), &session_dir).ok_or_else(|| {
-            "the queue's owning session has no checkout to read commits in".to_string()
-        })?;
+        tddy_changeset::session_repo_root::repo_root_for_session(fs.as_ref(), &session_dir)
+            .ok_or_else(|| {
+                "the queue's owning session has no checkout to read commits in".to_string()
+            })?;
     Ok(FlowSite {
         items: item_branches(inputs.queue, &line),
         repo_root,

@@ -44,12 +44,15 @@ impl WorkQueueRpcHandler {
 
         // A repoint rebases a local branch and re-targets a PR base, so it needs the real checkout:
         // an unknown one is a precondition failure, not a repoint attempted in the session directory.
-        let repo_root = tddy_core::repo_root_for_session(self.fs.as_ref(), &session_dir)
-            .ok_or_else(|| {
-                Status::failed_precondition(
+        let repo_root = tddy_changeset::session_repo_root::repo_root_for_session(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .ok_or_else(|| {
+            Status::failed_precondition(
                 "no checkout is recorded for this session, so its repository could not be resolved",
             )
-            })?;
+        })?;
         let owner_repo = owner_repo_from_repo_root(&self.git, &repo_root).unwrap_or_default();
         let git = crate::resolved_git(&self.git)?;
         let host_git = crate::installed_host_git(&self.host_git)?;

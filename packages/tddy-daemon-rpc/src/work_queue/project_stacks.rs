@@ -275,10 +275,12 @@ impl WorkQueueRpcHandler {
                 .map_err(|e| Status::internal(e.to_string()))?
                 .map(|project| PathBuf::from(&project.main_repo_path)))
             }
-            WorkQueueTarget::Session(_) => Ok(tddy_core::repo_root_for_session(
-                self.fs.as_ref(),
-                &self.session_dir_for_target(sessions_base, target)?,
-            )),
+            WorkQueueTarget::Session(_) => {
+                Ok(tddy_changeset::session_repo_root::repo_root_for_session(
+                    self.fs.as_ref(),
+                    &self.session_dir_for_target(sessions_base, target)?,
+                ))
+            }
         }
     }
 

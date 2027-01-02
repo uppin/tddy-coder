@@ -317,14 +317,6 @@ pub fn select_worktree_base_ref(
     }
 }
 
-/// The branch a session is being spawned on: the repository, the work item, and the new branch's name.
-#[derive(Debug, Clone, Copy)]
-pub struct SpawnedBranch<'a> {
-    pub repo_root: &'a Path,
-    pub work_item_id: &'a str,
-    pub new_branch_name: &'a str,
-}
-
 /// Resolve the chain integration base for session spawn, honoring runtime `work_queue_parent` over a
 /// persisted `worktree_integration_base_ref` when both are present.
 pub fn resolve_chain_base_for_session_spawn(
@@ -372,6 +364,7 @@ pub fn spawn_chain_child_worktree(
 }
 
 pub use crate::api::session_worktrees::ChainParent;
+use crate::session_worktree_git::SpawnedBranch;
 
 /// Integrates a resolved chain base ref into session worktree bootstrap by delegating to
 /// [`crate::setup_worktree_for_session_with_optional_chain_base`].

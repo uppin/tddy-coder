@@ -14,6 +14,7 @@ pub mod headless;
 mod registry;
 mod route;
 mod session;
+pub mod session_type;
 pub mod slots;
 mod spec;
 
@@ -23,6 +24,8 @@ use tddy_actions_tools::{ToolError, ToolRegistry, BUILTIN_SUPPORT_TOOLS, BUILTIN
 
 pub use tddy_coding_agent_specs_api::api;
 
+pub use crate::session_type::DeclaredSessionType;
+pub use crate::session_type::LaunchKind;
 pub use crate::spec::acp::acp_command;
 pub use crate::spec::acp::package_runner;
 pub use crate::spec::acp::AcpCommandError;
@@ -39,8 +42,8 @@ pub use agent_env_base::{
 pub use registry::{CodingAgentRegistry, RegistryError};
 pub use route::{ProviderKind, RouteShape, RouteSupport, RoutedAgent};
 pub use session::{
-    is_no_agent_session_type, DeclaredSessionType, LaunchKind, SessionExtension, SessionSection,
-    NO_AGENT_SESSION_TYPE, SESSION_EXTENSION,
+    is_no_agent_session_type, SessionExtension, SessionSection, NO_AGENT_SESSION_TYPE,
+    SESSION_EXTENSION,
 };
 pub use spec::{coding_agent_spec_of, CodingAgentExtension, SpecError, CODING_AGENT_EXTENSION};
 pub use tddy_coding_agent_specs_api::api::{

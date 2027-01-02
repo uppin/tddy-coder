@@ -12,7 +12,9 @@ use std::path::Path;
 use tddy_actions_tools::{ToolError, ToolRegistry};
 use thiserror::Error;
 
-use crate::session::{parse_session_section, DeclaredSessionType, LaunchKind, SESSION_EXTENSION};
+use crate::session::{parse_session_section, SESSION_EXTENSION};
+use crate::session_type::DeclaredSessionType;
+use crate::session_type::LaunchKind;
 use crate::{
     coding_agent_spec_of, CodingAgentSpec, CodingAgents, SpecError, NO_AGENT_SESSION_TYPE,
 };

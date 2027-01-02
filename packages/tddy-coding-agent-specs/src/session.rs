@@ -6,25 +6,13 @@
 //! TypeScript lists them. The one session type nothing declares is a session with no agent,
 //! [`NO_AGENT_SESSION_TYPE`], which a tool file is refused for naming.
 
+use crate::session_type::LaunchKind;
 use serde::{Deserialize, Serialize};
 use tddy_actions_tools::ExtensionOwner;
 pub use tddy_workflow::{is_no_agent_session_type, NO_AGENT_SESSION_TYPE};
 
 /// The `extensions:` key this module owns.
 pub const SESSION_EXTENSION: &str = "session";
-
-/// How a session of a declared type is launched: a closed set, each implemented in the launcher.
-/// Dispatch matches on this, never on the session type's spelling.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum LaunchKind {
-    /// The tool is a coding agent whose `run:` section is a PTY: started, resumed and re-attached
-    /// through the spec-driven CLI launch.
-    AgentCli,
-    /// `tddy-coder`: its binary is the start's `tool_path`, one of the daemon's `allowed_tools`, and
-    /// it is spawned as a tool session over LiveKit.
-    TddyCoder,
-}
 
 impl LaunchKind {
     /// The word a tool file declares this launch with.
@@ -53,16 +41,6 @@ pub struct SessionSection {
     pub launch: LaunchKind,
     /// What a picker calls the session type.
     pub label: String,
-}
-
-/// One session type a host declares: its section, and the id of the tool file that declares it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DeclaredSessionType {
-    pub session_type: String,
-    pub launch: LaunchKind,
-    pub label: String,
-    /// The tool file that declares it — for [`LaunchKind::AgentCli`], the coding agent it runs.
-    pub tool_id: String,
 }
 
 /// `section` as a [`SessionSection`]: refused when it does not deserialize, when its session type
@@ -110,6 +88,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
+    use crate::session_type::LaunchKind;
 
     fn parse(yaml: &str) -> Result<SessionSection, String> {
         parse_session_section(&serde_yaml::from_str(yaml).unwrap())

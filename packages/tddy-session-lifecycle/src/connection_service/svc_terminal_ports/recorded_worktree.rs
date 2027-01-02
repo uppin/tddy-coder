@@ -23,7 +23,7 @@ pub(super) fn recorded_worktree(
 ) -> Result<PathBuf, Status> {
     validate_session_id_segment(session_id).map_err(|e| Status::invalid_argument(e.message()))?;
     let session_dir = unified_session_dir_path(tddy_data_dir, session_id);
-    tddy_core::repo_root_for_session(&**fs, &session_dir).ok_or_else(|| {
+    tddy_changeset::session_repo_root::repo_root_for_session(&**fs, &session_dir).ok_or_else(|| {
         Status::failed_precondition(format!(
             "session {session_id} records no worktree on this host, so its tabs cannot start"
         ))

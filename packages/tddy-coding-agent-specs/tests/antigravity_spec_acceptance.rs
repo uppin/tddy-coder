@@ -5,9 +5,9 @@
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
+use tddy_coding_agent_specs::session_type::LaunchKind;
 use tddy_coding_agent_specs::{
-    CodingAgentRegistry, EffortCarry, EffortSlot, LaunchKind, Placement, PlacementError,
-    TurnInputSlot,
+    CodingAgentRegistry, EffortCarry, EffortSlot, Placement, PlacementError, TurnInputSlot,
 };
 
 fn the_builtin_registry() -> (tempfile::TempDir, CodingAgentRegistry) {

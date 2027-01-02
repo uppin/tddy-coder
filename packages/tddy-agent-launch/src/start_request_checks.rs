@@ -8,7 +8,8 @@ use tddy_changeset_api::api::session_github_source::{
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_session_split::service_util;
 
-use tddy_coding_agent_specs::{Capability, CodingAgentSpec, LaunchKind};
+use tddy_coding_agent_specs::session_type::LaunchKind;
+use tddy_coding_agent_specs::{Capability, CodingAgentSpec};
 use tddy_rpc::Status;
 
 use tddy_service_interface::proto::session::{BranchConflict, StartSessionResponse};

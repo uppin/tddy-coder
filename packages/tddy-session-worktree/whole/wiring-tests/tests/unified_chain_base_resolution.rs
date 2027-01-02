@@ -14,8 +14,9 @@ use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
 use tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack;
 use tddy_session_worktree::session_chain::{
-    resolve_chain_base_for_session_spawn, resolve_chain_base_ref, SpawnedBranch,
+    resolve_chain_base_for_session_spawn, resolve_chain_base_ref,
 };
+use tddy_session_worktree::session_worktree_git::SpawnedBranch;
 
 fn scratch(label: &str) -> PathBuf {
     let p = std::env::temp_dir().join(format!(

@@ -175,8 +175,10 @@ impl WorkQueueRpcHandler {
         };
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, owner_session_id);
-        let Some(repo_root) = tddy_core::repo_root_for_session(self.fs.as_ref(), &session_dir)
-        else {
+        let Some(repo_root) = tddy_changeset::session_repo_root::repo_root_for_session(
+            self.fs.as_ref(),
+            &session_dir,
+        ) else {
             return Vec::new();
         };
         let github = self.work_queue_github.get().cloned();
