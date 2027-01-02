@@ -71,6 +71,9 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     /// The `gh` a Local gh project's token is asked of.
     pub(super) github_cli: GithubCli,
     pub(super) github: AttachedGithub,
+    /// What evaluates the queue's readiness holds again once its limits are edited; `None` on a
+    /// host with nothing attached.
+    pub(super) holds_refresh: Option<Arc<dyn tddy_work_queue_api::api::state_sync::HoldsRefresh>>,
     /// What runs the stack's operations.
     pub(in crate::exec_tool) engine: AttachedEngine,
     /// What asks GitHub who a token belongs to, for a schedule's commit identity.
@@ -223,6 +226,7 @@ impl WorkQueueToolPort for DaemonStackTools {
                 | WorkQueueOp::UnassignPr { .. }
                 | WorkQueueOp::DeletePlanned { .. }
         );
+        let limits_set = matches!(&op, WorkQueueOp::SetLimits(_));
         let sync_env = env.clone();
         let fs = std::sync::Arc::clone(&self.fs);
         let outcome = tokio::task::spawn_blocking(move || ops::run(&fs, &env, &github, op))
@@ -232,6 +236,14 @@ impl WorkQueueToolPort for DaemonStackTools {
         // watches: the PRs now assigned subscribed, the ones no longer assigned unsubscribed.
         if pr_sync_due {
             self.sync_queue_pr_watches(&sync_env).await;
+        }
+        // New limits can hold or release items at once: their holds are evaluated again.
+        if limits_set {
+            if let (Some(refresh), Some(queue_id)) =
+                (self.holds_refresh.as_ref(), sync_env.queue_id.as_deref())
+            {
+                refresh.refresh_holds(&self.os_user, queue_id).await;
+            }
         }
         Ok(outcome)
     }
@@ -266,6 +278,7 @@ impl ExecToolRpcHandler {
             .with_host_user_probe(self.project_home_host.account_identity_probe.clone()),
             github_cli: self.project_home_host.github_cli.clone(),
             github: self.project_home_host.work_queue_github.get().cloned(),
+            holds_refresh: self.project_home_host.holds_refresh.get().cloned(),
             engine: self.work_queue_engine_cell(),
             identity_probe: self.project_home_host.account_identity_probe.clone(),
             pull_requests: Arc::clone(&self.project_home_host.pull_requests),

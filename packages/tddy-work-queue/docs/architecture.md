@@ -260,6 +260,24 @@ adapts the routing door to the one item. The file's format and parser are
 shell and the hook-log follower, and the per-session monitors — is `tddy-session-lifecycle`'s
 `queue_state_sync`.
 
+### `rules/readiness_holds.rs`, `state_sync/limits.rs` — readiness holds *(added 2027-01-02, `#queue-truth` 6/12)*
+
+`evaluate_readiness(queue, facts, now)` is the pure rule: per item, `NeedsUnmet`, `Ready` or `Held(holds)`.
+An unmet need (a direct `needs` not merged) wins over any hold; an item merged, with checks running or with
+a running session is `Ready` and counts in the usage instead; the rest are held in the order CI slots, lane
+cap, disk floor, host shutdown. `HoldFacts` is what lies outside the queue — the items with running checks,
+the host each item would start on, and each host's free disk and shutdown time — and `hold_signals` turns
+the holds into the four `limits.*` keys (set or cleared, tone info). `hold_texts` reads them back from an
+item for the views, so waves, status and the tool need no facts. `QueueLimits` lives on the queue
+(`tddy-changeset-format`); `set_limits` replaces the set, leaving `None` when it is all default.
+
+`state_sync::ReadinessHoldsSync::refresh(queue)` reads the queue, asks a `HoldFactsSource` for the facts,
+evaluates, and writes each item's signals through the state door as source `readiness-holds`; the door
+writes nothing for an unchanged hold. `HoldsRefreshedAfterLifecycle` wraps a lifecycle recorder so that a
+recorded lifecycle also refreshes its queue, through the `HoldsRefresh` port. The daemon fills the
+facts from the host roster and calls the refresh on events (lifecycle, roster update, limits edit) —
+`tddy-daemon`'s `runtime/queue_sync/holds.rs`.
+
 ### `internal_status.rs`, `op_journal.rs`
 
 `internal_status`: `derive_internal_status` / `reconcile_internal_status` — a node's action-needed

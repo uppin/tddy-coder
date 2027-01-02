@@ -138,6 +138,7 @@ fn a_project_home_session_is_advertised_its_read_only_tools_and_the_project_home
             "work_queue_set_dependencies",
             "work_queue_graph",
             "work_queue_waves",
+            "work_queue_set_limits",
             "work_item_inbox",
             "work_item_outbox",
             "work_item_schedule",

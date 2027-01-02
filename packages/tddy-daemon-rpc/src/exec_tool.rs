@@ -214,6 +214,11 @@ pub(crate) struct ProjectHomeHost {
     /// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github); a call that
     /// needs GitHub is refused when nothing is attached.
     pub(crate) work_queue_github: Arc<OnceLock<Arc<dyn work_queue_tools::WorkQueueGithubClients>>>,
+    /// What evaluates a queue's readiness holds again after its limits are edited (`#queue-truth`
+    /// 6/12), late-bound by [`RpcHandlers::attach_holds_refresh`](crate::RpcHandlers::attach_holds_refresh);
+    /// an edit refreshes nothing until it is attached.
+    pub(crate) holds_refresh:
+        Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::HoldsRefresh>>>,
     /// What runs a stack's operations, late-bound by
     /// [`RpcHandlers::attach_work_queue_engine`](crate::RpcHandlers::attach_work_queue_engine); a
     /// call that runs one is refused when nothing is attached.
@@ -295,6 +300,7 @@ impl ExecToolRpcHandler {
                 metrics_store: host.metrics_store(),
                 git_key_gate: host.git_key_gate(),
                 work_queue_github: Arc::new(OnceLock::new()),
+                holds_refresh: Arc::new(OnceLock::new()),
                 work_queue_engine: work_queue_tools::AttachedEngine::default(),
                 group_session_start: Arc::new(OnceLock::new()),
                 worktree_free_space: Arc::new(OnceLock::new()),
@@ -396,6 +402,13 @@ impl ExecToolRpcHandler {
     /// The late-bound launch cell, shared with the families that attach it.
     pub(crate) fn session_launch_cell(&self) -> Arc<OnceLock<LaunchSessions>> {
         Arc::clone(&self.session_launch)
+    }
+
+    /// The late-bound holds-refresh cell, shared with the families that attach it.
+    pub(crate) fn holds_refresh_cell(
+        &self,
+    ) -> Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::HoldsRefresh>>> {
+        Arc::clone(&self.project_home_host.holds_refresh)
     }
 
     /// The late-bound stack-tools GitHub cell, shared with the families that attach it.

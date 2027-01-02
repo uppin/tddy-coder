@@ -116,9 +116,21 @@ export interface LinkedSession {
   daemonInstanceId: string;
 }
 
+/**
+ * `#queue-truth` 6/12: the limits the queue's owner set to hold a ready item back; a field that is
+ * absent is no limit.
+ */
+export interface QueueLimits {
+  ciSlots?: number;
+  laneCap?: number;
+  diskFloorBytes?: number;
+}
+
 export interface Stack {
   version: number;
   nodes: WorkItem[];
+  /** The queue's limits; absent when none is set. */
+  limits?: QueueLimits;
 }
 
 interface WireStackNode {
@@ -160,6 +172,7 @@ function readGroup(wire: WireStackNode["group"]): WorkItemGroup | null {
 interface WireStack {
   version?: number;
   nodes?: WireStackNode[];
+  limits?: { ci_slots?: number | null; lane_cap?: number | null; disk_floor_bytes?: number | null } | null;
 }
 
 /** Parse a `work_queue_json` into a `Stack`. Empty/invalid input yields an empty stack. */
@@ -207,7 +220,17 @@ export function parseWorkQueue(workQueueJson: string | undefined | null): Stack 
     group: readGroup(n.group),
     memberOf: n.member_of ?? null,
   }));
-  return { version: parsed.version ?? 0, nodes };
+  return { version: parsed.version ?? 0, nodes, ...readLimits(parsed.limits) };
+}
+
+/** The queue's limits as the wire carries them; `{}` when none is set, so the field stays absent. */
+function readLimits(limits: WireStack["limits"]): { limits?: QueueLimits } {
+  if (!limits) return {};
+  const read: QueueLimits = {};
+  if (typeof limits.ci_slots === "number") read.ciSlots = limits.ci_slots;
+  if (typeof limits.lane_cap === "number") read.laneCap = limits.lane_cap;
+  if (typeof limits.disk_floor_bytes === "number") read.diskFloorBytes = limits.disk_floor_bytes;
+  return Object.keys(read).length > 0 ? { limits: read } : {};
 }
 
 /**

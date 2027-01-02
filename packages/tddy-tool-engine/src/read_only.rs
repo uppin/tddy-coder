@@ -197,6 +197,7 @@ mod tests {
                 "mcp__tddy-tools__work_queue_set_dependencies",
                 "mcp__tddy-tools__work_queue_graph",
                 "mcp__tddy-tools__work_queue_waves",
+                "mcp__tddy-tools__work_queue_set_limits",
                 "mcp__tddy-tools__work_item_inbox",
                 "mcp__tddy-tools__work_item_outbox",
                 "mcp__tddy-tools__work_item_schedule",

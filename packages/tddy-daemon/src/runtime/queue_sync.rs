@@ -13,6 +13,7 @@
 //! - A batch another daemon sends here is applied through [`RemoteSignalsApplier`], once per
 //!   (origin, sequence).
 
+mod holds;
 mod target_state;
 
 use std::collections::HashMap;
@@ -28,12 +29,12 @@ use tddy_session_lifecycle::queue_state_sync::{
     SharedBus,
 };
 use tddy_work_queue::api::state_sync::{
-    QueueHostRoutes, RemoteItemSignals, RemoteSignalsApplier, SessionLifecycleRecorder,
-    StateSyncError,
+    HoldsRefresh, QueueHostRoutes, RemoteItemSignals, RemoteSignalsApplier, SessionItemResolver,
+    SessionLifecycleRecorder, StateSyncError,
 };
 use tddy_work_queue::state_sync::{
-    retry_delay, RemoteSignalsService, RoutedLifecycleSync, RoutedStateSync, SessionKeyedDoor,
-    StoreStateSync, SyncOutbox,
+    retry_delay, HoldsRefreshedAfterLifecycle, RemoteSignalsService, RoutedLifecycleSync,
+    RoutedStateSync, SessionKeyedDoor, StoreStateSync, SyncOutbox,
 };
 
 /// The outbox file, in an OS user's sessions base.
@@ -52,6 +53,8 @@ pub(super) struct QueueSyncHost {
     routed: Mutex<HashMap<String, Arc<RoutedStateSync>>>,
     /// The services applying what other daemons send, per OS user, each keeping what it applied.
     remote: Mutex<HashMap<String, Arc<RemoteSignalsService>>>,
+    /// What holds a ready item back: the roster the facts come from and the queues evaluated.
+    holds: holds::HoldsState,
 }
 
 impl QueueSyncHost {
@@ -67,6 +70,7 @@ impl QueueSyncHost {
             routes: OnceLock::new(),
             routed: Mutex::new(HashMap::new()),
             remote: Mutex::new(HashMap::new()),
+            holds: holds::HoldsState::default(),
         })
     }
 
@@ -84,12 +88,29 @@ impl QueueSyncHost {
         Arc::new(move |os_user: &str| host.recorder_for(os_user))
     }
 
-    fn recorder_for(&self, os_user: &str) -> Option<Arc<dyn SessionLifecycleRecorder>> {
+    /// The recorder of `os_user`'s sessions: the lifecycle goes to its item, then the holds of the
+    /// item's queue are evaluated again (a running session fills a lane, an ended one frees it).
+    fn recorder_for(self: &Arc<Self>, os_user: &str) -> Option<Arc<dyn SessionLifecycleRecorder>> {
         let routed = self.routed_for(os_user)?;
         let sessions_base = (self.sessions_base_resolver)(os_user)?;
         let fs: Arc<dyn Fs> = Arc::new(tddy_fs::DiskFs);
-        let items = ChangesetItemResolver::new(fs, sessions_base);
-        Some(Arc::new(RoutedLifecycleSync::new(routed, Arc::new(items))))
+        let items = Arc::new(ChangesetItemResolver::new(fs, sessions_base));
+        let recorder = Arc::new(RoutedLifecycleSync::new(routed, items.clone()));
+        Some(Arc::new(HoldsRefreshedAfterLifecycle::new(
+            recorder,
+            items as Arc<dyn SessionItemResolver>,
+            Arc::clone(self) as Arc<dyn HoldsRefresh>,
+            os_user,
+        )))
+    }
+
+    /// Read the holds' facts from `roster` from now on; see [`holds`].
+    pub(super) fn attach_roster(
+        self: &Arc<Self>,
+        roster: Arc<tddy_host_roster::HostRoster>,
+        config: Arc<tddy_daemon_kernel::config::DaemonConfig>,
+    ) {
+        self.attach_holds_roster(roster, config);
     }
 
     /// `os_user`'s routing door: the local door for a queue held here, the outbox and the direct

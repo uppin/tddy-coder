@@ -101,6 +101,10 @@ service WorkQueueService {
   // `#workqueue` 10/14: the queue's waves, derived line and each item's readiness — computed from the
   // stored dependency edges; nothing is stored. A cycle is refused (`failed_precondition`, naming it).
   rpc GetWorkQueueWaves(GetWorkQueueWavesRequest) returns (WorkQueueWavesResponse);
+  // `#queue-truth` 6/12: replace the queue's limits — CI slots, lane cap, disk floor — that hold a ready
+  // item back (owner write; an absent field is no limit, none at all clears them). Answers the queue
+  // after the change.
+  rpc SetWorkQueueLimits(SetWorkQueueLimitsRequest) returns (WorkItemLinksResponse);
   // `#workqueue` 11/14: what an item is missing (its inbox, each commit with its source and a conflict
   // prediction), what it owes its successors (its outbox), and every item's counts for the queue rows.
   // Read from remote tips after a fetch; no local branch, index or worktree is touched.
@@ -585,6 +589,9 @@ message WorkItemStatus {
   // `#pr-groups` 1/5: set only on a group item — its status rolled up from its members, each of
   // which has its own `WorkItemStatus`.
   GroupRollupView group = 12;
+  // `#queue-truth` 6/12: why the item is held although its needs are met (`held: CI slots 2/2`), one
+  // line per hold kind, read from its stored `limits.*` signals; empty when nothing holds it.
+  repeated string holds = 13;
 }
 
 // A group's status, derived from its members on every read.
@@ -780,6 +787,22 @@ message ItemReadinessView {
   string item_id = 1;
   // The unmet needs in the wave immediately below the item; empty when it is ready.
   repeated string waits_on = 2;
+  // `#queue-truth` 6/12: why the item is held although its needs are met, one line per hold kind
+  // (`held: CI slots 2/2`), read from the item's stored `limits.*` signals; empty when nothing holds it.
+  repeated string holds = 3;
+}
+
+// `#queue-truth` 6/12 — the limits that hold a ready item back. The whole set is replaced: an absent
+// field is no limit, and none at all clears them.
+message SetWorkQueueLimitsRequest {
+  string session_token = 1;
+  WorkQueueAddress queue = 2;
+  // How many items may have checks queued or running at once.
+  optional uint32 ci_slots = 3;
+  // How many of the queue's sessions may be running at once.
+  optional uint32 lane_cap = 4;
+  // The least free disk a host must have for a session to start on it.
+  optional uint64 disk_floor_bytes = 5;
 }
 
 message WorkQueueWavesResponse {

@@ -28,6 +28,24 @@ pub struct WorkQueue {
     /// at most [`MAX_RECENT_QUEUE_CHANGES`]. Written in the same write as the state they describe.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changes: Vec<QueueChange>,
+    /// What the queue's owner set to hold items back (`#queue-truth` 6/12); none when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limits: Option<QueueLimits>,
+}
+
+/// Limits a queue's owner sets (`#queue-truth` 6/12), each optional: an item whose needs are met is
+/// **held** while one is reached. Holds are readiness, never enforcement.
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct QueueLimits {
+    /// How many items may have checks queued or running at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ci_slots: Option<u32>,
+    /// How many of the queue's sessions may be running at once.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lane_cap: Option<u32>,
+    /// The least free disk a host must have to start an item's session on it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub disk_floor_bytes: Option<u64>,
 }
 
 /// How many [`QueueChange`]s a queue keeps (`#queue-truth` 1/12).

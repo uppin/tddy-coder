@@ -3,6 +3,7 @@
 use serde_json::{json, Value};
 use tddy_core::changeset::WorkQueue;
 use tddy_work_queue_rules::lineage;
+use tddy_work_queue_rules::readiness_holds;
 use tddy_work_queue_rules::waves;
 
 /// `work_queue_waves`' answer: the waves, the derived line, each item's binding needs and the first
@@ -16,6 +17,7 @@ pub(super) fn waves_answer(stack: &WorkQueue) -> Result<Value, String> {
         "derived_line": derived.derived_line,
         "readiness": derived.readiness.iter().map(|(item, waits_on)| json!({
             "item_id": item, "waits_on": waits_on,
+            "holds": stack.nodes.iter().find(|n| &n.node_id == item).map(readiness_holds::hold_texts).unwrap_or_default(),
         })).collect::<Vec<_>>(),
         "out_of_order_at": derived.out_of_order_at,
     }))

@@ -84,6 +84,10 @@ pub struct WorkQueueRpcHandler {
     /// a host with nothing attached, where whatever needs GitHub is refused.
     pub(crate) work_queue_github:
         Arc<OnceLock<Arc<dyn crate::exec_tool::work_queue_tools::WorkQueueGithubClients>>>,
+    /// What evaluates a queue's readiness holds again after its limits are edited, shared with the
+    /// exec-tool handler [`RpcHandlers::attach_holds_refresh`](crate::RpcHandlers::attach_holds_refresh) fills.
+    pub(crate) holds_refresh:
+        Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::HoldsRefresh>>>,
     /// What runs this family's stack operations, shared with the exec-tool handler
     /// [`RpcHandlers::attach_work_queue_engine`](crate::RpcHandlers::attach_work_queue_engine)
     /// fills; empty on a host with nothing attached, where a stack operation is refused.
@@ -134,6 +138,7 @@ impl WorkQueueRpcHandler {
             pr_watcher: host.pr_watcher(),
             session_token_signer: host.session_token_signer(),
             work_queue_github: Arc::new(OnceLock::new()),
+            holds_refresh: Arc::new(OnceLock::new()),
             work_queue_engine: Default::default(),
             account_identity_probe: host.account_identity_probe(),
             notification_bus: host.notification_publisher(),
@@ -159,6 +164,7 @@ mod annotations;
 pub use annotations::parse_tone;
 pub(crate) mod commit_flow;
 pub(crate) mod land;
+mod limits;
 pub(crate) mod lineage;
 mod links;
 mod queue_changes;

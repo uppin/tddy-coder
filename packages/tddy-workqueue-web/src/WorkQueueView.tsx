@@ -323,6 +323,23 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
             ? { waveCount, onLand: landPropagate.land, results: landPropagate.results }
             : undefined
         }
+        limits={
+          workQueueClient
+            ? {
+                limits: stack.limits,
+                onSave: async (next) => {
+                  const res = await workQueueClient.setWorkQueueLimits({
+                    sessionToken,
+                    queue: address,
+                    ciSlots: next.ciSlots,
+                    laneCap: next.laneCap,
+                    diskFloorBytes: next.diskFloorBytes === undefined ? undefined : BigInt(next.diskFloorBytes),
+                  });
+                  applyWorkQueueJson(res.workQueueJson);
+                },
+              }
+            : undefined
+        }
         relations={
           connectors.length > 0
             ? { shown: showRelations, onToggle: () => setShowRelations((shown) => !shown) }

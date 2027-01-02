@@ -294,6 +294,17 @@ impl WorkQueueService for TestDaemon {
             .await
     }
 
+    async fn set_work_queue_limits(
+        &self,
+        request: Request<tddy_service_interface::proto::work_queue::SetWorkQueueLimitsRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
+        self.handlers
+            .work_queue_service()
+            .set_work_queue_limits(request)
+            .await
+    }
+
     async fn get_work_queue_waves(
         &self,
         request: Request<tddy_service_interface::proto::work_queue::GetWorkQueueWavesRequest>,
