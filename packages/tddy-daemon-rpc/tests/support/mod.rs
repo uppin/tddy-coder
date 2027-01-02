@@ -22,7 +22,10 @@ use tddy_daemon_extensions::PeerForwarder;
 use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_daemon_rpc::RpcHandlers;
-use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
+use tddy_host_service_api::api::caller_hosts::CallerHosts;
+use tddy_host_service_api::api::multi_host::{
+    DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource,
+};
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{Request, RequestMetadata, RequestTransport, Status};
 use tddy_service_interface::proto::activity::{
@@ -471,14 +474,14 @@ fn a_daemon_shape(
 }
 
 /// [`daemon_over_customised`], with the project-home tools answering host questions from
-/// `host_service` instead of the bare service [`TestDaemon::from_host`] attaches.
+/// `host_service` instead of the hosts that reach none [`TestDaemon::from_host`] attaches.
 fn daemon_over_with_host_service(
     shape: DaemonShape,
     sessions_base: &Path,
     peers: Arc<InProcessPeers>,
     terminals: Arc<CliSessionManager>,
     customise: impl FnOnce(DaemonSessionHost) -> DaemonSessionHost,
-    host_service: Option<Arc<tddy_host_service::HostServiceImpl>>,
+    host_service: Option<Arc<dyn CallerHosts>>,
 ) -> TestDaemon {
     let config = shape.configured();
     let base = sessions_base.to_path_buf();
@@ -577,6 +580,7 @@ fn with_worktree_operations(host: DaemonSessionHost, _sessions_base: &Path) -> D
 
 /// The host service over `operator_home` a daemon built by [`daemon_over_customised`]
 /// answers host questions from: the daemon's own config and resolver, the fixture's files.
+#[cfg(feature = "real-worktrees")]
 fn a_host_service_over(
     config: &tddy_daemon_kernel_config::DaemonConfig,
     sessions_base: &Path,
@@ -813,10 +817,12 @@ pub fn a_host_as_current_user(instance_id: &str, peers: &Arc<InProcessPeers>) ->
 }
 
 /// The operator's files, read from a home on a temp path — whichever OS user is asked for.
+#[cfg(feature = "real-worktrees")]
 struct AnOperatorHome {
     home: PathBuf,
 }
 
+#[cfg(feature = "real-worktrees")]
 impl tddy_host_service::host_private_key::HostUserFiles for AnOperatorHome {
     fn home_dir(&self, _os_user: &str) -> Result<PathBuf, String> {
         Ok(self.home.clone())
@@ -835,6 +841,7 @@ impl tddy_host_service::host_private_key::HostUserFiles for AnOperatorHome {
 /// operator home with no SSH config and no Coder account — a host that reaches no derived
 /// host, on any machine (`#remote-shell` 11/11). The home is returned with the host: it must
 /// outlive it.
+#[cfg(feature = "real-worktrees")]
 pub fn a_host_with_operator_home(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -855,6 +862,7 @@ pub fn a_host_with_operator_home(
 /// `claude` coding agent at `claude`, a stub the suite writes. A start on a target resolves its
 /// agent on this host before it runs the target's own by its bare command, so a host with no
 /// `claude` installed refuses the start before any remote call.
+#[cfg(feature = "real-worktrees")]
 pub fn a_host_as_current_user_with_operator_home_running_claude_as(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -900,6 +908,7 @@ pub fn a_host_with_worktree_cut(
 
 /// [`a_host_as_current_user_with_gh_at`] with a custom
 /// [`SessionGitOpRunner`](tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner).
+#[cfg(feature = "real-worktrees")]
 pub fn a_host_as_current_user_with_gh_and_git_op_runner_at(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -919,6 +928,7 @@ pub fn a_host_as_current_user_with_gh_and_git_op_runner_at(
 }
 
 /// The `gh` at `program`, run as this daemon forks it.
+#[cfg(feature = "real-worktrees")]
 fn the_gh_at(program: PathBuf) -> tddy_host_service::GithubCli {
     tddy_host_service::GithubCli::at(
         program,
@@ -931,6 +941,7 @@ fn the_gh_at(program: PathBuf) -> tddy_host_service::GithubCli {
 
 /// [`a_host_as_current_user`], whose `gh` is the executable at `gh` — a stub the suite writes — so a
 /// Local gh project's token is the one that stub answers (`#orchestrators` 7/11).
+#[cfg(feature = "real-worktrees")]
 pub fn a_host_as_current_user_with_gh_at(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -947,6 +958,7 @@ pub fn a_host_as_current_user_with_gh_at(
 
 /// [`a_host_as_current_user_with_gh_at`] whose daemon-run git settles its SSH key through `gate`
 /// (`#key-unlock` 5/7).
+#[cfg(feature = "real-worktrees")]
 pub fn a_host_as_current_user_with_gh_and_key_gate_at(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -964,6 +976,7 @@ pub fn a_host_as_current_user_with_gh_and_key_gate_at(
 
 /// [`a_host_as_current_user_with_gh_at`] whose daemon reads GitHub accounts from `vaults` and
 /// settles a locked one through `settle` before an interactive read (`#vault-prompt` 5/5).
+#[cfg(feature = "real-worktrees")]
 pub fn a_host_as_current_user_with_gh_and_vault_settle_at(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -986,6 +999,7 @@ pub fn a_host_as_current_user_with_gh_and_vault_settle_at(
 
 /// [`a_host_as_current_user_with_gh_at`] that also starts the `claude` coding agent as the
 /// executable at `claude`, as [`a_host_running_claude_as`] does (`#orchestrators` 10/11).
+#[cfg(feature = "real-worktrees")]
 pub fn a_host_running_claude_as_with_gh_at(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1459,6 +1473,7 @@ fn host_built_on_roster_named(
 
 /// [`host_built_with`], with the daemon's project-home tools answering host questions from
 /// a host service over `operator_home`, attached before the daemon serves anything.
+#[cfg(feature = "real-worktrees")]
 fn host_built_with_host_service(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,

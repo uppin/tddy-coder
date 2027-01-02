@@ -50,7 +50,7 @@ use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_host_service::HostServiceImpl;
+use tddy_host_service_api::api::caller_hosts::CallerHosts;
 use tddy_host_service_api::api::github_cli::HostGithubCli;
 use tddy_rpc::Status;
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
@@ -161,7 +161,11 @@ pub(crate) struct ProjectHomeHost {
     /// The host service the project-home tools answer host questions from, late-bound by
     /// [`ExecToolRpcHandler::attach_host_service`]; unset until attached, and a project-home
     /// tool that needs it then refuses (see [`ExecToolRpcHandler::host_service`]).
-    pub(crate) host_service: Arc<OnceLock<Arc<HostServiceImpl>>>,
+    pub(crate) host_service: Arc<OnceLock<Arc<dyn CallerHosts>>>,
+    /// The `gh` a session's account access asks, run as the daemon forks it, late-bound by
+    /// [`RpcHandlers::attach_forked_gh`](crate::RpcHandlers::attach_forked_gh); every question is
+    /// refused until it is attached.
+    pub(crate) forked_gh: crate::forked_gh::ForkedGhSlot,
     /// The provider accounts this host's vaults hold, late-bound by
     /// [`RpcHandlers::attach_provider_accounts`](crate::RpcHandlers::attach_provider_accounts).
     pub(crate) provider_accounts: Arc<OnceLock<Arc<dyn ProviderAccountsPort>>>,
@@ -304,6 +308,7 @@ impl ExecToolRpcHandler {
                 catalog: Arc::new(CatalogRpcHandler::from_host(host)),
                 projects: Arc::new(ProjectRpcHandler::from_host(host)),
                 host_service: Arc::new(OnceLock::new()),
+                forked_gh: Default::default(),
                 provider_accounts: Arc::new(OnceLock::new()),
                 terminals: host.terminal_sessions(),
                 terminal_control: host.terminal_control(),
@@ -377,7 +382,7 @@ impl ExecToolRpcHandler {
     /// composition root's wired service, with its operator files and Coder vaults, so a start
     /// names and resolves the derived hosts the daemon itself lists for the caller. Called
     /// once, before the handler answers; a second attach keeps the first.
-    pub fn attach_host_service(&self, host_service: Arc<HostServiceImpl>) {
+    pub fn attach_host_service(&self, host_service: Arc<dyn CallerHosts>) {
         if self
             .project_home_host
             .host_service
@@ -393,7 +398,7 @@ impl ExecToolRpcHandler {
     /// missing wiring — there is no bare service to fall back to, because one built here
     /// would read this host's SSH config with no Coder accounts and answer a different
     /// listing than the daemon itself serves.
-    pub(crate) fn host_service(&self) -> Result<Arc<HostServiceImpl>, Status> {
+    pub(crate) fn host_service(&self) -> Result<Arc<dyn CallerHosts>, Status> {
         self.project_home_host
             .host_service
             .get()
@@ -426,6 +431,11 @@ impl ExecToolRpcHandler {
     /// The late-bound launch cell, shared with the families that attach it.
     pub(crate) fn session_launch_cell(&self) -> Arc<OnceLock<LaunchSessions>> {
         Arc::clone(&self.session_launch)
+    }
+
+    /// The late-bound forked-`gh` cell, shared with the families that attach it.
+    pub(crate) fn forked_gh_cell(&self) -> crate::forked_gh::ForkedGhSlot {
+        Arc::clone(&self.project_home_host.forked_gh)
     }
 
     /// The late-bound holds-refresh cell, shared with the families that attach it.
@@ -518,11 +528,8 @@ mod tests {
         }
 
         // And once the wired service is attached, that service is the one answered from
-        handler.attach_host_service(Arc::new(HostServiceImpl::new(
-            host.config().clone(),
-            host.tddy_data_dir(),
+        handler.attach_host_service(Arc::new(crate::test_util::NoCallerHosts::over(
             host.user_resolver(),
-            tddy_fs_testing::disk_fs(),
         )));
         assert!(handler.host_service().is_ok());
     }

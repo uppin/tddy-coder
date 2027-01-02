@@ -21,6 +21,7 @@ pub mod code_navigation;
 mod code_session;
 pub mod exec_tool;
 pub mod families;
+mod forked_gh;
 pub mod project;
 pub mod test_util;
 pub mod work_queue;
@@ -37,20 +38,6 @@ pub(crate) fn resolved_git(
     git: &tddy_git_exec_contract::GitResolver,
 ) -> Result<tddy_git_exec_contract::GitProgram, tddy_rpc::Status> {
     git().map_err(|e| tddy_rpc::Status::internal(e.to_string()))
-}
-
-/// The `gh` on the `PATH` a spawned child runs with, run as this daemon forks it: what a session's
-/// account access asks when no supervisor brokers it.
-pub(crate) fn forked_gh(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-) -> tddy_host_service::GithubCli {
-    tddy_host_service::GithubCli::on_spawn_child_path(
-        std::sync::Arc::clone(fs),
-        std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
-            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-            std::sync::Arc::clone(fs),
-        )),
-    )
 }
 
 /// The git operations a host was given, if it was given any.

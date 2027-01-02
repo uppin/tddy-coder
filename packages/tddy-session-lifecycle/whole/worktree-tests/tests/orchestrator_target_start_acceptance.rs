@@ -19,6 +19,7 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use tddy_credentials_api::api::SecretString;
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_host_service::api::caller_hosts::{DerivedHostResolutionError, ResolvedDerivedHost};
 use tddy_host_service::coder_derived_hosts::{CoderAccountRef, CoderAccountSource};
 use tddy_host_service::coder_workspaces::{
     CoderCredentialError, CoderCredentialSource, CoderCredentials, CoderWorkspaceSource,
@@ -28,7 +29,7 @@ use tddy_host_service::host_tooling::{
 };
 use tddy_host_service::ssh_agent::AgentStatus;
 use tddy_host_service::test_util::{a_coder_workspace, coder_deployments};
-use tddy_host_service::{DerivedHostResolutionError, HostServiceImpl, ResolvedDerivedHost};
+use tddy_host_service::HostServiceImpl;
 use tddy_rpc::Request;
 use tddy_service::proto::host::{HostService as HostServiceTrait, ListDerivedHostsRequest};
 use tddy_service::proto::session::{

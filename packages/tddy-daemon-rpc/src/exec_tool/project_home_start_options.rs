@@ -9,16 +9,14 @@
 
 use crate::catalog_service::CatalogHandler;
 use tddy_coding_agent_specs_api::api::{Capability, CodingAgents};
-use tddy_host_service::HostServiceImpl;
+use tddy_host_service_api::api::caller_hosts::CallerHosts;
 use tddy_projects_api::api::ProjectHandler;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::accounts::ProviderRouteOption;
 use tddy_service_interface::proto::catalog::{
     ListAgentModelsRequest, ListAgentsRequest, ListSubagentsRequest,
 };
-use tddy_service_interface::proto::host::{
-    HostService, ListDerivedHostsRequest, ListSshConfigHostsRequest, ProbeOutcome,
-};
+use tddy_service_interface::proto::host::ProbeOutcome;
 use tddy_service_interface::proto::project::ListProjectBranchesRequest;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_tool_engine::start_options::{
@@ -41,7 +39,7 @@ pub(super) struct StartOptionsSources<'a> {
     pub(super) launch: &'a LaunchSessions,
     pub(super) catalog: &'a CatalogRpcHandler,
     pub(super) projects: &'a ProjectRpcHandler,
-    pub(super) host_service: &'a HostServiceImpl,
+    pub(super) host_service: &'a dyn CallerHosts,
     pub(super) provider_accounts: Option<&'a dyn ProviderAccountsPort>,
 }
 
@@ -251,19 +249,13 @@ fn route_choice(option: ProviderRouteOption) -> ProviderRouteChoice {
 
 /// The SSH config hosts this host lists, or the reason it could not list them.
 async fn ssh_config_hosts(
-    host_service: &HostServiceImpl,
+    host_service: &dyn CallerHosts,
     session_token: &str,
 ) -> anyhow::Result<(Vec<String>, String)> {
-    let answer = HostService::list_ssh_config_hosts(
-        host_service,
-        Request::direct(ListSshConfigHostsRequest {
-            session_token: session_token.to_string(),
-            daemon_instance_id: String::new(),
-        }),
-    )
-    .await
-    .map_err(status_error)?
-    .into_inner();
+    let answer = host_service
+        .list_ssh_config_hosts(session_token)
+        .await
+        .map_err(status_error)?;
     if answer.outcome == ProbeOutcome::Ok as i32 {
         return Ok((
             answer.hosts.into_iter().map(|host| host.alias).collect(),
@@ -280,19 +272,13 @@ async fn ssh_config_hosts(
 
 /// The derived hosts this host reaches, or the reason it could not list them.
 async fn derived_hosts(
-    host_service: &HostServiceImpl,
+    host_service: &dyn CallerHosts,
     session_token: &str,
 ) -> anyhow::Result<(Vec<DerivedHostChoice>, String)> {
-    let answer = HostService::list_derived_hosts(
-        host_service,
-        Request::direct(ListDerivedHostsRequest {
-            session_token: session_token.to_string(),
-            daemon_instance_id: String::new(),
-        }),
-    )
-    .await
-    .map_err(status_error)?
-    .into_inner();
+    let answer = host_service
+        .list_derived_hosts(session_token)
+        .await
+        .map_err(status_error)?;
     if answer.outcome == ProbeOutcome::Failed as i32 {
         let reason = if answer.failure_reason.is_empty() {
             "this host could not list its derived hosts".to_string()
@@ -309,7 +295,7 @@ async fn derived_hosts(
             label: host.label,
             kind: tddy_service_interface::proto::host::DerivedHostKind::try_from(host.kind)
                 .ok()
-                .and_then(tddy_host_service::derived_hosts::kind_segment)
+                .and_then(tddy_host_service_api::api::derived_hosts::kind_segment)
                 .unwrap_or_default()
                 .to_string(),
             parent_daemon_instance_id: host.parent_instance_id,

@@ -27,7 +27,7 @@ use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_host_service::multi_host::EligibleDaemonSource;
+use tddy_host_service_api::api::multi_host::EligibleDaemonSource;
 use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_spawn::spawn_worker::SpawnClient;

@@ -176,18 +176,14 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         // Resolved inside the blocking closure: looking for the agent probes sockets, and a
         // slow one must not park a runtime worker.
         let os_user = self.os_user.clone();
-        let fs = std::sync::Arc::clone(&self.fs);
         let git = std::sync::Arc::clone(&self.launch.git);
         let plumbing = crate::installed_host_git(&self.launch.host_git)
             .map_err(|status| status.message().to_string())?;
         let worktrees = std::sync::Arc::clone(&self.session_worktrees);
         tokio::task::spawn_blocking(move || {
-            use tddy_host_service::ssh_agent::AgentSocketResolver as _;
-            let ssh_env = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
-                std::sync::Arc::clone(&fs),
-            )
-            .socket_for(&os_user)
-            {
+            use tddy_host_service_api::api::agent_sockets::AgentSocketResolver as _;
+            use tddy_session_lifecycle::connection_service::service_util::InstalledAgentSockets;
+            let ssh_env = match InstalledAgentSockets.socket_for(&os_user) {
                 Ok(Some(socket)) => tddy_git_api::api::GitRemoteSshEnv::with_agent_socket(socket),
                 Ok(None) => tddy_git_api::api::GitRemoteSshEnv::ambient(),
                 // A restore does not necessarily fetch over ssh at all, so a lookup that could

@@ -23,7 +23,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use tddy_host_service::peer_forwarding::PeerForwarding;
+use tddy_host_service_api::api::peer_forwarding::PeerForwarding;
 
 use async_trait::async_trait;
 use tddy_changeset_format::session_lifecycle::{
@@ -181,7 +181,7 @@ impl RelayPorts for DaemonRelayPorts {
             .credentials
             .routing
             .eligible_daemon_source()
-            .routing_instance_id_of(&tddy_host_service::multi_host::DaemonInstanceId(
+            .routing_instance_id_of(&tddy_host_service_api::api::multi_host::DaemonInstanceId(
                 host.to_string(),
             ))
             .map(|routed| routed.0)
@@ -203,7 +203,7 @@ impl RelayPorts for DaemonRelayPorts {
         self.credentials
             .routing
             .eligible_daemon_source()
-            .routing_instance_id_of(&tddy_host_service::multi_host::DaemonInstanceId(
+            .routing_instance_id_of(&tddy_host_service_api::api::multi_host::DaemonInstanceId(
                 host.to_string(),
             ))
             .is_some()

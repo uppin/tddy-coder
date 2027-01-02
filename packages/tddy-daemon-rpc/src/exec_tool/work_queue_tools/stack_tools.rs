@@ -70,6 +70,8 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     pub(super) identity: SessionAccountAccess,
     /// The `gh` a Local gh project's token is asked of.
     pub(super) github_cli: Arc<dyn HostGithubCli>,
+    /// The `gh` the account access of a schedule's watcher asks, as the daemon forks it.
+    pub(super) forked_gh: Arc<dyn HostGithubCli>,
     pub(super) github: AttachedGithub,
     /// What evaluates the queue's readiness holds again once its limits are edited; `None` on a
     /// host with nothing attached.
@@ -316,8 +318,11 @@ impl ExecToolRpcHandler {
                 &req.session_token,
             )
             .with_host_user_probe(self.project_home_host.account_identity_probe.clone())
-            .with_github_cli(crate::forked_gh(&self.fs)),
+            .with_github_cli(crate::forked_gh::attached(
+                &self.project_home_host.forked_gh,
+            )),
             github_cli: self.project_home_host.github_cli.clone(),
+            forked_gh: crate::forked_gh::attached(&self.project_home_host.forked_gh),
             github: self.project_home_host.work_queue_github.get().cloned(),
             holds_refresh: self.project_home_host.holds_refresh.get().cloned(),
             engine: self.work_queue_engine_cell(),

@@ -355,6 +355,7 @@ impl DaemonStackTools {
                             self.vaults.clone(),
                             self.user_resolver.clone(),
                             self.identity_probe.clone(),
+                            self.forked_gh.clone(),
                         ),
                         github_cli: self.github_cli.clone(),
                         clients: self.github.clone(),

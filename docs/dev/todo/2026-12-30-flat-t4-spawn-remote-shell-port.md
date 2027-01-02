@@ -16,12 +16,12 @@ one row.
 | Constructor | Production sites outside `tddy-spawn` |
 |---|---|
 | `OsUserShell::new` (5) | `tddy-agent-launch` `clone_planner.rs`, `session_ssh_key.rs`, `target_start_agent.rs`; `tddy-session-lifecycle` `user_tool_shells.rs`; `tddy-daemon` `settling_git_key_gate.rs` |
-| `BackendUserRunner::new`, which builds one per run (7) | `tddy-agent-launch` `session_acting_identity.rs`; `tddy-daemon-rpc` `catalog.rs`; `tddy-session-lifecycle` `svc_host_builders.rs`, `svc_terminal_ports.rs` (2); `tddy-daemon` `mount_host.rs`, `telegram_ports.rs` |
+| `BackendUserRunner::new`, which builds one per run (8) | `tddy-agent-launch` `session_acting_identity.rs`; `tddy-daemon-rpc` `catalog.rs`; `tddy-session-lifecycle` `svc_host_builders.rs`, `svc_terminal_ports.rs` (2); `tddy-daemon` `mount.rs`, `mount_host.rs`, `telegram_ports.rs` |
 
 Tests that build one: `tddy-spawn` `tests/os_user_shell.rs`, `tests/brokered_user_runner.rs` and a
 unit test of `brokered_user_runner.rs` (those that run a command move to its `whole/wiring-tests`);
 `tddy-agent-launch` `tests/support/rig.rs` and `session_acting_identity_tests.rs`; `tddy-daemon-rpc`
-`tests/support/mod.rs`, `repoint_local_gh_token.rs` and two unit-test files;
+`tests/support/mod.rs` and `whole/wiring-tests/tests/repoint_local_gh_token.rs`;
 `tddy-session-lifecycle` `whole/wiring-tests/tests/tool_session_local_gh.rs`; two files of
 `tddy-telegram-control/whole/wiring-tests`.
 

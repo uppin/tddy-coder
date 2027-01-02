@@ -1,6 +1,7 @@
 //! See the crate root.
 
 pub mod agent_sockets;
+pub mod caller_hosts;
 pub mod coder_workspaces;
 pub mod derived_hosts;
 pub mod github_cli;

@@ -226,7 +226,18 @@ impl BuildContext {
         // for the caller (`#remote-shell` 11/11).
         hosted
             .rpc_handlers
-            .attach_host_service(Arc::clone(&served.host_service_impl));
+            .attach_host_service(Arc::clone(&served.host_service_impl) as _);
+        // The `gh` a session's account access asks is the one on the spawned child's `PATH`, run as
+        // this daemon forks it — never brokered, so not the host's own `gh`.
+        hosted.rpc_handlers.attach_forked_gh(Arc::new(
+            tddy_host_service::GithubCli::on_spawn_child_path(
+                Arc::new(tddy_fs::DiskFs),
+                Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                    tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+                    Arc::new(tddy_fs::DiskFs),
+                )),
+            ),
+        ));
         // Their stack operations run in the work queue engine of this process.
         hosted
             .rpc_handlers

@@ -49,7 +49,6 @@ pub use tddy_host_service_api::api::{host_roster_port, multi_host, peer_forwardi
 
 pub use github_cli::{GhUser, GithubCli, GithubCliRefusal};
 pub use service::HostServiceImpl;
-pub use service::{DerivedHostResolutionError, ResolvedDerivedHost};
 pub use stream::{MpscHostPromptStream, MpscHostStatsStream};
 
 // The handler tests that came out of `connection_service` with the code they exercise. They drive

@@ -12,7 +12,7 @@ use tddy_changeset_format::session_lifecycle::{
     unified_session_dir_path, validate_session_id_segment,
 };
 use tddy_daemon_kernel_api::api::UserDirs;
-use tddy_host_service::HostServiceImpl;
+use tddy_host_service_api::api::caller_hosts::CallerHosts;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
 use tddy_session_activity_api::api::session_answers::SessionAnswers;
@@ -100,7 +100,7 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     /// lists from in-process (`#start-parity` 5/9).
     pub(super) catalog: Arc<CatalogRpcHandler>,
     pub(super) projects: Arc<ProjectRpcHandler>,
-    pub(super) host_service: Arc<HostServiceImpl>,
+    pub(super) host_service: Arc<dyn CallerHosts>,
     /// The provider accounts this host's vaults hold; `None` on a host with no credential vaults.
     pub(super) provider_accounts: Option<Arc<dyn ProviderAccountsPort>>,
     /// The terminals `ReadSessionTerminal` reads a session's main terminal through, and

@@ -347,6 +347,7 @@ impl WorkQueueRpcHandler {
                 self.credential_vaults.clone(),
                 self.user_resolver.clone(),
                 self.account_identity_probe.clone(),
+                crate::forked_gh::attached(&self.forked_gh),
             ),
             github_cli: self.github_cli.clone(),
             fs: std::sync::Arc::clone(&self.fs),

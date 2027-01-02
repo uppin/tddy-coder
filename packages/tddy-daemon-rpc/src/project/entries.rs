@@ -7,7 +7,7 @@
 use std::path::Path;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_host_service::multi_host::EligibleDaemonSource;
+use tddy_host_service_api::api::multi_host::EligibleDaemonSource;
 use tddy_projects::project_storage;
 use tddy_service_interface::proto::project::ProjectEntry as ProtoProjectEntry;
 

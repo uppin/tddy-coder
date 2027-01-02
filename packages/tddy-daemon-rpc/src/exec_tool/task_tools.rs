@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
-use tddy_host_service::peer_forwarding::PeerForwarding;
+use tddy_host_service_api::api::peer_forwarding::PeerForwarding;
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
@@ -75,8 +75,8 @@ impl TaskScope for SessionTaskScope {
         }
         // A lifecycle task of a host on the caller's roster — and only a lifecycle task, so the
         // roster does not become a key to unrelated work.
-        if task.kind == tddy_host_service::host_lifecycle::HOST_START_TASK_KIND
-            || task.kind == tddy_host_service::host_lifecycle::HOST_STOP_TASK_KIND
+        if task.kind == tddy_host_service_api::api::host_lifecycle::HOST_START_TASK_KIND
+            || task.kind == tddy_host_service_api::api::host_lifecycle::HOST_STOP_TASK_KIND
         {
             if let Some(host) = task.labels().get(LABEL_HOST) {
                 return self
