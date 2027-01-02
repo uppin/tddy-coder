@@ -231,6 +231,11 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // door. Wiring by the same criterion as `host_readers.rs` — no RPC method, no session
         // state, called only through `runtime::queue_sync`.
         "runtime/queue_sync/target_state.rs",
+        // `#queue-truth` 6/12's readiness holds: the roster-fed facts and the refresh run on a
+        // session's lifecycle, a roster update or a limits edit. Wiring by the same criterion as
+        // `target_state.rs` — no RPC method, no session state, called only through
+        // `runtime::queue_sync`.
+        "runtime/queue_sync/holds.rs",
         "runtime/mount_socket.rs",
         // `#queue-truth` 4/12's composition of the queue's item state: the per-OS-user routing door,
         // its outbox and delivery loop, and the applier of what a peer sends. Wiring by the same
