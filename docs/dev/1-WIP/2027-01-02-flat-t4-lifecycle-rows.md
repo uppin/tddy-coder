@@ -199,7 +199,7 @@ In `tddy-tool-engine/src`, implemented over the functions that exist: `EngineExe
 |---|---|---|
 | a session with an `ssh_config_host` | `session_shell(…)`, `execute_tool_on_shell` | `over_shell.execute_over(ssh_shells.ssh_shell(ssh_host), …)` |
 | another OS user's shell | `RemoteShell::over(port, root)`, `execute_tool_on_shell` | `over_shell.execute_over(port, …)` |
-| neither | `LocalShell`, `execute_tool_on_shell` | `local.execute(…)`, `extra_env: &[]` |
+| neither | `LocalShell`, `execute_tool_on_shell` | `local.execute(…)`, `extra_env: &[]`, root `Path::new(worktree_root.to_str().unwrap_or(""))`: what `LocalShell::root()` gives today |
 | a hosted clone's read | `execute_tool` | `local.execute(…)`, `extra_env: &[]` |
 
   `root` is `worktree_root.to_string_lossy()`, as today. With no tools installed each of the four answers `refused("this host has no exec tools installed, so {tool_name} cannot run")`.
@@ -284,7 +284,9 @@ In its place: `starting_a_demo_vm_on_a_host_without_the_demo_vm_service_is_a_fai
 - **`SessionToolRole` moves without a re-export**, by the rule of the streak. Cost: path edits in eleven files.
 - **`with_session_tools` also fills the process-wide slot of `tddy-daemon-sandbox`.** `DaemonSessionHost::new` does that today, and the suites with real jails rely on it. Moved as it is; the daemon fills the slot first, in
   `build_context.rs`. Removing the slot belongs to P290 (n81).
-- **A difference for a path that is not UTF-8.** `LocalShell::root()` answers `""` for one, so today such a local call fails; through `ExecTools` it runs in the worktree. Kept: no supported session has one.
+- **A path that is not UTF-8 still fails, with the same error (orchestrator, 2027-01-02).** This row is a refactor. `LocalShell::root()` answers `""` for such a path and the tool runs against that, so the host hands
+  `ExecTools` the same value instead of the real path. Pin it with a new unit test in the lifecycle crate (unix): a local call over a worktree path that is not UTF-8 is given the empty root.
+- **The renamed test's behaviour moves intact to the engine (orchestrator, 2027-01-02).** `read_lints_over_remote_shell_is_refused` asserts the same refusal, and that nothing runs as the daemon.
 - **The engine's own behaviour is not asserted through the lifecycle crate any more.** Its unit tests assert the route; the wiring suites of `tddy-daemon-rpc` run the real tools through a real host.
 - **Self-review of the contract:** two rows, two edges. Each name the crate takes from the two implementations, in `src/` and `tests/`, has an end in the tables above. The signatures were written by reading the code and were not
   compiled.
