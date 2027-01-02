@@ -21,6 +21,8 @@ tddy_rust_crate(
         "//packages/tddy-ssh-key/login-run:tddy-ssh-key-login-run",
         "//packages/tddy-task/api",
         "//packages/tddy-task/terminal:tddy-task-terminal",
+        "//packages/tddy-tool-engine/contract:tddy-tool-engine-contract",
+        "//packages/tddy-tool-engine/session-tools:tddy-tool-engine-session-tools",
         "//packages/tddy-toolcall/api",
         "//packages/tddy-workflow",
         "//packages/tddy-worktree-service/api:api",

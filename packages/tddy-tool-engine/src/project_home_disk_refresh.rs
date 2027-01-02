@@ -11,9 +11,9 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{target_host_property, tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const REFRESH_WORKTREE_DISK_USAGE: &str = "RefreshWorktreeDiskUsage";
 

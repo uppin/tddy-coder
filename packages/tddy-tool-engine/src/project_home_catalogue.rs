@@ -3,7 +3,7 @@ use crate::automation_tools::{
     CREATE_AUTOMATION, DELETE_AUTOMATION, LIST_AUTOMATIONS, UPDATE_AUTOMATION,
 };
 use crate::base_freshness_tools::base_freshness_tool_defs;
-use crate::catalog::{tool_catalog, ToolDef};
+use crate::catalog::tool_catalog;
 use crate::lsp_root_tools::{lsp_root_tool_defs, orchestrator_lsp_tool_defs};
 use crate::metrics_tools::{metrics_tool_defs, LIST_METRIC_SERIES, QUERY_METRIC};
 use crate::path_access_tools::request_path_access_tool_def;
@@ -56,9 +56,10 @@ use tddy_tool_engine_api::api::start_ledger::{CANCEL_SESSION_START, GET_SESSION_
 use tddy_tool_engine_api::api::start_session_args::{
     start_session_schema, start_session_schema_without_choices, StartChoices, START_SESSION,
 };
+use tddy_tool_engine_contract::ToolDef;
 
 use crate::project_home_target_host::target_host_property;
-use crate::project_home_target_host::TARGET_DAEMON_INSTANCE_ID;
+use tddy_tool_engine_session_tools::target_host::TARGET_DAEMON_INSTANCE_ID;
 
 /// Whether `name` is one of the project-home tools.
 pub fn is_project_home_tool(name: &str) -> bool {
@@ -285,10 +286,4 @@ pub(crate) fn project_home_tool_defs_with(start_schema: Value) -> Vec<ToolDef> {
     defs
 }
 
-pub(crate) fn tool_def(name: &str, description: &str, schema: Value) -> ToolDef {
-    ToolDef {
-        name: name.to_string(),
-        description: description.to_string(),
-        input_schema_json: schema.to_string(),
-    }
-}
+pub(crate) use tddy_tool_engine_session_tools::tool_def::tool_def;

@@ -26,12 +26,12 @@ use tddy_discovery_api::api::subagent::PermissionAnswer;
 use tddy_service_interface::proto::activity::QuestionAnswer;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::resolve_target;
 use crate::project_home_tools::{
     target_host_property, tool_def, ProjectHomePort, TARGET_DAEMON_INSTANCE_ID,
 };
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const ANSWER_SESSION_PERMISSION: &str = "AnswerSessionPermission";
 pub const ANSWER_SESSION_QUESTION: &str = "AnswerSessionQuestion";

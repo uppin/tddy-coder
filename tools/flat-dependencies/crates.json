@@ -1164,6 +1164,16 @@
       "class": "library",
       "note": "The durable log of a session's tool calls, over the filesystem port it is handed"
     },
+    "tddy-tool-engine-contract": {
+      "path": "packages/tddy-tool-engine/contract",
+      "class": "contract",
+      "note": "What every tool family answers with: a tool's definition and a call's outcome"
+    },
+    "tddy-tool-engine-session-tools": {
+      "path": "packages/tddy-tool-engine/session-tools",
+      "class": "library",
+      "note": "The tool families of a session that are names, definitions, arguments, offering rules and a call to a port"
+    },
     "tddy-toolcall": {
       "path": "packages/tddy-toolcall",
       "class": "deep_module",

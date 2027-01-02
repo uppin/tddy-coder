@@ -15,7 +15,8 @@ use support::{a_caller_worktree, conversation, short_head, CallerWorktree};
 use tddy_subagent_worktree::{FileCounts, LineCounts, WorktreeChange, SUBAGENT_WORKTREES_DIR};
 use tddy_subagent_worktree_api::api::conversation_worktrees::SessionConversations;
 use tddy_task::TaskRegistry;
-use tddy_tool_engine::{execute_tool, ToolOutcome};
+use tddy_tool_engine::execute_tool;
+use tddy_tool_engine_contract::ToolOutcome;
 
 /// One conversation's calls, run through [`SessionConversations::open_call`] with the real engine as
 /// executor.

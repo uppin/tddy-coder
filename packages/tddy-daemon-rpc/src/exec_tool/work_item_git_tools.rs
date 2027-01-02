@@ -40,7 +40,7 @@ use tddy_tool_engine::work_item_git_tools::{
 };
 use tddy_tool_engine::work_queue_access::WorkQueueAccess;
 use tddy_tool_engine::work_queue_tools::{addressed_stack_id, WorkQueueCaller, WorkQueueToolPort};
-use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine_contract::ToolOutcome;
 
 use super::project_home::caller::record_call;
 use super::work_queue_tools::{work_queue_caller_of, AttachedGithub};

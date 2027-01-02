@@ -8,8 +8,7 @@
 
 use async_trait::async_trait;
 
-use crate::catalog::ToolDef;
-use crate::ToolOutcome;
+use tddy_tool_engine_contract::{ToolDef, ToolOutcome};
 
 pub const APP_DEBUG_LIST_WINDOWS: &str = "AppDebugListWindows";
 /// `#app-debug` n2.

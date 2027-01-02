@@ -1,0 +1,13 @@
+[package]
+name = "tddy-tool-engine-contract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The values every tool family of tddy-tool-engine answers with: a tool's definition and a call's outcome."
+
+[dependencies]
+serde_json = "1"
+
+[dev-dependencies]
+# `#fs-port`: the direct-disk-io guard.
+tddy-fs-testing = { path = "../../tddy-fs-testing" }

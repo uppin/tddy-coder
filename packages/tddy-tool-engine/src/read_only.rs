@@ -6,7 +6,7 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home session.
 
-use crate::catalog::ToolDef;
+use tddy_tool_engine_contract::ToolDef;
 
 /// The exec-catalog tools that only read or search.
 const READ_ONLY_TOOLS: [&str; 5] = ["Read", "Grep", "Glob", "ReadLints", "SemanticSearch"];

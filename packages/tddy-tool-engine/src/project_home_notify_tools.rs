@@ -19,9 +19,9 @@ use tddy_daemon_kernel_api::api::agent_notification_limits::validate_agent_notif
 use tddy_service_interface::proto::activity::NotificationLevel;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::tool_def;
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const NOTIFY_OPERATOR: &str = "NotifyOperator";
 

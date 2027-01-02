@@ -5,8 +5,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_remote_shell_contract::RemoteShell;
 use tddy_task_api::api::Tasks;
-
-use crate::api::outcome::ToolOutcome;
+use tddy_tool_engine_contract::ToolOutcome;
 
 /// One exec-tool call on a checkout that is reached through a shell.
 pub struct ShellExecToolCall<'a> {

@@ -14,9 +14,9 @@ use serde_json::{json, Value};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use crate::automations_api::model::{Action, AutomationPatch, NewAutomation, Trigger};
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, ProjectHomePort};
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const CREATE_AUTOMATION: &str = "CreateAutomation";
 pub const LIST_AUTOMATIONS: &str = "ListAutomations";

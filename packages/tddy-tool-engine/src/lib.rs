@@ -70,9 +70,9 @@ pub mod work_queue_waves_tools;
 // one. Each moved name stays at its module path.
 pub use tddy_tool_engine_api::api;
 pub use tddy_tool_engine_api::api::catalog;
-pub use tddy_tool_engine_api::api::outcome::ToolOutcome;
+use tddy_tool_engine_contract::ToolOutcome;
 
-pub use catalog::{tool_catalog, ToolDef};
+pub use catalog::tool_catalog;
 pub use edited_region::EDITED_REGION_CONTEXT_LINES;
 pub use engine_exec_tools::{session_tools, EngineExecTools};
 pub use executors::{register_lsp_executor, register_restructure_executor};

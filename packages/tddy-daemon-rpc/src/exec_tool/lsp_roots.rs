@@ -167,7 +167,7 @@ impl LspRootPort for DaemonLspRoots {
     }
 }
 
-fn response_of(outcome: tddy_tool_engine::ToolOutcome) -> ExecuteToolResponse {
+fn response_of(outcome: tddy_tool_engine_contract::ToolOutcome) -> ExecuteToolResponse {
     ExecuteToolResponse {
         result_json: outcome.result_json,
         is_error: outcome.is_error,

@@ -1,9 +1,9 @@
 //! The engine behind the [`OfferedTools`] port.
 
-use tddy_tool_engine_api::api::catalog::ToolDef;
 use tddy_tool_engine_api::api::offered_tools::{
     OfferedTools, OfferedToolsQuery, OfferedToolsUnknown,
 };
+use tddy_tool_engine_contract::ToolDef;
 
 use crate::project_home_tools::session_offered_catalog_for;
 use crate::work_queue_tools::caller_records::{

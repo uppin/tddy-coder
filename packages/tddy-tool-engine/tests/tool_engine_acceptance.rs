@@ -17,7 +17,7 @@ async fn read_file_in_registry(
     registry: &MemTasks,
     filename: &str,
     content: &str,
-) -> tddy_tool_engine::ToolOutcome {
+) -> tddy_tool_engine_contract::ToolOutcome {
     let dir = tempdir().unwrap();
     std::fs::write(dir.path().join(filename), content).unwrap();
     execute_tool(

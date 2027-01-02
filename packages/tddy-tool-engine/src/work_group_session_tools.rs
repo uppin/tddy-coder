@@ -10,8 +10,9 @@
 use serde_json::json;
 use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
 
-use crate::catalog::ToolDef;
-use crate::project_home_tools::{tool_def, TARGET_DAEMON_INSTANCE_ID};
+use tddy_tool_engine_contract::ToolDef;
+use tddy_tool_engine_session_tools::target_host::TARGET_DAEMON_INSTANCE_ID;
+use tddy_tool_engine_session_tools::tool_def::tool_def;
 
 pub const WORK_GROUP_MEMBER_WORKTREE: &str = "work_group_member_worktree";
 

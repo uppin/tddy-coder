@@ -7,9 +7,9 @@
 
 use tddy_changeset_format::changeset::WorkQueue;
 
-use crate::catalog::ToolDef;
 use crate::work_item_git_tools::{is_stack_git_tool_offered_to, stack_git_tool_defs};
 use crate::work_queue_tools::is_stack_tool_offered_to;
+use tddy_tool_engine_contract::ToolDef;
 
 /// What a session may do with one queue.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

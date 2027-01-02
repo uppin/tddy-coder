@@ -437,7 +437,7 @@ mod tests {
         BoxFuture, ConversationCallRefused, ConversationCalls, PreparedCall,
     };
     use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
-    use tddy_tool_engine_api::api::outcome::ToolOutcome;
+    use tddy_tool_engine_contract::ToolOutcome;
 
     /// The conversation port for a test that runs no conversation.
     struct NoConversationCalls;

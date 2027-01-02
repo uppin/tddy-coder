@@ -17,9 +17,9 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, ProjectHomePort};
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const CREATE_SESSION_WATCH: &str = "CreateSessionWatch";
 pub const LIST_SESSION_WATCHES: &str = "ListSessionWatches";

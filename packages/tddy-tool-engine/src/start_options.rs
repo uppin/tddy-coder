@@ -14,8 +14,8 @@
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::tool_def;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const DESCRIBE_SESSION_START_OPTIONS: &str = "DescribeSessionStartOptions";
 

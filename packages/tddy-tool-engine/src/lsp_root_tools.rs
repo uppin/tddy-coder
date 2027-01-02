@@ -12,10 +12,10 @@ use async_trait::async_trait;
 use serde::Deserialize;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
 use crate::project_home_catalogue::tool_def;
 use crate::reach::ReadReach;
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const ADD_LSP_ROOT: &str = "AddLspRoot";
 pub const REMOVE_LSP_ROOT: &str = "RemoveLspRoot";

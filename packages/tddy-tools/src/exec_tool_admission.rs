@@ -19,7 +19,8 @@ use std::collections::HashSet;
 
 use tddy_session_tool_client_api::api::SessionExecToolAnswer;
 use tddy_tool_engine_api::api::agent_tools::AgentToolDefs;
-use tddy_tool_engine_api::api::catalog::{tool_catalog, ToolDef};
+use tddy_tool_engine_api::api::catalog::tool_catalog;
+use tddy_tool_engine_contract::ToolDef;
 
 use crate::mcp_primitives::RemoteToolDef;
 

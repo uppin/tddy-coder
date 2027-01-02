@@ -46,6 +46,10 @@ tddy-remote-shell-redact = { path = "../tddy-remote-shell/redact" }
 tddy-task = { path = "../tddy-task" }
 # The terminal capture behind the terminal tools' text grids, a library part.
 tddy-task-terminal = { path = "../tddy-task/terminal" }
+# A tool's definition and outcome (contract), and the tool families that are only names, arguments,
+# offering rules and a call to a port (library).
+tddy-tool-engine-contract = { path = "contract" }
+tddy-tool-engine-session-tools = { path = "session-tools" }
 # `PermissionAnswer`, the answer `AnswerSessionPermission` delivers (`#home-inbox` 6/8). Already in
 # this crate's tree.
 tddy-discovery = { path = "../tddy-discovery" }

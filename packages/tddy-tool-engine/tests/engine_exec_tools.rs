@@ -4,7 +4,7 @@
 use tddy_task_contract::MemTasks;
 use tddy_tool_engine::EngineExecTools;
 use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
-use tddy_tool_engine_api::api::outcome::ToolOutcome;
+use tddy_tool_engine_contract::ToolOutcome;
 
 /// `tool_name` run through the port in `worktree_root`, with `extra_env` for its commands.
 async fn run_through_the_port(
