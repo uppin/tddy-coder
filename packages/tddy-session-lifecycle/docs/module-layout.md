@@ -199,6 +199,6 @@ The host answers who may reach its terminals, which ones run and who drives them
 `terminal_session.TerminalSessionService` over those answers, and a session room serves it through the
 `TerminalServing` port installed with `with_terminal_serving`; a host without it refuses to open a room. The
 crate names the terminal surface's interface (`tddy-terminal-rpc`'s `api/`) and its protocol
-(`tddy-terminal-rpc-proto`), not its implementation. The suites that drive the real service are the
+(`tddy-terminal-rpc-interface`), not its implementation. The suites that drive the real service are the
 `whole/terminal-tests` (terminals, tabs, control) and `whole/cli-agent-tests` (the CLI agents) parts; the
 fixtures they share with the other parts stay in `tests/`.

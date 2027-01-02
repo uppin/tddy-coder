@@ -1,4 +1,4 @@
-# tddy-terminal-rpc-proto
+# tddy-terminal-rpc-interface
 
 Flat-dependency class: `interface` (its tonic adapter names `tddy-service-interface`). The `terminal_session` protocol of `tddy-terminal-rpc`: the messages, the
 `TerminalSessionService` trait and server, the tonic adapter, client and server, and the serialized descriptor set.

@@ -85,7 +85,7 @@ use tddy_terminal_rpc::api::TerminalControl;
 use tddy_terminal_rpc::{
     build_terminal_session_entry, ControlChange, ControlClaim, TerminalSessionPorts,
 };
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     ClaimTerminalControlRequest, ClaimTerminalControlResponse, GetTerminalHistoryRequest,
     SendTerminalInputResponse, SessionTerminalInput, SessionTerminalOutput,
     StopTerminalSessionRequest, StreamReplayMode, StreamTerminalOutputRequest,

@@ -212,7 +212,7 @@ members = [
     "packages/tddy-pty/terminal",
     "packages/tddy-process-capture",
     "packages/tddy-terminal-rpc",
-    "packages/tddy-terminal-rpc/proto",
+    "packages/tddy-terminal-rpc-interface",
     "packages/tddy-remote-shell",
     "packages/tddy-remote-shell/contract",
     "packages/tddy-remote-shell/redact",

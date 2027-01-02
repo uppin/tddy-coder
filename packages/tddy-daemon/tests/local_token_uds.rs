@@ -62,10 +62,10 @@ use tddy_session_lifecycle::test_util::{test_service, TEST_TOKEN};
 use tddy_session_lifecycle::user_sessions_path::username_for_uid;
 use tddy_session_lifecycle::worktree_tonic_adapter::WorktreeServiceTonicAdapter;
 use tddy_terminal_rpc::TerminalSessionServiceImpl;
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     ClaimTerminalControlRequest, SessionTerminalInput, TerminalSessionServiceTonicAdapter,
 };
-use tddy_terminal_rpc_proto::proto::tonic_terminal_session::terminal_session_service_client::TerminalSessionServiceClient;
+use tddy_terminal_rpc_interface::proto::tonic_terminal_session::terminal_session_service_client::TerminalSessionServiceClient;
 use tonic::transport::{Channel, Endpoint};
 
 /// How long a stream is given to produce its first frame before the test fails rather than hangs.

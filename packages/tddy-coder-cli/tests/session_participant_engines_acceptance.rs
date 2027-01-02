@@ -17,7 +17,7 @@ use tddy_coder_cli::session_terminals::ServedRoster;
 use tddy_coder_cli::ServiceSurfaces;
 use tddy_rpc::{Code, RequestMetadata, RpcMessage, RpcResult};
 use tddy_terminal_rpc::{TerminalKind, TerminalLaunch, TerminalRoster};
-use tddy_terminal_rpc_proto::proto::terminal_session as pb;
+use tddy_terminal_rpc_interface::proto::terminal_session as pb;
 
 const TERM_SID: &str = "sess-aaaaaaaa-0000-4000-8000-000000000001";
 const TERM_TOKEN: &str = "caller-token";

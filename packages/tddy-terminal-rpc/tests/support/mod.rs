@@ -19,7 +19,7 @@ use bytes::Bytes;
 use prost::Message;
 use tddy_task_terminal::TerminalCapture;
 use tddy_terminal_rpc::api::{TerminalSession, TerminalSessionStore};
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     SessionTerminalInput, SessionTerminalOutput, StreamReplayMode, StreamTerminalOutputRequest,
 };
 use tokio::sync::{broadcast, mpsc, watch};
@@ -859,8 +859,8 @@ pub fn an_output_request() -> StreamTerminalOutputRequest {
 /// A `GetTerminalHistoryRequest` addressed at the host's session and its main terminal, filling
 /// forward from the oldest retained byte with no upper bound.
 pub fn a_history_request(
-) -> tddy_terminal_rpc_proto::proto::terminal_session::GetTerminalHistoryRequest {
-    tddy_terminal_rpc_proto::proto::terminal_session::GetTerminalHistoryRequest {
+) -> tddy_terminal_rpc_interface::proto::terminal_session::GetTerminalHistoryRequest {
+    tddy_terminal_rpc_interface::proto::terminal_session::GetTerminalHistoryRequest {
         session_token: SESSION_TOKEN.to_string(),
         session_id: SESSION_ID.to_string(),
         terminal_id: String::new(),
@@ -882,8 +882,8 @@ pub fn typing(data: &[u8], input_offset: u64) -> SessionTerminalInput {
 
 /// A `StartTerminalSessionRequest` addressed at the host's session.
 pub fn a_start_request(
-) -> tddy_terminal_rpc_proto::proto::terminal_session::StartTerminalSessionRequest {
-    tddy_terminal_rpc_proto::proto::terminal_session::StartTerminalSessionRequest {
+) -> tddy_terminal_rpc_interface::proto::terminal_session::StartTerminalSessionRequest {
+    tddy_terminal_rpc_interface::proto::terminal_session::StartTerminalSessionRequest {
         session_token: SESSION_TOKEN.to_string(),
         session_id: SESSION_ID.to_string(),
         control_token: String::new(),
@@ -896,8 +896,8 @@ pub fn a_start_request(
 /// A `StartTerminalSessionRequest` for this session naming `kind` as what the terminal runs.
 pub fn a_start_request_for(
     kind: &str,
-) -> tddy_terminal_rpc_proto::proto::terminal_session::StartTerminalSessionRequest {
-    tddy_terminal_rpc_proto::proto::terminal_session::StartTerminalSessionRequest {
+) -> tddy_terminal_rpc_interface::proto::terminal_session::StartTerminalSessionRequest {
+    tddy_terminal_rpc_interface::proto::terminal_session::StartTerminalSessionRequest {
         kind: kind.to_string(),
         ..a_start_request()
     }
@@ -906,8 +906,8 @@ pub fn a_start_request_for(
 /// A `WatchTerminalControlRequest` from the screen holding `control_token`.
 pub fn a_watch_request(
     control_token: &str,
-) -> tddy_terminal_rpc_proto::proto::terminal_session::WatchTerminalControlRequest {
-    tddy_terminal_rpc_proto::proto::terminal_session::WatchTerminalControlRequest {
+) -> tddy_terminal_rpc_interface::proto::terminal_session::WatchTerminalControlRequest {
+    tddy_terminal_rpc_interface::proto::terminal_session::WatchTerminalControlRequest {
         session_token: SESSION_TOKEN.to_string(),
         session_id: SESSION_ID.to_string(),
         control_token: control_token.to_string(),

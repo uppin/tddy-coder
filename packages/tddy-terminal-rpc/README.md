@@ -13,7 +13,7 @@ serves — a daemon's claude-cli session, a jailed session, a coder's bash tab �
 
 ## Architecture
 
-The protocol (messages, server, client) is the part `proto/` (`tddy-terminal-rpc-proto`); the host ports
+The protocol (messages, server, client) is the crate `tddy-terminal-rpc-interface`; the host ports
 and their values are the interface `api/`. One crate owns the service implementation and the streaming
 bridge, and hosts supply only what differs between them, through port traits — among them which terminal a `(session_id, terminal_id)` names,
 who holds the control lease, how a login shell becomes a task, and which identity a session token

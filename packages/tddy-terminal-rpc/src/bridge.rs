@@ -25,7 +25,7 @@ use tokio_stream::Stream;
 
 pub use crate::api::DEFAULT_INITIAL_FRAME_BYTES;
 use crate::api::{unsized_screen_refusal, TerminalSession, TerminalSessionStore, MAIN_TERMINAL_ID};
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     GetTerminalHistoryRequest, SessionTerminalInput, SessionTerminalOutput, StreamReplayMode,
     StreamTerminalOutputRequest, TerminalHistoryChunk,
 };
@@ -805,8 +805,9 @@ pub async fn serve_get_terminal_history_with(
 /// acknowledge the cumulative input offset.
 pub async fn serve_send_terminal_input(
     store: &dyn TerminalSessionStore,
-    req: tddy_terminal_rpc_proto::proto::terminal_session::SessionTerminalInput,
-) -> Result<tddy_terminal_rpc_proto::proto::terminal_session::SendTerminalInputResponse, Status> {
+    req: tddy_terminal_rpc_interface::proto::terminal_session::SessionTerminalInput,
+) -> Result<tddy_terminal_rpc_interface::proto::terminal_session::SendTerminalInputResponse, Status>
+{
     let terminal_id = resolved_terminal_id(&req.terminal_id).to_string();
     let session = store
         .get_terminal(&req.session_id, &terminal_id)
@@ -820,10 +821,10 @@ pub async fn serve_send_terminal_input(
 /// [`TerminalSession::requires_control`]'s answer and only the resolved terminal can give it.
 pub fn serve_send_terminal_input_to(
     session: &Arc<dyn TerminalSession>,
-    req: tddy_terminal_rpc_proto::proto::terminal_session::SessionTerminalInput,
-) -> tddy_terminal_rpc_proto::proto::terminal_session::SendTerminalInputResponse {
+    req: tddy_terminal_rpc_interface::proto::terminal_session::SessionTerminalInput,
+) -> tddy_terminal_rpc_interface::proto::terminal_session::SendTerminalInputResponse {
     if !req.data.is_empty() {
         session.send_input(Bytes::from(req.data), req.input_offset);
     }
-    tddy_terminal_rpc_proto::proto::terminal_session::SendTerminalInputResponse {}
+    tddy_terminal_rpc_interface::proto::terminal_session::SendTerminalInputResponse {}
 }

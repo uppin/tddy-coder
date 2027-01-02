@@ -14,7 +14,7 @@ use tddy_service_interface::proto::session::{
 };
 use tddy_session_lifecycle::CloseSessionEventStream;
 use tddy_terminal_rpc::TerminalSessionServiceImpl;
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     LaunchNode as WireLaunchNode, StartTerminalSessionRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };

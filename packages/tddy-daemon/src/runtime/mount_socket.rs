@@ -67,7 +67,7 @@ fn local_socket_services(m: &Mounted) -> BinaryLocalSocketServices {
         host: HostServiceTonicAdapter::new(Arc::clone(host_service_impl)),
         worktree: WorktreeServiceTonicAdapter::new(Arc::clone(worktree_service_impl)),
         terminal:
-            tddy_terminal_rpc_proto::proto::terminal_session::TerminalSessionServiceTonicAdapter::new(
+            tddy_terminal_rpc_interface::proto::terminal_session::TerminalSessionServiceTonicAdapter::new(
                 Arc::new(tddy_terminal_rpc::TerminalSessionServiceImpl::new(
                     connection_arc.terminal_session_ports(),
                 )),

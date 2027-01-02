@@ -11,7 +11,7 @@ use tokio::sync::mpsc;
 
 use crate::api::RecordedTerminalHistory;
 use crate::bridge::resolved_terminal_id;
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     GetTerminalHistoryRequest, TerminalHistoryChunk,
 };
 

@@ -7,7 +7,7 @@ mod support;
 
 use support::{a_history_request, TerminalServiceHost};
 use tddy_task_terminal::CaptureRecording;
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     GetTerminalHistoryRequest, TerminalHistoryChunk,
 };
 

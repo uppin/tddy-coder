@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::api::TerminalServing;
 use crate::service::{TerminalSessionPorts, TerminalSessionServiceImpl};
-use tddy_terminal_rpc_proto::proto::terminal_session::TerminalSessionServiceServer;
+use tddy_terminal_rpc_interface::proto::terminal_session::TerminalSessionServiceServer;
 
 /// [`TerminalServing`] by this crate's own service: [`build_terminal_session_entry`].
 pub struct ServedTerminals;

@@ -23,7 +23,7 @@ tddy-service-interface = { path = "../tddy-service-interface" }
 # The client room transport port: pty-relay joins through it; the binary wires LiveKit.
 tddy-room-client = { path = "../tddy-room-client" }
 # The generated messages, server and client of `terminal_session.proto`.
-tddy-terminal-rpc-proto = { path = "proto" }
+tddy-terminal-rpc-interface = { path = "../tddy-terminal-rpc-interface" }
 # The interface has its Bazel form alone, so this manifest keeps the implementation crate it
 # re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }

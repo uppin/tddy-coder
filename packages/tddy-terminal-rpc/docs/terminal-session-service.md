@@ -1,8 +1,8 @@
 # `terminal_session.TerminalSessionService` (tddy-terminal-rpc)
 
 The nine RPCs that carry a terminal, and the one implementation behind them. The proto is
-`packages/tddy-terminal-rpc/proto/terminal_session.proto`, and the part that owns it
-(`tddy-terminal-rpc-proto`, an `interface` crate, the build script's owner) holds the generated messages, server and
+`packages/tddy-terminal-rpc-interface/terminal_session.proto`, and the crate that owns it
+(`tddy-terminal-rpc-interface`, class `interface`, the build script's owner) holds the generated messages, server and
 client; the service is `src/service.rs` — the handlers —
 with the host port types in the interface (`api/service_ports.rs`, `api/launch.rs`), the entry a host registers and its coordinate in
 `src/service/entry.rs`, and the control-lease relay and gate (`relay_control_changes`, the event

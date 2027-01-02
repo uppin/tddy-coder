@@ -54,7 +54,7 @@ tddy_rust_crate(
         "//packages/tddy-subagent-worktree/api:api",
         "//packages/tddy-task/api:api",
         "//packages/tddy-terminal-rpc",
-        "//packages/tddy-terminal-rpc/proto:tddy-terminal-rpc-proto",
+        "//packages/tddy-terminal-rpc-interface:tddy-terminal-rpc-interface",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-worktree-service",

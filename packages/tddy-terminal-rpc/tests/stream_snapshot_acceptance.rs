@@ -12,7 +12,9 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use support::{a_snapshot_open, an_output_request, StubTerminal, TerminalServiceHost};
-use tddy_terminal_rpc_proto::proto::terminal_session::{SessionTerminalOutput, StreamReplayMode};
+use tddy_terminal_rpc_interface::proto::terminal_session::{
+    SessionTerminalOutput, StreamReplayMode,
+};
 
 const ROWS: u16 = 24;
 const COLS: u16 = 80;
@@ -137,7 +139,7 @@ async fn a_snapshot_open_sends_no_redraw_signal_and_no_prologue_frame() {
     // When a client opens with a snapshot at the PTY's own grid
     let mut stream = host
         .open_bidi(
-            tddy_terminal_rpc_proto::proto::terminal_session::SessionTerminalInput {
+            tddy_terminal_rpc_interface::proto::terminal_session::SessionTerminalInput {
                 initial_rows: ROWS as u32,
                 initial_cols: COLS as u32,
                 ..a_snapshot_open()
@@ -163,7 +165,7 @@ async fn a_snapshot_open_at_a_new_grid_resizes_first_and_snapshots_at_it() {
     // When a client opens with a snapshot at a different grid
     let mut stream = host
         .open_bidi(
-            tddy_terminal_rpc_proto::proto::terminal_session::SessionTerminalInput {
+            tddy_terminal_rpc_interface::proto::terminal_session::SessionTerminalInput {
                 initial_rows: 40,
                 initial_cols: 120,
                 ..a_snapshot_open()
@@ -191,7 +193,7 @@ async fn stream_terminal_output_honours_snapshot_mode_too() {
     let frames: Vec<SessionTerminalOutput> = host
         .stream_frames(
             "StreamTerminalOutput",
-            tddy_terminal_rpc_proto::proto::terminal_session::StreamTerminalOutputRequest {
+            tddy_terminal_rpc_interface::proto::terminal_session::StreamTerminalOutputRequest {
                 mode: StreamReplayMode::Snapshot as i32,
                 ..an_output_request()
             },

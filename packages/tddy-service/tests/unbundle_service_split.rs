@@ -320,14 +320,14 @@ fn the_session_files_proto_reaches_the_shared_scope_rather_than_copying_it() {
 
 /// **The terminal family already had a service, and it was served nowhere.**
 ///
-/// `packages/tddy-terminal-rpc/proto/terminal_session.proto` declares 9 rpcs duplicating family K
+/// `packages/tddy-terminal-rpc-interface/terminal_session.proto` declares 9 rpcs duplicating family K
 /// exactly, and `grep -rn 'TerminalSessionService'` outside that package returns zero hits. What was
 /// actually shared was the *bridge*, and its two call sites hand-converted between the two message
 /// sets. Node 6 serves the coordinate and deletes both converters.
 #[test]
 fn the_terminal_service_that_already_existed_declares_every_terminal_method() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../tddy-terminal-rpc/proto/terminal_session.proto");
+        .join("../tddy-terminal-rpc-interface/terminal_session.proto");
     let proto = std::fs::read_to_string(path).expect("terminal_session.proto is readable");
     let block = service_block(&proto, "TerminalSessionService");
 

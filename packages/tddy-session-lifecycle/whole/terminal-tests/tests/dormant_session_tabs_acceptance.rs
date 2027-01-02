@@ -17,7 +17,7 @@ use tddy_rpc::{Code, Request};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_terminal_rpc::TerminalSessionServiceImpl;
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     StartTerminalSessionRequest, TerminalSessionService as TerminalSessionServiceTrait,
 };
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;

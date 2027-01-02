@@ -31,7 +31,7 @@ use tddy_terminal_rpc::api::TerminalSessionStore;
 use tddy_terminal_rpc::bridge::DEFAULT_INITIAL_FRAME_BYTES;
 use tddy_terminal_rpc::serve_stream_terminal_output_with;
 use tddy_terminal_rpc::TerminalSessionServiceImpl;
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     LaunchNode, StartTerminalSessionRequest, StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };

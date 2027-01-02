@@ -46,7 +46,7 @@ use tddy_terminal_rpc::api::TerminalSessionStore;
 use tddy_terminal_rpc::{
     serve_get_terminal_history_with, serve_send_terminal_input, serve_stream_terminal_output_with,
 };
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     ClaimTerminalControlRequest, GetTerminalHistoryRequest, SessionTerminalInput,
     SessionTerminalOutput, StreamReplayMode, StreamTerminalOutputRequest, TerminalHistoryChunk,
     TerminalSessionService as TerminalSessionServiceTrait,

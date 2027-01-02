@@ -63,7 +63,7 @@ tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
 tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-stdio = { path = "../../../tddy-stdio" }
 tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }
-tddy-terminal-rpc-proto = { path = "../../../tddy-terminal-rpc/proto" }
+tddy-terminal-rpc-interface = { path = "../../../tddy-terminal-rpc-interface" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }

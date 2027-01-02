@@ -16,7 +16,7 @@ use support::{
 use tddy_terminal_rpc::{
     login_shell_for, TerminalKind, TerminalLaunch, TerminalSessionServiceImpl,
 };
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     ClaimTerminalControlRequest, ClaimTerminalControlResponse, ListTerminalSessionsRequest,
     ListTerminalSessionsResponse, SendTerminalInputResponse, SessionTerminalOutput,
     StartTerminalSessionResponse, StopTerminalSessionRequest, StopTerminalSessionResponse,
@@ -63,7 +63,8 @@ fn registers_at_the_coordinate_its_generated_server_answers_to() {
 fn publishes_the_coordinate_its_schema_declares() {
     // Given the schema the nine methods are generated from
     let proto = std::fs::read_to_string(
-        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("proto/terminal_session.proto"),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../tddy-terminal-rpc-interface/terminal_session.proto"),
     )
     .expect("terminal_session.proto is readable");
 

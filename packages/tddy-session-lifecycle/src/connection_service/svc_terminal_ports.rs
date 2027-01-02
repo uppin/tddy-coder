@@ -17,7 +17,7 @@ use tddy_terminal_rpc_api::api::{
     TerminalKind, TerminalLaunch, TerminalRoster, TerminalServing, TerminalSessionPorts, TmuxHost,
     DEFAULT_INITIAL_FRAME_BYTES,
 };
-use tddy_terminal_rpc_proto::proto::terminal_session::LaunchNode;
+use tddy_terminal_rpc_interface::proto::terminal_session::LaunchNode;
 use tokio::sync::broadcast;
 
 use super::DaemonSessionHost;

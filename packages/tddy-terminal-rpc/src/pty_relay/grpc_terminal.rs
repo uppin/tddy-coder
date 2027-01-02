@@ -14,7 +14,7 @@ pub(super) async fn run_grpc_terminal(
 ) -> anyhow::Result<()> {
     use prost::Message as _;
     use std::sync::atomic::{AtomicBool, Ordering};
-    use tddy_terminal_rpc_proto::proto::terminal_session::{
+    use tddy_terminal_rpc_interface::proto::terminal_session::{
         SessionTerminalInput, SessionTerminalOutput, StreamReplayMode, StreamTerminalOutputRequest,
     };
 

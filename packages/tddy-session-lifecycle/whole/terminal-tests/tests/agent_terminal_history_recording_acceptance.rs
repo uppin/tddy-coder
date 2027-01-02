@@ -21,7 +21,7 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::session_dir_recorded_history::main_capture_recording_path;
 use tddy_task_terminal::CaptureRecording;
 use tddy_terminal_rpc::TerminalSessionServiceImpl;
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     GetTerminalHistoryRequest, StreamTerminalOutputRequest, TerminalHistoryChunk,
     TerminalSessionService as TerminalSessionServiceTrait,
 };

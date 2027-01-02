@@ -23,7 +23,7 @@ use tddy_core::tab_roster::{read_tab_roster_on, LaunchNode, TabEntry};
 use tddy_rpc::Status;
 use tddy_session_split::service_util::supervised_shell_for_user;
 use tddy_terminal_rpc_api::api::{TerminalKind, TerminalLaunch};
-use tddy_terminal_rpc_proto::proto::terminal_session::LaunchNode as WireLaunchNode;
+use tddy_terminal_rpc_interface::proto::terminal_session::LaunchNode as WireLaunchNode;
 
 use super::CliManagerTerminalRoster;
 use crate::connection_service::svc_terminal_ports::recorded_tabs::wrapping::wrapping_tmux;

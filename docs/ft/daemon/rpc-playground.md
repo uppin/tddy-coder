@@ -35,7 +35,7 @@ The reflection implementation (`packages/tddy-service/src/reflection_service.rs`
 service whose `.proto` lives elsewhere is listed by `list_services` — the names come from the host's
 registry — but its `file_containing_symbol` lookup answers `not_found`, and the playground can see it
 without composing a request for it. `terminal_session.TerminalSessionService`
-(`packages/tddy-terminal-rpc/proto/`) is in that position: `tddy-terminal-rpc` depends on
+(`packages/tddy-terminal-rpc-interface/`) is in that position: `tddy-terminal-rpc` depends on
 `tddy-service`, so `tddy-service` cannot compile its proto without a cycle. Tracked in
 [`docs/dev/todo/`](../../dev/todo/). `session_agents.SessionAgentService` and
 `activity.ActivityService` are **not** in that position: their protos live in

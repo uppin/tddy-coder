@@ -7,7 +7,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_rpc::Status;
 use tddy_task_terminal::CaptureRecording;
-use tddy_terminal_rpc_proto::proto::terminal_session::LaunchNode;
+use tddy_terminal_rpc_interface::proto::terminal_session::LaunchNode;
 
 use super::{
     TerminalControl, TerminalDescriptor, TerminalLaunch, TerminalSessionStore, TmuxListing,

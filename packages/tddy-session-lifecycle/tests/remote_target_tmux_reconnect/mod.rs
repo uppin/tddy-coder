@@ -15,8 +15,8 @@ use tddy_service_interface::proto::session::{
     ListSessionsRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
 };
 use tddy_terminal_rpc::TerminalSessionServiceImpl;
-use tddy_terminal_rpc_proto::proto::terminal_session::StreamReplayMode;
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::StreamReplayMode;
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     StreamTerminalOutputRequest, TerminalSessionService as TerminalSessionServiceTrait,
 };
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};

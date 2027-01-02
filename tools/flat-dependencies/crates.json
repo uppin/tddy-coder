@@ -1139,8 +1139,8 @@
       "class": "deep_module",
       "note": "Unified PTY-over-RPC bridge: TerminalSessionService proto, transport-agnostic streaming bridge, and local PTY relay \u2014 shared by tddy-daemon, tddy-coder, and tddy-tools"
     },
-    "tddy-terminal-rpc-proto": {
-      "path": "packages/tddy-terminal-rpc/proto",
+    "tddy-terminal-rpc-interface": {
+      "path": "packages/tddy-terminal-rpc-interface",
       "class": "interface",
       "note": "The generated messages, server and client of terminal_session.proto. An interface crate beside the deep module it is the interface of"
     },

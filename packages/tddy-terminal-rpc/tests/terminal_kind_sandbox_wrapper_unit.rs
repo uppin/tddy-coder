@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use pretty_assertions::assert_eq;
 use tddy_rpc::Code;
 use tddy_terminal_rpc::{requested_wrapped_kind, TerminalKind, SANDBOX_WRAPPER_KIND};
-use tddy_terminal_rpc_proto::proto::terminal_session::LaunchNode;
+use tddy_terminal_rpc_interface::proto::terminal_session::LaunchNode;
 
 fn a_wrapper(kind: &str) -> LaunchNode {
     LaunchNode {

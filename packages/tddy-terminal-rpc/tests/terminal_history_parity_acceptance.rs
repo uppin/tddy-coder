@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use support::{a_history_request, StubStore, StubTerminal, TerminalServiceHost};
 use tddy_terminal_rpc::serve_get_terminal_history_with;
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     GetTerminalHistoryRequest, TerminalHistoryChunk,
 };
 

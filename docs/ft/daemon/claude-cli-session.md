@@ -481,7 +481,7 @@ tmux_session: tddy-<id>     # optional; the tmux session a tmux-run agent runs i
 ### Terminal streaming: `StreamSessionTerminalIO`
 
 On `terminal_session.TerminalSessionService`
-(`packages/tddy-terminal-rpc/proto/terminal_session.proto`):
+(`packages/tddy-terminal-rpc-interface/terminal_session.proto`):
 
 ```proto
 rpc StreamSessionTerminalIO(stream SessionTerminalInput) returns (stream SessionTerminalOutput);

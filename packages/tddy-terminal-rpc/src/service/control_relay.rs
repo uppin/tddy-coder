@@ -6,7 +6,7 @@ use tokio::sync::broadcast;
 use crate::api::{ControlChange, TerminalControl};
 use crate::bridge::resolved_terminal_id;
 use crate::service::TerminalSessionServiceImpl;
-use tddy_terminal_rpc_proto::proto::terminal_session::TerminalControlEvent;
+use tddy_terminal_rpc_interface::proto::terminal_session::TerminalControlEvent;
 
 /// Forward the lease changes of one session as `TerminalControlEvent`s.
 ///

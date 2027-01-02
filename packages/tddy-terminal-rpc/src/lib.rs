@@ -4,8 +4,8 @@
 //! **Serves** `terminal_session.TerminalSessionService` (the terminal-streaming RPCs previously
 //! duplicated between the daemon's gRPC `ConnectionService` and the coder's LiveKit
 //! `SessionConnectionServiceRpc`), whose generated messages, server and client are the
-//! `tddy-terminal-rpc-proto` part: [`build_terminal_session_entry`] registers all nine methods over
-//! any `tddy-rpc` transport, and that part's `TerminalSessionServiceTonicAdapter` serves the same
+//! `tddy-terminal-rpc-interface` crate: [`build_terminal_session_entry`] registers all nine methods over
+//! any `tddy-rpc` transport, and that crate's `TerminalSessionServiceTonicAdapter` serves the same
 //! implementation over gRPC / Connect-HTTP. It also owns the streaming bridge functions, over the
 //! [`api::TerminalSession`] / [`api::TerminalSessionStore`] ports:
 //! ([`serve_stream_terminal_output`], [`serve_get_terminal_history`], [`serve_send_terminal_input`])

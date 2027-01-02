@@ -4,7 +4,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 # (docs/dev/guides/flat-dependencies.md § Parts of a crate) because it owns the build script, which an `:api` cannot
 # have. It depends only on what the generated code names: `tddy-rpc`, `tddy-service-interface` and `log`.
 tddy_rust_crate(
-    name = "tddy-terminal-rpc-proto",
+    name = "tddy-terminal-rpc-interface",
     # build.rs: a prost pass with the RpcService generator, a tonic pass into OUT_DIR/tonic_terminal_session/,
     # and a descriptor set.
     build_script = True,

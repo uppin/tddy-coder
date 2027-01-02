@@ -60,7 +60,7 @@ tddy-usage = { path = "../tddy-usage" }
 # socket; the tonic client and its messages are this crate's. Default features only — its
 # `tddy-livekit` is behind the optional `livekit` feature, and this binary runs inside every jail.
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
-tddy-terminal-rpc-proto = { path = "../tddy-terminal-rpc/proto" }
+tddy-terminal-rpc-interface = { path = "../tddy-terminal-rpc-interface" }
 # Reached directly; `tddy_daemon::tool_engine` was only a re-export of this crate.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tonic = { version = "0.12", default-features = false, features = ["transport"] }

@@ -16,7 +16,7 @@ use tddy_rpc::{Code, Request};
 use tddy_session_lifecycle::claude_cli_session::{CliSessionManager, MAIN_TERMINAL_ID};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_terminal_rpc::TerminalSessionServiceImpl;
-use tddy_terminal_rpc_proto::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     ListTerminalSessionsRequest, StartTerminalSessionRequest, StopTerminalSessionRequest,
     TerminalSessionInfo, TerminalSessionService as TerminalSessionServiceTrait,
 };
