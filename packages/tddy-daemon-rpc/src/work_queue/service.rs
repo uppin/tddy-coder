@@ -287,6 +287,13 @@ impl<H: WorkQueueHandler + 'static> WorkQueueService for WorkQueueServiceImpl<H>
         self.host.get_work_queue_graph(request).await
     }
 
+    async fn set_work_queue_limits(
+        &self,
+        request: Request<tddy_service_interface::proto::work_queue::SetWorkQueueLimitsRequest>,
+    ) -> Result<Response<WorkItemLinksResponse>, Status> {
+        self.host.set_work_queue_limits(request).await
+    }
+
     async fn get_work_queue_waves(
         &self,
         request: Request<GetWorkQueueWavesRequest>,

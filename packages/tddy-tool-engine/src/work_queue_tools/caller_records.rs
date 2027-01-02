@@ -357,6 +357,7 @@ mod tests {
             .chain(crate::work_item_annotation_tools::WORK_ITEM_ANNOTATION_TOOL_NAMES.iter())
             .chain(crate::work_queue_lineage_tools::WORK_QUEUE_LINEAGE_TOOL_NAMES.iter())
             .chain(crate::work_queue_waves_tools::WORK_QUEUE_WAVES_TOOL_NAMES.iter())
+            .chain(crate::work_queue_limits_tools::WORK_QUEUE_LIMITS_TOOL_NAMES.iter())
             .chain(crate::work_item_commit_flow_tools::WORK_ITEM_COMMIT_FLOW_TOOL_NAMES.iter())
             .chain(crate::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES.iter())
             .chain(crate::work_item_file_tools::WORK_ITEM_FILE_TOOL_NAMES.iter())

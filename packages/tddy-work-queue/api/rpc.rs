@@ -21,9 +21,9 @@ use tddy_service_interface::proto::work_queue::{
     RepointWorkItemResponse, ResolveWorkItemBaseRequest, ResolveWorkItemBaseResponse,
     ScheduleWorkItemRequest, ScheduleWorkItemResponse, ScheduleWorkQueueWaveRequest,
     SetWorkItemBadgeRequest, SetWorkItemLabelsRequest, SetWorkItemStatusRequest,
-    SetWorkQueueDependenciesRequest, StreamWorkQueueStatusRequest, UnassignWorkItemPrRequest,
-    UnlinkWorkItemSessionRequest, UnscheduleWorkItemRequest, WatchWorkQueueRequest,
-    WorkItemInboxResponse, WorkItemLinksResponse, WorkItemOutboxResponse,
+    SetWorkQueueDependenciesRequest, SetWorkQueueLimitsRequest, StreamWorkQueueStatusRequest,
+    UnassignWorkItemPrRequest, UnlinkWorkItemSessionRequest, UnscheduleWorkItemRequest,
+    WatchWorkQueueRequest, WorkItemInboxResponse, WorkItemLinksResponse, WorkItemOutboxResponse,
     WorkQueueCommitCountsResponse, WorkQueueGraphResponse, WorkQueueSnapshot, WorkQueueStatusView,
     WorkQueueWavesResponse,
 };
@@ -209,6 +209,14 @@ pub trait WorkQueueHandler: Send + Sync {
         _request: Request<GetWorkQueueGraphRequest>,
     ) -> Result<Response<WorkQueueGraphResponse>, Status> {
         Err(Status::unimplemented("GetWorkQueueGraph"))
+    }
+
+    /// `#queue-truth` 6/12: replace the queue's limits (CI slots, lane cap, disk floor).
+    async fn set_work_queue_limits(
+        &self,
+        _request: Request<SetWorkQueueLimitsRequest>,
+    ) -> Result<Response<WorkItemLinksResponse>, Status> {
+        Err(Status::unimplemented("SetWorkQueueLimits"))
     }
 
     /// `#workqueue` 10/14: the queue's waves, derived line and readiness.

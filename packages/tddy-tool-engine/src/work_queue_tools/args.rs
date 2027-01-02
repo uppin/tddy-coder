@@ -5,6 +5,7 @@ use crate::work_item_link_tools::WORK_ITEM_ASSIGN_PR;
 use crate::work_item_link_tools::WORK_ITEM_LINK_SESSION;
 use crate::work_item_link_tools::WORK_ITEM_UNASSIGN_PR;
 use crate::work_item_link_tools::WORK_ITEM_UNLINK_SESSION;
+use crate::work_queue_limits_tools::{LimitsArgs, WORK_QUEUE_SET_LIMITS};
 use crate::work_queue_lineage_tools::WORK_QUEUE_GRAPH;
 use crate::work_queue_lineage_tools::WORK_QUEUE_SET_DEPENDENCIES;
 use crate::work_queue_waves_tools::WORK_QUEUE_WAVES;
@@ -68,6 +69,10 @@ pub(crate) struct StackToolArgs {
     pub(crate) session_type: Option<String>,
     pub(crate) model: Option<String>,
     pub(crate) prompt: Option<String>,
+    /// `#queue-truth` 6/12: `work_queue_set_limits`' arguments.
+    pub(crate) ci_slots: Option<u32>,
+    pub(crate) lane_cap: Option<u32>,
+    pub(crate) disk_floor_gib: Option<u64>,
 }
 
 /// The state a `work_pr_search` that expressed no preference is run with: the PRs still in play.
@@ -175,6 +180,11 @@ pub(crate) fn work_queue_op_of(
         },
         WORK_QUEUE_GRAPH => WorkQueueOp::Graph,
         WORK_QUEUE_WAVES => WorkQueueOp::Waves,
+        WORK_QUEUE_SET_LIMITS => WorkQueueOp::SetLimits(LimitsArgs {
+            ci_slots: args.ci_slots,
+            lane_cap: args.lane_cap,
+            disk_floor_gib: args.disk_floor_gib,
+        }),
         crate::work_item_commit_flow_tools::WORK_ITEM_INBOX => WorkQueueOp::Inbox {
             item_id: required(tool_name, args.item_id, "item_id")?,
         },

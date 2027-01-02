@@ -205,6 +205,13 @@ impl WorkQueueHandler for WorkQueueRpcHandler {
         self.get_work_queue_graph_rpc(request).await
     }
 
+    async fn set_work_queue_limits(
+        &self,
+        request: Request<tddy_service_interface::proto::work_queue::SetWorkQueueLimitsRequest>,
+    ) -> Result<Response<WorkItemLinksResponse>, Status> {
+        self.set_work_queue_limits_rpc(request).await
+    }
+
     async fn get_work_queue_waves(
         &self,
         request: Request<tddy_service_interface::proto::work_queue::GetWorkQueueWavesRequest>,

@@ -528,6 +528,7 @@ const EVERY_STACK_TOOL: [&str; 36] = [
     "work_queue_set_dependencies",
     "work_queue_graph",
     "work_queue_waves",
+    "work_queue_set_limits",
     "work_item_inbox",
     "work_item_outbox",
     "work_item_schedule",

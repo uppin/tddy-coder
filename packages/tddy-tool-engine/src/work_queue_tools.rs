@@ -81,6 +81,7 @@ pub fn is_stack_tool(name: &str) -> bool {
         || crate::work_item_file_tools::WORK_ITEM_FILE_TOOL_NAMES.contains(&name)
         || crate::work_queue_lineage_tools::WORK_QUEUE_LINEAGE_TOOL_NAMES.contains(&name)
         || crate::work_queue_waves_tools::WORK_QUEUE_WAVES_TOOL_NAMES.contains(&name)
+        || crate::work_queue_limits_tools::WORK_QUEUE_LIMITS_TOOL_NAMES.contains(&name)
         || crate::work_item_commit_flow_tools::WORK_ITEM_COMMIT_FLOW_TOOL_NAMES.contains(&name)
         || crate::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES.contains(&name)
         || crate::work_group_tools::is_work_group_tool(name)
@@ -238,6 +239,8 @@ pub enum WorkQueueOp {
     Graph,
     /// `work_queue_waves` (`#workqueue` 10/14): waves, derived line, readiness, line check.
     Waves,
+    /// `work_queue_set_limits` (`#queue-truth` 6/12): the queue's whole set of limits.
+    SetLimits(crate::work_queue_limits_tools::LimitsArgs),
     /// `work_item_inbox` (`#workqueue` 11/14): the commits the item is missing, with sources and conflict
     /// predictions.
     Inbox {

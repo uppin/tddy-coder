@@ -16,6 +16,7 @@ import { WorkItemRowDetails } from "./WorkItemRowDetails";
 import { WorkItemRowCta, WorkItemWaitingOn } from "./WorkItemRowCta";
 import { taskStatusOf, type SessionActivity } from "./WorkItemStatusIcon";
 import { WorkItemStatusControl } from "./WorkItemStatusControl";
+import { heldReasons } from "./readinessHolds";
 import type { StartBlocker } from "./startBlockers";
 import type { WorkItem } from "./workQueue";
 
@@ -228,10 +229,13 @@ export function WorkItemRow({
     ? blockers.map((blocker) => blocker.kind === "parent-has-no-branch" ? blocker.parentTitle : "")
       .filter(Boolean)
     : [];
-  const isBlocked = !isSpawned && blockers.length > 0 && waitingOn.length === 0;
+  // `#queue-truth` 6/12: a hold warns like a blocker and, like one, never disables Start.
+  const holds = isSpawned ? [] : heldReasons(node);
+  const alarmBlockers = waitingOn.length === 0 ? blockers : [];
+  const isBlocked = !isSpawned && (alarmBlockers.length > 0 || holds.length > 0);
   // The same reasons as the warning, on the button itself, so hovering the control answers why it is
   // marked before it is pressed.
-  const blockerSummary = blockers.map((b) => b.message).join("; ");
+  const blockerSummary = [...blockers.map((b) => b.message), ...holds].join("; ");
   // How the branch stands against the base the daemon actually compared it to. "Unknown" (an
   // unanswered poll, or a daemon that reports no comparison) renders nothing at all — a row says
   // nothing it does not know, and a failed comparison is never shown as clean (D27).
@@ -403,9 +407,14 @@ export function WorkItemRow({
           data-testid={`work-item-start-warning-${node.itemId}`}
           className="rounded-md bg-amber-100 px-2 py-0.5 text-xs text-amber-800 dark:bg-amber-900 dark:text-amber-100"
         >
-          {blockers.map((blocker) => (
+          {alarmBlockers.map((blocker) => (
             <span key={blocker.kind} className="block">
               {blocker.message}
+            </span>
+          ))}
+          {holds.map((hold) => (
+            <span key={hold} data-testid={`work-item-hold-${node.itemId}`} className="block">
+              {hold}
             </span>
           ))}
         </div>

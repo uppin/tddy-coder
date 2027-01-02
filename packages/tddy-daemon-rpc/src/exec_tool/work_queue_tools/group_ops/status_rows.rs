@@ -75,6 +75,7 @@ pub(crate) fn stored_status_rows(
                     })
                     .map(|(_, needs)| needs.clone())
                     .unwrap_or_default(),
+                holds: tddy_work_queue_rules::readiness_holds::hold_texts(item),
                 ..Default::default()
             }
         })

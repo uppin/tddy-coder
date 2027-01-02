@@ -271,3 +271,23 @@ fn clock_time(unix_ms: u64) -> String {
     let minutes = unix_ms / 60_000 % (24 * 60);
     format!("{:02}:{:02} UTC", minutes / 60, minutes % 60)
 }
+
+/// The holds `item` shows, from the `limits.*` signals written onto it: one text per kind, in the
+/// order CI slots, lane cap, disk floor, shutdown. Empty when nothing holds it.
+pub fn hold_texts(item: &WorkItem) -> Vec<String> {
+    [
+        CI_SLOTS_KEY,
+        LANE_CAP_KEY,
+        DISK_FLOOR_KEY,
+        HOST_SHUTDOWN_KEY,
+    ]
+    .into_iter()
+    .filter_map(|key| item.signals.iter().find(|signal| signal.key == key))
+    .map(|signal| signal.text.clone())
+    .collect()
+}
+
+/// Replace `queue`'s limits with `limits`; a set with no limit in it clears them.
+pub fn set_limits(queue: &mut WorkQueue, limits: QueueLimits) {
+    queue.limits = (limits != QueueLimits::default()).then_some(limits);
+}

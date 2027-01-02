@@ -8,6 +8,7 @@ import { Button } from "tddy-ui-web";
 import { LandWaves, type LandResultView } from "./LandAndPropagate";
 import { Network } from "lucide-react";
 import { OverflowMenu, OverflowMenuItem } from "./OverflowMenu";
+import { WorkQueueLimits, type WorkQueueLimitsProps } from "./WorkQueueLimits";
 
 export interface WorkQueueToolbarProps {
   onNewTask: () => void;
@@ -15,11 +16,14 @@ export interface WorkQueueToolbarProps {
   land?: { waveCount: number; onLand: (fromWave: number, toWave: number) => void; results: LandResultView[] };
   /** The PR-stack relations toggle, when the queue has relations to draw; absent: not offered. */
   relations?: { shown: boolean; onToggle: () => void };
+  /** `#queue-truth` 6/12: the limits that hold a ready item back, when the daemon can set them. */
+  limits?: WorkQueueLimitsProps;
 }
 
-export function WorkQueueToolbar({ onNewTask, land, relations }: WorkQueueToolbarProps): React.ReactElement {
+export function WorkQueueToolbar({ onNewTask, land, relations, limits }: WorkQueueToolbarProps): React.ReactElement {
   return (
     <div data-testid="work-queue-toolbar" className="flex flex-shrink-0 items-center justify-end gap-1 p-3 pb-0">
+      {limits && <WorkQueueLimits {...limits} />}
       <Button data-testid="work-item-add-btn" size="sm" variant="outline" onClick={onNewTask}>
         + New task
       </Button>

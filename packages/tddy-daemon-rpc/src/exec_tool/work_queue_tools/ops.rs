@@ -16,7 +16,7 @@ use tddy_work_queue_api::api::engine::QueueHome;
 use tddy_work_queue_api::api::items::{AddWorkItemInput, StoredWorkQueue};
 use tddy_work_queue_api::api::pull_requests::PrSearchInput;
 use tddy_work_queue_rules::internal_status::{derive_internal_status, reconcile_internal_status};
-use tddy_work_queue_rules::{item_annotations, item_links};
+use tddy_work_queue_rules::{item_annotations, item_links, readiness_holds};
 
 use super::github::GithubSource;
 use super::shape::{work_pr_comments_json, work_pr_read_json, work_pr_search_json};
@@ -24,8 +24,10 @@ use super::AttachedEngine;
 
 #[cfg(test)]
 mod delete_cleanup_unit_tests;
+mod limits_ops;
 mod lineage_ops;
 mod waves_ops;
+use limits_ops::set_limits;
 pub(super) use lineage_ops::graph_json;
 use lineage_ops::set_dependencies;
 use waves_ops::{queue_waves_of, waves_answer};
@@ -305,6 +307,7 @@ pub(super) fn run(
         }
         WorkQueueOp::SetDependencies { item_id, needs } => set_dependencies(env, &item_id, needs),
         WorkQueueOp::Waves => waves_answer(&env.stack()?),
+        WorkQueueOp::SetLimits(args) => set_limits(env, args),
         // Served through the GitHub inbox, ahead of this blocking dispatcher.
         WorkQueueOp::Schedule { .. }
         | WorkQueueOp::ScheduleWave { .. }
@@ -358,6 +361,7 @@ pub(super) fn status_answer(
             json!({
                 "wave": wave,
                 "binding_needs": binding_needs,
+                "holds": readiness_holds::hold_texts(n),
                 "node_id": n.node_id,
                 "title": n.title,
                 "branch": branch,

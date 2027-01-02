@@ -8,7 +8,7 @@ use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
     GetWorkQueueWavesRequest, ItemReadinessView, WaveView, WorkQueueWavesResponse,
 };
-use tddy_work_queue_rules::{lineage, waves};
+use tddy_work_queue_rules::{lineage, readiness_holds, waves};
 
 impl WorkQueueRpcHandler {
     pub(super) async fn get_work_queue_waves_rpc(
@@ -58,7 +58,17 @@ impl WorkQueueRpcHandler {
             readiness: derived
                 .readiness
                 .into_iter()
-                .map(|(item_id, waits_on)| ItemReadinessView { item_id, waits_on })
+                .map(|(item_id, waits_on)| ItemReadinessView {
+                    holds: record
+                        .stack
+                        .nodes
+                        .iter()
+                        .find(|item| item.node_id == item_id)
+                        .map(readiness_holds::hold_texts)
+                        .unwrap_or_default(),
+                    item_id,
+                    waits_on,
+                })
                 .collect(),
             out_of_order_at: derived.out_of_order_at.unwrap_or_default(),
         }))
