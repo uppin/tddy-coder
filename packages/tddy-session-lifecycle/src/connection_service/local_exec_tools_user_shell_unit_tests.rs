@@ -490,8 +490,7 @@ async fn a_tool_call_of_a_session_on_an_ssh_host_is_refused_when_no_ssh_shells_a
     assert_eq!(
         response.error_message,
         format!(
-            "session {SESSION_ID}: this host has no ssh shells installed, so a tool cannot run on \
-             ssh host buildbox"
+            "session {SESSION_ID}: this host has no ssh shells installed, so a tool cannot run on ssh host buildbox"
         )
     );
     assert!(!harness.worktree.path().join("ran-here").exists());
