@@ -3,6 +3,7 @@
 //! Moved from `tddy-session-lifecycle`'s `agent_roster` with the catalogue handlers, its only
 //! caller. The id and tool spellings stay there, shared with the roster entry an attach produces.
 
+use tddy_coding_agent_specs_api::api::CodingAgents;
 use tddy_service_interface::proto::catalog::SubagentInfo;
 use tddy_session_lifecycle::connection_service::{
     agent_kind_to_wire, coding_agent_record, def_tool_names, qualified_agent_id,
@@ -37,7 +38,7 @@ pub(super) fn subagent_info(
 pub(super) fn coding_agent_info(
     def: &tddy_coding_subagent_api::api::CodingAgentDef,
     daemon_instance_id: &str,
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
+    coding_agents: &dyn CodingAgents,
 ) -> Result<SubagentInfo, tddy_core::AgentIdError> {
     let record = coding_agent_record(def, daemon_instance_id)?;
     let (transport, permission_policy) = record
@@ -70,7 +71,7 @@ pub(super) fn coding_agent_rows(
     config: &tddy_daemon_kernel_config::DaemonConfig,
     daemon_instance_id: &str,
     model_rows: &[SubagentInfo],
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
+    coding_agents: &dyn CodingAgents,
 ) -> Vec<SubagentInfo> {
     tddy_session_lifecycle::connection_service::coding_agent_defs_for(
         fs.as_ref(),

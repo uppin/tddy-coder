@@ -206,6 +206,10 @@ impl CodingAgents for CodingAgentRegistry {
     fn session_type_of(&self, id: &str) -> Option<&str> {
         self.session_type_of(id)
     }
+
+    fn session_types(&self) -> Vec<&DeclaredSessionType> {
+        self.session_types()
+    }
 }
 
 /// The session types `tools` declare, refused as [`Self::from_tools`] documents.

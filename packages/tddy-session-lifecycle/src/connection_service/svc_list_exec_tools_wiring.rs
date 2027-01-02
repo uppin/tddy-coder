@@ -7,6 +7,7 @@
 
 use crate::connection_service::daemon_rpc_handler::BoundJailSession;
 use prost::Message as _;
+use tddy_coding_agent_specs_api::api::{Capability, CodingAgents};
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{
@@ -20,10 +21,7 @@ use tddy_tool_engine_api::api::start_session_args::{HostChoice, StartChoices};
 
 /// What `StartSession`'s schema offers on this daemon: every eligible host on `routing`'s roster,
 /// every workflow recipe this daemon supports, and every coding agent `agents` starts.
-pub fn start_choices(
-    routing: &PeerRouting,
-    agents: &tddy_coding_agent_specs::CodingAgentRegistry,
-) -> StartChoices {
+pub fn start_choices(routing: &PeerRouting, agents: &dyn CodingAgents) -> StartChoices {
     StartChoices {
         hosts: routing
             .eligible_daemon_source()
@@ -54,8 +52,7 @@ pub fn start_choices(
                             .product
                             .clone()
                             .unwrap_or_else(|| spec.id.clone()),
-                        requires_model: spec
-                            .has(tddy_coding_agent_specs::Capability::RequiresModel),
+                        requires_model: spec.has(Capability::RequiresModel),
                         permission_modes: spec.agent.permission_modes.clone(),
                         routable: !spec.route_support().providers.is_empty(),
                     }

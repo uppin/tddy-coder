@@ -37,6 +37,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_agent_launch::conversation_spawn::session_tool_role;
+use tddy_coding_agent_specs_api::api::{CodingAgents, NoCodingAgents};
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
@@ -60,13 +61,6 @@ use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
 use tddy_tool_engine::work_queue_tools::caller_records::with_work_and_group_session_tools_offered_to;
 use tddy_tool_engine::work_queue_tools::is_stack_tool;
 
-/// No coding agents, for a handler whose launch sessions were never attached: its start
-/// choices then offer no agent.
-fn empty_coding_agents() -> &'static tddy_coding_agent_specs::CodingAgentRegistry {
-    static EMPTY: std::sync::OnceLock<tddy_coding_agent_specs::CodingAgentRegistry> =
-        std::sync::OnceLock::new();
-    EMPTY.get_or_init(tddy_coding_agent_specs::CodingAgentRegistry::empty)
-}
 use super::project_home_remote::PeerSessionLists;
 use super::ExecToolRpcHandler;
 use crate::exec_tool::project_home::caller::project_home_caller;
@@ -317,10 +311,11 @@ impl ExecToolRpcHandler {
             session_tool_role(&metadata),
             &start_choices(
                 &self.peer_routing,
+                // A handler whose launch sessions were never attached offers no agent.
                 self.session_launch
                     .get()
-                    .map(|launch| launch.coding_agents.agents())
-                    .unwrap_or_else(|| empty_coding_agents()),
+                    .map(|launch| launch.coding_agents.agents() as &dyn CodingAgents)
+                    .unwrap_or(&NoCodingAgents),
             ),
         );
         with_work_and_group_session_tools_offered_to(

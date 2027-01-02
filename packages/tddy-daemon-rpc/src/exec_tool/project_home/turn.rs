@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 use async_trait::async_trait;
-use tddy_coding_agent_specs::TurnInputSlot;
+use tddy_coding_agent_specs_api::api::TurnInputSlot;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_service_interface::proto::session::ResumeSessionRequest;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;

@@ -1,3 +1,4 @@
+use super::session_type::DeclaredSessionType;
 use super::CodingAgentSpec;
 
 /// The coding agents a host declares, as the code that reads their specs sees them.
@@ -9,6 +10,8 @@ pub trait CodingAgents: Send + Sync {
     fn for_session_type(&self, session_type: &str) -> Option<&CodingAgentSpec>;
     /// The session type agent `id` declares, when it declares one.
     fn session_type_of(&self, id: &str) -> Option<&str>;
+    /// Every declared session type, ordered by its name.
+    fn session_types(&self) -> Vec<&DeclaredSessionType>;
 }
 
 /// No agents: every lookup is `None`, every gate refuses.
@@ -30,5 +33,9 @@ impl CodingAgents for NoCodingAgents {
 
     fn session_type_of(&self, _id: &str) -> Option<&str> {
         None
+    }
+
+    fn session_types(&self) -> Vec<&DeclaredSessionType> {
+        Vec::new()
     }
 }

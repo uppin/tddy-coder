@@ -3,7 +3,8 @@
 
 use std::path::Path;
 
-use tddy_coding_agent_specs::CodingAgentRegistry;
+use tddy_agent_launch::spec_launch::HostCodingAgents;
+use tddy_coding_agent_specs_api::api::CodingAgents;
 use tddy_daemon_kernel_api::api::agent_list_mapping::agent_allowlist_rows;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_discovery_api::api::harness_profile::{harness_profile_rows, DirectoryHarnessProfiles};
@@ -22,25 +23,27 @@ pub(super) async fn listed_agents(
     config: &DaemonConfig,
     tddy_data_dir: &Path,
     model_registry: Option<&dyn RegistryAssistants>,
+    coding_agents: &HostCodingAgents,
 ) -> Result<(Vec<CatalogAgentInfo>, Vec<SessionTypeInfo>), Status> {
     let assistants = match model_registry {
         Some(registry) => registry.assistants().await?,
         None => Vec::new(),
     };
-    let registry = CodingAgentRegistry::load(&**fs, &tddy_data_dir.join("tools"))
+    let registry = coding_agents
+        .listed_from(&**fs, &tddy_data_dir.join("tools"))
         .map_err(|e| Status::internal(format!("load the coding agent tools: {e}")))?;
     let profiles = DirectoryHarnessProfiles.profiles_in(&**fs, &tddy_data_dir.join("agents"));
     let agents = agent_allowlist_rows(config, &assistants)
         .into_iter()
         .map(|row| (row.id, row.display_label))
         .chain(harness_profile_rows(&profiles))
-        .map(|(id, label)| agent_info(&registry, id, label))
+        .map(|(id, label)| agent_info(&*registry, id, label))
         .collect();
-    Ok((agents, session_type_infos(&registry)))
+    Ok((agents, session_type_infos(&*registry)))
 }
 
 /// Every session type `registry` declares, as `ListAgents` serves them.
-fn session_type_infos(registry: &CodingAgentRegistry) -> Vec<SessionTypeInfo> {
+fn session_type_infos(registry: &dyn CodingAgents) -> Vec<SessionTypeInfo> {
     registry
         .session_types()
         .into_iter()
@@ -54,7 +57,7 @@ fn session_type_infos(registry: &CodingAgentRegistry) -> Vec<SessionTypeInfo> {
 
 /// The row of agent `id`: a coding agent the registry holds, with its spec's id and the provider
 /// kinds a route can point it at, or a model row with neither.
-fn agent_info(registry: &CodingAgentRegistry, id: String, label: String) -> CatalogAgentInfo {
+fn agent_info(registry: &dyn CodingAgents, id: String, label: String) -> CatalogAgentInfo {
     match registry.get(&id) {
         Some(spec) => CatalogAgentInfo {
             harness: spec.id.clone(),
@@ -115,10 +118,11 @@ mod session_type_tests {
     #[test]
     fn listagents_serves_every_declared_session_type_with_its_label_and_launch() {
         // Given
-        let registry = CodingAgentRegistry::builtin().expect("the built-ins load");
+        let host =
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs());
 
         // When
-        let served: Vec<(String, String, String)> = session_type_infos(&registry)
+        let served: Vec<(String, String, String)> = session_type_infos(host.agents())
             .into_iter()
             .map(|info| (info.session_type, info.label, info.launch))
             .collect();
