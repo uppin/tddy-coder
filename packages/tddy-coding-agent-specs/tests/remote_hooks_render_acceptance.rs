@@ -325,6 +325,8 @@ fn claude_code_on_a_target_waits_for_a_permission_answer_in_its_worktree() {
     events.push("PermissionRequest".to_string());
     // The catch-all reporting `PreToolUse` (`#target-parity` 4/7).
     events.push("PreToolUse".to_string());
+    // The turn that ended on an API error, which reports a usage limit (`#queue-truth` 8/12).
+    events.push("StopFailure".to_string());
     events.sort_unstable();
     assert_eq!(
         hooks.map(|hooks| (
