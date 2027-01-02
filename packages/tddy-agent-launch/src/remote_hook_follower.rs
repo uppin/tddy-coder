@@ -401,7 +401,8 @@ pub struct RemoteHookFollower {
 
 impl RemoteHookFollower {
     /// Start following `log_path` on `shell`'s target from its first byte, delivering every line
-    /// that carries `hook_token` to `sink`. Must be called inside a tokio runtime.
+    /// that carries `hook_token` to `sink`, those written before the follower's first look at the
+    /// log too. Must be called inside a tokio runtime.
     ///
     /// A stream that ends, or cannot be opened, is opened again after a back-off, from the byte
     /// the follower had delivered.
@@ -411,12 +412,20 @@ impl RemoteHookFollower {
         hook_token: &str,
         sink: Arc<dyn HookSink>,
     ) -> Self {
-        Self::start_resuming(shell, log_path, hook_token, sink, FollowOffset::in_memory())
+        Self::start_reading(
+            shell,
+            log_path,
+            hook_token,
+            sink,
+            FollowOffset::in_memory(),
+            BacklogReading::EveryHook,
+        )
     }
 
     /// [`Self::start`], from the byte `offset` holds and keeping it current: a follower started
     /// with the same persisted offset — a resume, a re-wire, a restarted daemon — reads on from the
-    /// last line delivered, never from the log's end.
+    /// last line delivered, never from the log's end. What the log already holds past that byte is
+    /// caught up, not replayed ([`crate::remote_hook_backlog`]).
     pub fn start_resuming(
         shell: Arc<dyn RemoteShell>,
         log_path: &str,
@@ -424,12 +433,31 @@ impl RemoteHookFollower {
         sink: Arc<dyn HookSink>,
         offset: FollowOffset,
     ) -> Self {
+        Self::start_reading(
+            shell,
+            log_path,
+            hook_token,
+            sink,
+            offset,
+            BacklogReading::CaughtUp,
+        )
+    }
+
+    fn start_reading(
+        shell: Arc<dyn RemoteShell>,
+        log_path: &str,
+        hook_token: &str,
+        sink: Arc<dyn HookSink>,
+        offset: FollowOffset,
+        backlog_reading: BacklogReading,
+    ) -> Self {
         let dropped = Arc::new(AtomicU64::new(0));
         let lines = Arc::new(HookLines {
             log_path: log_path.to_string(),
             hook_token: hook_token.to_string(),
             sink,
             dropped: Arc::clone(&dropped),
+            backlog_reading,
             backlog: tokio::sync::Mutex::default(),
         });
         let follower = FileFollower::start(
@@ -463,12 +491,22 @@ impl RemoteHookFollower {
     }
 }
 
+/// What a follower makes of the hooks already in its log when it starts, or receives again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum BacklogReading {
+    /// Each one is delivered as it was logged: the reader wants every hook of its session.
+    EveryHook,
+    /// They are caught up, not replayed, as [`crate::remote_hook_backlog`] says.
+    CaughtUp,
+}
+
 /// A followed hook log's lines, checked and delivered as hooks.
 struct HookLines {
     log_path: String,
     hook_token: String,
     sink: Arc<dyn HookSink>,
     dropped: Arc<AtomicU64>,
+    backlog_reading: BacklogReading,
     /// The backlog being caught up, when the follower told one.
     backlog: tokio::sync::Mutex<Option<crate::remote_hook_backlog::Backlog>>,
 }
@@ -515,6 +553,9 @@ impl LineSink for HookLines {
 
     async fn health(&self, health: FollowHealth) {
         let relay = match health {
+            FollowHealth::Backlog { .. } if self.backlog_reading == BacklogReading::EveryHook => {
+                return;
+            }
             FollowHealth::Backlog { from, ends_at } => {
                 let mut backlog = self.backlog.lock().await;
                 match backlog.as_mut() {

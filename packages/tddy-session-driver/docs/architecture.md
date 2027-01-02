@@ -120,7 +120,9 @@ followed exactly as a daemon start on a target wires and follows them (`hooks.rs
 - the log created before the launch with `remote_hook_follower::create_remote_hook_log`, through the
   session's shell — the target's, or `tddy_remote_shell::LocalShell` for a local session;
 - once the agent is up, a `RemoteHookFollower` on that shell, registered in a `RemoteHookFollowers`,
-  each line mapped by the daemon's `ActivityHookSink`;
+  each line mapped by the daemon's `ActivityHookSink`. It reads the log from its first byte, so the
+  hooks the agent fired before it are delivered one by one; a daemon folds such a backlog into its
+  last status;
 - the session's exit stopping the follower and removing the log, as a daemon target session's does;
   a stop returns once both are done, and a start that fails removes the log it created.
 
