@@ -24,7 +24,6 @@ pub mod session_github_source;
 pub mod session_lifecycle;
 pub mod session_metadata;
 pub mod session_provider_account;
-pub mod session_work_queue_files;
 #[cfg(feature = "testing")]
 pub mod testing;
 

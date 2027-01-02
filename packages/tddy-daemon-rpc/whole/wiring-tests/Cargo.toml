@@ -90,3 +90,4 @@ tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
 tddy-ssh-key = { path = "../../../tddy-ssh-key" }
 tddy-model-registry = { path = "../../../tddy-model-registry" }
+tddy-changeset-format = { path = "../../../tddy-changeset/format" }

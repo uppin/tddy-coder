@@ -5,7 +5,7 @@
 //! queue after the change — so the queue view's attachment icon and list update live.
 //!
 //! The bytes live on the queue's owner host, under the owning session's directory
-//! (`tddy_changeset::session_work_queue_files`). An attach resolves its source **here** — the
+//! (`tddy_changeset_format::session_work_queue_files`). An attach resolves its source **here** — the
 //! owner host is where the RPC lands — and the size cap is this host's configured
 //! `max_attachment_bytes` on every arm, local or peer, so a file's fate does not depend on which
 //! host the caller is on.
@@ -34,8 +34,10 @@ fn file_refusal(error: WorkItemFileError) -> Status {
     }
 }
 
-fn store_refusal(error: tddy_core::session_work_queue_files::WorkQueueFileError) -> Status {
-    use tddy_core::session_work_queue_files::WorkQueueFileError as E;
+fn store_refusal(
+    error: tddy_changeset_format::session_work_queue_files::WorkQueueFileError,
+) -> Status {
+    use tddy_changeset_format::session_work_queue_files::WorkQueueFileError as E;
     let message = error.to_string();
     match error {
         E::InvalidSegment { .. } | E::AlreadyExists { .. } => Status::invalid_argument(message),
@@ -160,12 +162,13 @@ impl WorkQueueRpcHandler {
     fn work_queue_files(
         &self,
         call: &LinkCall,
-    ) -> Result<tddy_core::session_work_queue_files::SessionWorkQueueFiles, Status> {
+    ) -> Result<tddy_changeset_format::session_work_queue_files::SessionWorkQueueFiles, Status>
+    {
         // `sessions_base` is the daemon's data root; the files store takes the sessions directory
         // under it, exactly as `SessionWorkQueues` does.
         let sessions_dir = self.sessions_base(&call.os_user)?.join("sessions");
         Ok(
-            tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
+            tddy_changeset_format::session_work_queue_files::SessionWorkQueueFiles::with_fs(
                 sessions_dir,
                 std::sync::Arc::clone(&self.fs),
             ),

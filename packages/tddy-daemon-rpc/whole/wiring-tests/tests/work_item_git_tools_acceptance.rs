@@ -1285,8 +1285,10 @@ async fn spawn_child_from_main_starts_the_nodes_session_linked_to_main() {
 
 /// The item's files live under the queue owner's own session directory — the same tree
 /// `work-queue.yaml` sits in.
-fn a_files_store_of(host: &Host) -> tddy_core::session_work_queue_files::SessionWorkQueueFiles {
-    tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
+fn a_files_store_of(
+    host: &Host,
+) -> tddy_changeset_format::session_work_queue_files::SessionWorkQueueFiles {
+    tddy_changeset_format::session_work_queue_files::SessionWorkQueueFiles::with_fs(
         host.sessions.path().join("sessions"),
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )

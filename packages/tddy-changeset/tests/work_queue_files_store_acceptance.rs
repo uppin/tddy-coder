@@ -11,7 +11,7 @@
 use pretty_assertions::assert_eq;
 use tddy_changeset::changeset::WorkItem;
 use tddy_changeset::session_work_queue::SessionWorkQueues;
-use tddy_changeset::session_work_queue_files::{SessionWorkQueueFiles, WorkQueueFileError};
+use tddy_changeset_format::session_work_queue_files::{SessionWorkQueueFiles, WorkQueueFileError};
 
 const OWNER: &str = "sess-owner";
 const ITEM: &str = "n1";

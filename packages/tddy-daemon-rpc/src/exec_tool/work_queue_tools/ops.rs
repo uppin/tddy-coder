@@ -201,11 +201,12 @@ pub(super) fn run(
             // the staged path taught us to avoid. The queue id is the owner session's, whose
             // directory holds the files.
             if let Some(queue_id) = &env.queue_id {
-                if let Err(e) = tddy_core::session_work_queue_files::SessionWorkQueueFiles::with_fs(
-                    env.sessions_base.join("sessions"),
-                    std::sync::Arc::clone(fs),
-                )
-                .remove_item(queue_id, &node_id)
+                if let Err(e) =
+                    tddy_changeset_format::session_work_queue_files::SessionWorkQueueFiles::with_fs(
+                        env.sessions_base.join("sessions"),
+                        std::sync::Arc::clone(fs),
+                    )
+                    .remove_item(queue_id, &node_id)
                 {
                     return Err(format!("remove the deleted item's files: {e}"));
                 }

@@ -13559,6 +13559,7 @@ dependencies = [
  "tddy-app-debug",
  "tddy-automations",
  "tddy-changeset-fixtures",
+ "tddy-changeset-format",
  "tddy-coding-subagent",
  "tddy-coding-subagent-headless-files",
  "tddy-connectrpc",
