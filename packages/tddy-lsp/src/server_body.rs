@@ -41,6 +41,11 @@ const OUTPUT_DRAIN: Duration = Duration::from_secs(1);
 /// Buffer size for streaming the server's stdout to subscribers.
 const STDOUT_CHUNK: usize = 8192;
 
+/// How many pieces of the server's stdout wait for the client to take them in. With that many
+/// waiting the server's output is left in its pipe, so a server that writes faster than the client
+/// reads is slowed down and nothing it wrote is lost.
+const STDOUT_BACKLOG: usize = 256;
+
 /// Buffer size for draining the server's stderr into the log.
 const STDERR_CHUNK: usize = 8192;
 
@@ -196,7 +201,10 @@ impl LspServerBody {
             }
         });
 
-        // Stream the child's stdout to channel subscribers incrementally.
+        // Stream the child's stdout to the client and to channel subscribers incrementally. The
+        // client has a queue of its own: a subscriber that falls behind misses output, which a
+        // reader of framed messages cannot recover from.
+        let (to_client, from_server) = mpsc::channel::<Bytes>(STDOUT_BACKLOG);
         let child_stdout = child.stdout.take();
         let out_for_reader = Arc::clone(&out_channel);
         let mut stdout_task = tokio::spawn(async move {
@@ -207,7 +215,12 @@ impl LspServerBody {
             loop {
                 match stdout.read(&mut buf).await {
                     Ok(0) => break,
-                    Ok(n) => out_for_reader.write(Bytes::copy_from_slice(&buf[..n])),
+                    Ok(n) => {
+                        let piece = Bytes::copy_from_slice(&buf[..n]);
+                        out_for_reader.write(piece.clone());
+                        // Refused once the client is gone; the server is still read to its end.
+                        let _ = to_client.send(piece).await;
+                    }
                     Err(_) => break,
                 }
             }
@@ -246,7 +259,7 @@ impl LspServerBody {
             biased;
             initialized = LspClient::initialize(
                 stdin_tx,
-                out_channel.subscribe(),
+                from_server,
                 &root_uri,
                 &spec,
             ) => Handshake::Answered(Box::new(initialized)),

@@ -1,6 +1,6 @@
-//! LSP JSON-RPC client. Speaks to a running server through `tddy-task` channels: requests
-//! go out via the task's stdin sender, responses/notifications arrive on the stdout
-//! broadcast. Requests are correlated to responses by id; `publishDiagnostics`
+//! LSP JSON-RPC client. Speaks to a running server through two queues its host keeps: requests
+//! go out on the one to its stdin, responses/notifications arrive on the one from its stdout,
+//! which loses nothing. Requests are correlated to responses by id; `publishDiagnostics`
 //! notifications are cached per document URI, and every other notification goes to the
 //! [`notifications`] sink, which serves a drainer and any number of observers at once.
 
@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use serde_json::{json, Value};
-use tokio::sync::{broadcast, mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
 
 use crate::allowlist::LaunchSpec;
@@ -142,7 +142,7 @@ impl LspClient {
     /// what the server's `workspace/configuration` requests are answered from.
     pub async fn initialize(
         stdin: mpsc::UnboundedSender<Bytes>,
-        stdout: broadcast::Receiver<Bytes>,
+        stdout: mpsc::Receiver<Bytes>,
         root_uri: &str,
         spec: &LaunchSpec,
     ) -> Result<Self, LspError> {
