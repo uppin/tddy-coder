@@ -550,15 +550,19 @@ async fn a_cancelled_start_stays_listed_as_cancelled_until_dismissed() {
     let dismissed = dismissing(service, VALID_TOKEN, &task_id).await;
     let after = the_list(service, true).await;
 
-    // Then it was listed cancelled, and is gone once dismissed
+    // Then it was listed cancelled — with no error, so a start whose undo failed names the step that
+    // did, rather than only reading failed — and is gone once dismissed
     assert_eq!(
         (
-            the_start(&before, &task_id).map(|start| start.state),
+            the_start(&before, &task_id).map(|start| (start.state, start.error)),
             dismissed.map_err(|status| status.code()),
             the_start(&after, &task_id),
         ),
         (
-            Some(SessionStartState::SessionStartCancelled as i32),
+            Some((
+                SessionStartState::SessionStartCancelled as i32,
+                String::new()
+            )),
             Ok(()),
             None
         )
