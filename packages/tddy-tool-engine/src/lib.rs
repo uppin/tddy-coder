@@ -75,8 +75,8 @@ pub use tddy_tool_engine_api::api::outcome::ToolOutcome;
 pub use catalog::{tool_catalog, ToolDef};
 pub use edited_region::EDITED_REGION_CONTEXT_LINES;
 pub use engine_exec_tools::{session_tools, EngineExecTools};
-pub use offered_tools::EngineOfferedTools;
 pub use executors::{register_lsp_executor, register_restructure_executor};
+pub use offered_tools::EngineOfferedTools;
 pub use shell::{
     execute_tool_on_shell, session_shell, LocalShell, RemoteShell, Shell, ShellError, ShellKind,
 };
