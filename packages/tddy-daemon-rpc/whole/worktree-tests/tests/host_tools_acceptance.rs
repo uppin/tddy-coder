@@ -37,7 +37,7 @@ use tddy_tool_engine::host_tools::{
     REMOVE_HOST, SCHEDULE_HOST_SHUTDOWN, START_HOST,
 };
 use tddy_tool_engine::task_tools::{execute_task_tool, READ_TASK_OUTPUT};
-use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine_contract::ToolOutcome;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 const SESSION: &str = "orchestrator-1";

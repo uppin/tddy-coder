@@ -39,8 +39,8 @@ use tddy_tool_engine::session_message_tools::{
     execute_session_message_tool, Addressable, MessageRefusal, PostMessageRequest,
     ReadMessagesRequest, SessionMessagePort, NO_SESSION_MESSAGES,
 };
-use tddy_tool_engine::ToolOutcome;
 use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
+use tddy_tool_engine_contract::ToolOutcome;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::ExecToolRpcHandler;

@@ -9,9 +9,9 @@
 use serde_json::json;
 use tddy_service_interface::proto::session::StopOutcome;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{target_host_property, tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const TERMINATE_SESSION: &str = "TerminateSession";
 

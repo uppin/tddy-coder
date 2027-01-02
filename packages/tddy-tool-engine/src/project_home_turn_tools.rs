@@ -25,12 +25,12 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::resolve_target;
 use crate::project_home_tools::{
     target_host_property, tool_def, ProjectHomePort, TARGET_DAEMON_INSTANCE_ID,
 };
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const SEND_SESSION_MESSAGE: &str = "SendSessionMessage";
 pub const RESUME_SESSION: &str = "ResumeSession";

@@ -17,8 +17,8 @@ use tddy_changeset_format::session_work_queue::{SessionWorkQueueError, SessionWo
 use tddy_changeset_format::work_queue_store::{WorkQueueStore, WorkQueueStoreError};
 
 use super::WorkQueueCaller;
-use crate::catalog::ToolDef;
 use crate::work_queue_access::{work_queue_access_of, WorkQueueAccess};
+use tddy_tool_engine_contract::ToolDef;
 
 /// A session whose records cannot be read, so whose access cannot be known. The daemon refuses such
 /// a caller rather than treating it as ordinary.

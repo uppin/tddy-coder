@@ -36,13 +36,14 @@ use tddy_tool_engine::project_home_git_tools::is_project_home_git_tool;
 use tddy_tool_engine::project_home_terminate::TERMINATE_SESSION;
 use tddy_tool_engine::project_home_tools::{
     is_project_home_target_tool, is_project_home_tool, is_worktree_target_tool, retarget_args,
-    target_daemon_instance_id, ListProjectSessionsResult, UnreachableHost,
+    ListProjectSessionsResult, UnreachableHost,
 };
 use tddy_tool_engine::session_file_tools::is_session_file_tool;
 use tddy_tool_engine::work_group_session_tools::is_work_group_session_tool;
 use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
 use tddy_tool_engine::work_queue_tools::{is_stack_tool, WorkQueueCaller};
 use tddy_tool_engine::EXEC_TOOL_SERVICE;
+use tddy_tool_engine_session_tools::target_host::target_daemon_instance_id;
 use tddy_worktree_service_rules::session_target::{CodebaseHalf, HomeCaller};
 
 use super::home_caller_confirmation::{

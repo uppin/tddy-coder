@@ -102,6 +102,7 @@ tddy_rust_crate(
         "//packages/tddy-terminal-rpc/api:api",
         "//packages/tddy-testing-commons",
         "//packages/tddy-tool-engine",
+        "//packages/tddy-tool-engine/contract:tddy-tool-engine-contract",
         "//packages/tddy-work-queue",
         "//packages/tddy-work-queue/api:api",
         "//packages/tddy-work-queue/rules:tddy-work-queue-rules",

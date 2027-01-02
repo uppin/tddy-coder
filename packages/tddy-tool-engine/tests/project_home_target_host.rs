@@ -11,12 +11,15 @@ use tddy_tool_engine::project_home_terminal_tools::{
 };
 use tddy_tool_engine::project_home_terminate::TERMINATE_SESSION;
 use tddy_tool_engine::project_home_tools::{
-    is_worktree_target_tool, project_home_tool_defs, retarget_args, target_daemon_instance_id,
-    DIFF_SESSION_WORKTREE, READ_SESSION_WORKTREE, TARGET_DAEMON_INSTANCE_ID,
+    is_worktree_target_tool, project_home_tool_defs, retarget_args, DIFF_SESSION_WORKTREE,
+    READ_SESSION_WORKTREE,
 };
 use tddy_tool_engine::project_home_worktree_tools::{GET_WORKTREE, LIST_WORKTREES};
 use tddy_tool_engine::session_follow::{READ_SESSION_ACTIVITY, READ_SESSION_TRANSCRIPT};
 use tddy_tool_engine::start_options::DESCRIBE_SESSION_START_OPTIONS;
+use tddy_tool_engine_session_tools::target_host::{
+    target_daemon_instance_id, TARGET_DAEMON_INSTANCE_ID,
+};
 
 /// The tools that act on a target session: read, diff, the two worktree tools, the two follow
 /// tools, the four terminal tools, terminate, refresh, the seven git tools, and the start-options describe,

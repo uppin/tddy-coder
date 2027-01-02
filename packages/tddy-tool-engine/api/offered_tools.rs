@@ -4,8 +4,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_fs_contract::Fs;
+use tddy_tool_engine_contract::ToolDef;
 
-use crate::api::catalog::ToolDef;
 use crate::api::session_tool_role::SessionToolRole;
 use crate::api::start_session_args::StartChoices;
 

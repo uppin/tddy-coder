@@ -9,8 +9,7 @@ use async_trait::async_trait;
 use tddy_git_contract::BaseFreshness;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
-use crate::ToolOutcome;
+use tddy_tool_engine_contract::{ToolDef, ToolOutcome};
 
 pub const CHECK_BASE_FRESHNESS: &str = "CheckBaseFreshness";
 pub const REFRESH_HOME: &str = "RefreshHome";

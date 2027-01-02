@@ -22,9 +22,8 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
-use crate::project_home_tools::tool_def;
-use crate::ToolOutcome;
+use tddy_tool_engine_contract::{ToolDef, ToolOutcome};
+use tddy_tool_engine_session_tools::tool_def::tool_def;
 
 pub const POST_SESSION_MESSAGE: &str = "PostSessionMessage";
 pub const READ_SESSION_MESSAGES: &str = "ReadSessionMessages";

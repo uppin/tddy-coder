@@ -19,9 +19,9 @@
 
 use serde_json::{json, Value};
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::work_queue_tools::args::StackToolArgs;
+use tddy_tool_engine_contract::ToolDef;
 pub const WORK_GROUP_CREATE: &str = "work_group_create";
 pub const WORK_GROUP_ADD_MEMBER: &str = "work_group_add_member";
 pub const WORK_GROUP_REMOVE_MEMBER: &str = "work_group_remove_member";

@@ -17,18 +17,7 @@ use crate::project_home_worktree_tools::{GET_WORKTREE, LIST_WORKTREES};
 use crate::session_follow::{READ_SESSION_ACTIVITY, READ_SESSION_TRANSCRIPT};
 use crate::start_options::DESCRIBE_SESSION_START_OPTIONS;
 use serde_json::{json, Value};
-
-/// The argument every project-home target tool takes to name the host its target runs on. Empty or
-/// absent is this host.
-pub const TARGET_DAEMON_INSTANCE_ID: &str = "daemon_instance_id";
-
-/// The host `args_json` names in [`TARGET_DAEMON_INSTANCE_ID`], or `None` for this host (the
-/// argument absent or empty, or `args_json` not an object).
-pub fn target_daemon_instance_id(args_json: &str) -> Option<String> {
-    let args: Value = serde_json::from_str(args_json).ok()?;
-    let host = args.get(TARGET_DAEMON_INSTANCE_ID)?.as_str()?.trim();
-    (!host.is_empty()).then(|| host.to_string())
-}
+use tddy_tool_engine_session_tools::target_host::TARGET_DAEMON_INSTANCE_ID;
 
 /// Whether `name` is a project-home tool that acts on a host, and so takes
 /// [`TARGET_DAEMON_INSTANCE_ID`]: read, diff, the two worktree tools, the seven git tools, the

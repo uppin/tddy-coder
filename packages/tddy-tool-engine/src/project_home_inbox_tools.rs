@@ -28,10 +28,10 @@ use serde::Serialize;
 use serde_json::{json, Value};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, ProjectHomePort, TARGET_DAEMON_INSTANCE_ID};
 use crate::session_follow::FollowPage;
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const WAIT_PROJECT_NOTIFICATIONS: &str = "WaitProjectNotifications";
 pub const READ_PROJECT_NOTIFICATIONS: &str = "ReadProjectNotifications";

@@ -27,8 +27,8 @@ struct ALaunchOnlyTools;
 const NOT_IN_THIS_SUITE: &str = "this suite's host launches mains and runs no tool";
 
 #[cfg(not(feature = "real-tools"))]
-fn not_run() -> tddy_tool_engine_api::api::outcome::ToolOutcome {
-    tddy_tool_engine_api::api::outcome::ToolOutcome {
+fn not_run() -> tddy_tool_engine_contract::ToolOutcome {
+    tddy_tool_engine_contract::ToolOutcome {
         result_json: String::new(),
         is_error: true,
         error_message: NOT_IN_THIS_SUITE.to_string(),
@@ -43,7 +43,7 @@ impl tddy_tool_engine_api::api::exec_tools::ExecTools for ALaunchOnlyTools {
     async fn execute(
         &self,
         _call: tddy_tool_engine_api::api::exec_tools::ExecToolCall<'_>,
-    ) -> tddy_tool_engine_api::api::outcome::ToolOutcome {
+    ) -> tddy_tool_engine_contract::ToolOutcome {
         not_run()
     }
 }
@@ -55,7 +55,7 @@ impl tddy_tool_engine_api::api::shell_exec_tools::ShellExecTools for ALaunchOnly
         &self,
         _shell: std::sync::Arc<dyn tddy_remote_shell_api::api::RemoteShell>,
         _call: tddy_tool_engine_api::api::shell_exec_tools::ShellExecToolCall<'_>,
-    ) -> tddy_tool_engine_api::api::outcome::ToolOutcome {
+    ) -> tddy_tool_engine_contract::ToolOutcome {
         not_run()
     }
 }
@@ -66,7 +66,7 @@ impl tddy_tool_engine_api::api::offered_tools::OfferedTools for ALaunchOnlyTools
         &self,
         _query: tddy_tool_engine_api::api::offered_tools::OfferedToolsQuery<'_>,
     ) -> Result<
-        Vec<tddy_tool_engine_api::api::catalog::ToolDef>,
+        Vec<tddy_tool_engine_contract::ToolDef>,
         tddy_tool_engine_api::api::offered_tools::OfferedToolsUnknown,
     > {
         Err(

@@ -1,6 +1,6 @@
 //! The definitions of the exec tools an agent's tool server is given beside the static catalog.
 
-use super::catalog::ToolDef;
+use tddy_tool_engine_contract::ToolDef;
 
 /// The definitions of the exec tools an agent's tool server registers beside the static catalog
 /// ([`tool_catalog`](super::catalog::tool_catalog)). Registered so that a call dispatches; offered to a

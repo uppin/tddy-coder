@@ -12,11 +12,11 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use serde::Deserialize;
+use tddy_tool_engine_contract::{ToolDef, ToolOutcome};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
-use crate::reach::REQUEST_PATH_ACCESS_TOOL;
-use crate::ToolOutcome;
+/// The tool an orchestrator asks the operator for a path outside its reach with.
+pub const REQUEST_PATH_ACCESS_TOOL: &str = "RequestPathAccess";
 
 /// Whether `name` is [`REQUEST_PATH_ACCESS_TOOL`].
 pub fn is_path_access_tool(name: &str) -> bool {

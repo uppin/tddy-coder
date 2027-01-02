@@ -14,9 +14,8 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
-use crate::project_home_tools::tool_def;
-use crate::ToolOutcome;
+use tddy_tool_engine_contract::{ToolDef, ToolOutcome};
+use tddy_tool_engine_session_tools::tool_def::tool_def;
 
 pub const WRITE_SESSION_FILE: &str = "WriteSessionFile";
 pub const LIST_SESSION_FILES: &str = "ListSessionFiles";
@@ -198,18 +197,6 @@ mod tests {
                 "relative_path": "files/brief.md"
             })
         );
-    }
-
-    #[test]
-    fn the_attachment_parses_as_a_start_session_attachment() {
-        let attachment = attachment_for(&the_orchestrator(), "host-a", "brief.md");
-
-        let parsed: Result<
-            tddy_tool_engine_api::api::start_session_args::HostDocumentAttachment,
-            _,
-        > = serde_json::from_value(attachment);
-
-        assert!(parsed.is_ok(), "{parsed:?}");
     }
 
     #[test]

@@ -52,7 +52,6 @@ use tddy_session_lifecycle::connection_service::start_choices;
 use tddy_tool_engine::app_debug_tools::{app_debug_tool_defs, is_app_debug_tool};
 use tddy_tool_engine::automation_tools::is_automation_tool;
 use tddy_tool_engine::base_freshness_tools::is_base_freshness_tool;
-use tddy_tool_engine::catalog::ToolDef;
 use tddy_tool_engine::lsp_root_tools::is_lsp_root_tool;
 use tddy_tool_engine::path_access_tools::is_path_access_tool;
 use tddy_tool_engine::project_home_git_tools::is_project_home_git_tool;
@@ -62,6 +61,7 @@ use tddy_tool_engine::session_message_tools::is_session_message_tool;
 use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
 use tddy_tool_engine::work_queue_tools::caller_records::with_work_and_group_session_tools_offered_to;
 use tddy_tool_engine::work_queue_tools::is_stack_tool;
+use tddy_tool_engine_contract::ToolDef;
 
 use super::project_home_remote::PeerSessionLists;
 use super::ExecToolRpcHandler;

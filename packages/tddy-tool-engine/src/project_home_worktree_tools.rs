@@ -19,11 +19,11 @@ use tddy_worktree_service_api::api::filesystem_space;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 use tddy_worktree_service_rules::sizes::{WorktreeSizeStatus, WorktreeSnapshotRow};
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{
     target_host_property, tool_def, ProjectHomePort, TARGET_DAEMON_INSTANCE_ID,
 };
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const LIST_WORKTREES: &str = "ListWorktrees";
 pub const GET_WORKTREE: &str = "GetWorktree";

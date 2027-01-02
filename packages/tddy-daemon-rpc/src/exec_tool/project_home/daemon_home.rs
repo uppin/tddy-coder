@@ -210,7 +210,7 @@ impl DaemonProjectHome {
                     )
                     .await
                 }
-                Err(e) => tddy_tool_engine::ToolOutcome {
+                Err(e) => tddy_tool_engine_contract::ToolOutcome {
                     result_json: serde_json::json!({ "error": e.message() }).to_string(),
                     is_error: true,
                     error_message: e.message().to_string(),

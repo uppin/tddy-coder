@@ -1,7 +1,7 @@
 //! The schedule tools (`#workqueue` 13/14): arm a merge or a propagation on an item, arm a wave's
 //! merges, disarm, list with live conditions. Final names.
 
-use crate::catalog::ToolDef;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const WORK_ITEM_SCHEDULE: &str = "work_item_schedule";
 pub const WORK_QUEUE_SCHEDULE_WAVE: &str = "work_queue_schedule_wave";

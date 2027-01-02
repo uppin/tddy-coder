@@ -25,7 +25,6 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_changeset_format::changeset::MergeMethod;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::work_queue_access::WorkQueueAccess;
 use crate::work_queue_land_tools::{
@@ -33,6 +32,7 @@ use crate::work_queue_land_tools::{
 };
 use crate::work_queue_tools::{WorkQueueCaller, STACK_ID};
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const PR_MERGE: &str = "work_item_merge";
 pub const PR_CLOSE: &str = "work_item_close";

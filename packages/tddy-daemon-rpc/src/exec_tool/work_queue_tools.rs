@@ -41,7 +41,7 @@ use tddy_tool_engine::work_queue_tools::WorkQueueOp;
 use tddy_tool_engine::work_queue_tools::{
     execute_stack_tool, is_stack_tool_offered_to, WorkQueueCaller,
 };
-use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine_contract::ToolOutcome;
 use tddy_work_queue_api::api::engine::WorkQueueEngine;
 
 use super::project_home::caller::record_call;

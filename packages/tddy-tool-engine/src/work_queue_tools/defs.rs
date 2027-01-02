@@ -1,4 +1,3 @@
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::work_queue_tools::PR_ADD_PLANNED;
 use crate::work_queue_tools::PR_ADOPT;
@@ -12,6 +11,7 @@ use crate::work_queue_tools::PR_STACK_STATUS;
 use crate::work_queue_tools::PR_UPDATE_PLANNED;
 use crate::work_queue_tools::STACK_ID;
 use serde_json::{json, Value};
+use tddy_tool_engine_contract::ToolDef;
 
 /// The plan and read tools' definitions, then the four link tools'. Every one takes [`TARGET_DAEMON_INSTANCE_ID`]; every one but the
 /// two project-level tools takes [`STACK_ID`].
