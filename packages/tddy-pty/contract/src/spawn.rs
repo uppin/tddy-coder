@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use portable_pty::{MasterPty, PtySize};
 use tddy_task_handle::TaskId;
 
-use super::ExitCodeInOutput;
+use crate::exit_status::ExitCodeInOutput;
 
 /// Default terminal size for spawned PTY sessions.
 pub const DEFAULT_TERM_ROWS: u16 = 24;
