@@ -4,7 +4,7 @@
 //! Parser functions accept pre-validated JSON strings and deserialize into typed structs.
 //! Questions are extracted from AskUserQuestion tool events in the NDJSON stream, not from text.
 
-use tddy_core::ParseError;
+use tddy_session_store_api::api::error::ParseError;
 
 mod planning;
 pub use planning::*;

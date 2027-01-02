@@ -344,12 +344,16 @@ impl BuildContext {
         // session's context documents from.
         .with_session_files(Arc::new(
             tddy_session_files::host_session_files::SessionFilesOnHost {
-                manifests: Arc::new(tddy_workflow_recipes::recipe_resolve::RecipeManifests),
+                manifests: Arc::new(tddy_workflow_recipes::recipe_resolve::RecipeManifests {
+                    worktrees: tddy_session_worktree::git_session_worktree_setup,
+                }),
             },
         ))
         // The recipes a managed session's start or resume is driven by.
         .with_workflow_recipes(Arc::new(
-            tddy_workflow_recipes::recipe_resolve::RecipeManifests,
+            tddy_workflow_recipes::recipe_resolve::RecipeManifests {
+                worktrees: tddy_session_worktree::git_session_worktree_setup,
+            },
         ))
         // The launch scripts a start or resume on a target reads from the tddy home.
         .with_launch_scripts(Arc::new(tddy_host_roster::LaunchScriptStore::new(

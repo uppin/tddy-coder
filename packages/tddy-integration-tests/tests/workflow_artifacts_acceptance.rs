@@ -9,9 +9,9 @@ mod common;
 use std::sync::Arc;
 
 use tddy_core::output::create_session_dir_in_on;
-use tddy_core::workflow::build_context_header_on;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
+use tddy_workflow_recipes::context_header::build_context_header_on;
 use tddy_workflow_recipes::SessionArtifactManifest;
 use tddy_workflow_recipes::TddRecipe;
 
@@ -111,8 +111,11 @@ fn approval_content_matches_recipe_primary_artifact() {
     std::fs::create_dir_all(base.join("artifacts")).unwrap();
 
     let recipe = TddRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let basename = recipe
@@ -154,8 +157,11 @@ fn approval_content_matches_recipe_primary_artifact() {
 fn context_header_uses_recipe_artifact_basenames() {
     // Given
     let recipe = TddRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let basenames: Vec<&str> = recipe.context_header_filenames();

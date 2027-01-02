@@ -5,13 +5,14 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_core::backend::AgentOutputSink;
-use tddy_core::changeset::{read_changeset_on, BranchWorktreeIntent};
-use tddy_core::presenter::WorkflowEvent;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::task::TaskResult;
-use tddy_core::workflow::{clear_sinks, set_sinks};
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_changeset_format::changeset::model::BranchWorktreeIntent;
+use tddy_graph::context::Context;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::TaskResult;
+use tddy_session_worktree_api::api::session_worktrees::SessionWorktreeSetup;
+use tddy_workflow::events::WorkflowEvent;
+use tddy_workflow::sinks::{AgentOutputSink, TaskSinks};
 
 use crate::github_pr_tools::github_pr_tools_available;
 use crate::review::{
@@ -24,7 +25,7 @@ use super::{TASK_ANALYZE, TASK_FINALIZE, TASK_SYNC_MAIN};
 /// Hooks for merge-pr: read-only analysis, then worktree-isolated sync + finalize.
 pub struct MergePrWorkflowHooks {
     git: GitProgram,
-    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+    worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -32,13 +33,13 @@ pub struct MergePrWorkflowHooks {
 impl MergePrWorkflowHooks {
     pub fn new(
         git: GitProgram,
-        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+        worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
         event_tx: Option<mpsc::Sender<WorkflowEvent>>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             git,
-            plumbing,
+            worktrees,
             event_tx,
             fs,
         }
@@ -55,12 +56,11 @@ impl MergePrWorkflowHooks {
 }
 
 impl RunnerHooks for MergePrWorkflowHooks {
-    fn on_enter_task(&self, _task_id: &str, _context: &Context) {
-        set_sinks(self.agent_output_sink_impl(), None);
-    }
-
-    fn on_exit_task(&self, _task_id: &str, _context: &Context) {
-        clear_sinks();
+    fn on_enter_task(&self, _task_id: &str, _context: &Context) -> Option<TaskSinks> {
+        Some(TaskSinks {
+            agent_output: self.agent_output_sink_impl(),
+            progress: None,
+        })
     }
 
     fn before_task(
@@ -73,8 +73,7 @@ impl RunnerHooks for MergePrWorkflowHooks {
         if task_id == TASK_SYNC_MAIN {
             if let Some(ref session_dir) = context.get_sync::<PathBuf>("session_dir") {
                 hooks_common::ensure_worktree_for_session(
-                    &self.git,
-                    self.plumbing.as_ref(),
+                    self.worktrees.as_ref(),
                     &*self.fs,
                     session_dir.as_path(),
                     context,

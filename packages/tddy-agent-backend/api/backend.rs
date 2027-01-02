@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 use tddy_session_store_api::api::error::BackendError;
-use tddy_workflow::progress::ProgressEvent;
 pub use tddy_workflow::questions::{ClarificationQuestion, QuestionOption};
+use tddy_workflow::sinks::{AgentOutputSink, ProgressSink};
 use tddy_workflow::{GoalHints, GoalId};
 
 /// Basename under the TDDY artifact session directory; stores Codex CLI `thread_id` for `codex exec resume`.
@@ -52,56 +52,6 @@ impl SharedBackend {
     /// Get the inner Arc for use with graph builders that require Arc<dyn CodingBackend>.
     pub fn as_arc(&self) -> std::sync::Arc<dyn CodingBackend> {
         self.0.clone()
-    }
-}
-
-/// Sink for routing agent output (e.g. to TUI instead of stderr).
-#[derive(Clone)]
-pub struct AgentOutputSink(std::sync::Arc<dyn Fn(&str) + Send + Sync>);
-
-impl std::fmt::Debug for AgentOutputSink {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "<agent_output_sink>")
-    }
-}
-
-/// Sink for routing progress events (ToolUse, TaskStarted, TaskProgress) to TUI.
-#[derive(Clone)]
-pub struct ProgressSink(std::sync::Arc<dyn Fn(&ProgressEvent) + Send + Sync>);
-
-impl std::fmt::Debug for ProgressSink {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "<progress_sink>")
-    }
-}
-
-impl ProgressSink {
-    /// Create a sink from a closure.
-    pub fn new<F>(f: F) -> Self
-    where
-        F: Fn(&ProgressEvent) + Send + Sync + 'static,
-    {
-        Self(std::sync::Arc::new(f))
-    }
-
-    /// Invoke the sink with the given event.
-    pub fn emit(&self, ev: &ProgressEvent) {
-        (self.0)(ev);
-    }
-}
-
-impl AgentOutputSink {
-    /// Create a sink from a closure.
-    pub fn new<F>(f: F) -> Self
-    where
-        F: Fn(&str) + Send + Sync + 'static,
-    {
-        Self(std::sync::Arc::new(f))
-    }
-
-    /// Invoke the sink with the given text.
-    pub fn emit(&self, s: &str) {
-        (self.0)(s);
     }
 }
 

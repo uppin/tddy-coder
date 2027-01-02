@@ -13,16 +13,19 @@ use std::path::Path;
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::graph::{Graph, GraphBuilder};
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
-use tddy_core::workflow::task::{BackendInvokeTask, EndTask};
+use tddy_agent_backend_api::api::backend::CodingBackend;
+use tddy_graph::graph::{Graph, GraphBuilder};
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::EndTask;
+use tddy_session_worktree_api::api::session_worktrees::SessionWorktreeSetup;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::GoalHints;
+use tddy_workflow::PermissionHint;
+use tddy_workflow_engine_api::api::{GoalTasks, WorkflowEventSender, WorkflowRecipe};
 
 use crate::permissions;
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 /// Graph task: read-only analysis — fetch origin, diff against main, report conflict status.
 pub const TASK_ANALYZE: &str = "analyze";
@@ -40,8 +43,8 @@ const MERGE_PR_REPORT_BASENAME: &str = "merge-pr-report.json";
 pub struct MergePrRecipe {
     /// The git the worktree and diff hooks of this recipe run.
     git: GitProgram,
-    /// The git plumbing the worktree hooks run through, injected by the wiring.
-    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+    /// How its hooks set up the session's worktree, injected by the wiring.
+    worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
     /// The filesystem port its document reads and hooks go through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -51,10 +54,10 @@ impl MergePrRecipe {
     #[must_use]
     pub fn new(
         git: GitProgram,
-        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+        worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
-        Self { git, plumbing, fs }
+        Self { git, worktrees, fs }
     }
 }
 
@@ -67,30 +70,31 @@ impl WorkflowRecipe for MergePrRecipe {
         &self,
         backend: Arc<dyn CodingBackend>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        tasks: Arc<dyn GoalTasks>,
     ) -> Graph {
         log::info!("MergePrRecipe::build_graph: analyze -> sync-main -> finalize -> end");
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
-        let analyze = Arc::new(BackendInvokeTask::from_recipe(
+        let analyze = tasks.backend_invoke(
             TASK_ANALYZE,
             GoalId::new(TASK_ANALYZE),
             recipe.clone(),
             backend.clone(),
             fs.clone(),
-        ));
-        let sync = Arc::new(BackendInvokeTask::from_recipe(
+        );
+        let sync = tasks.backend_invoke(
             TASK_SYNC_MAIN,
             GoalId::new(TASK_SYNC_MAIN),
             recipe.clone(),
             backend.clone(),
             fs.clone(),
-        ));
-        let finalize = Arc::new(BackendInvokeTask::from_recipe(
+        );
+        let finalize = tasks.backend_invoke(
             TASK_FINALIZE,
             GoalId::new(TASK_FINALIZE),
             recipe,
             backend,
             fs.clone(),
-        ));
+        );
         let end = Arc::new(EndTask::new("end"));
 
         GraphBuilder::new("merge_pr_workflow")
@@ -107,7 +111,7 @@ impl WorkflowRecipe for MergePrRecipe {
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
         Arc::new(MergePrWorkflowHooks::new(
             self.git.clone(),
-            std::sync::Arc::clone(&self.plumbing),
+            std::sync::Arc::clone(&self.worktrees),
             event_tx,
             self.fs.clone(),
         ))

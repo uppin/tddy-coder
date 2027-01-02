@@ -3,13 +3,12 @@
 use std::error::Error;
 use std::sync::mpsc;
 
-use tddy_core::backend::{AgentOutputSink, ProgressSink};
-use tddy_core::presenter::WorkflowEvent;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::task::TaskResult;
-use tddy_core::workflow::{clear_sinks, set_sinks};
-use tddy_core::ProgressEvent;
+use tddy_graph::context::Context;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::TaskResult;
+use tddy_workflow::events::WorkflowEvent;
+use tddy_workflow::progress::ProgressEvent;
+use tddy_workflow::sinks::{AgentOutputSink, ProgressSink, TaskSinks};
 
 /// Hooks for the free-prompting loop.
 #[derive(Debug)]
@@ -58,12 +57,11 @@ impl FreePromptingWorkflowHooks {
 }
 
 impl RunnerHooks for FreePromptingWorkflowHooks {
-    fn on_enter_task(&self, _task_id: &str, _context: &Context) {
-        set_sinks(self.agent_output_sink_impl(), self.progress_sink_impl());
-    }
-
-    fn on_exit_task(&self, _task_id: &str, _context: &Context) {
-        clear_sinks();
+    fn on_enter_task(&self, _task_id: &str, _context: &Context) -> Option<TaskSinks> {
+        Some(TaskSinks {
+            agent_output: self.agent_output_sink_impl(),
+            progress: self.progress_sink_impl(),
+        })
     }
 
     fn before_task(

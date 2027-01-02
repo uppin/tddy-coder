@@ -23,6 +23,7 @@ use tddy_core::toolcall::{
     ToolcallRpcService, TransitionHandler,
 };
 use tddy_core::workflow::controller::WorkflowController;
+use tddy_core::workflow::goal_tasks::EngineGoalTasks;
 use tddy_core::workflow::ids::GoalId;
 use tddy_core::workflow::orchestration::orchestration_system_prompt;
 use tddy_core::workflow::recipe::WorkflowRecipe;
@@ -226,7 +227,7 @@ fn build_managed_workflow(
     // The controller only reads the graph's topology (`successors`); tasks are never executed, so a
     // stub backend is sufficient for graph construction.
     let backend: Arc<dyn CodingBackend> = Arc::new(StubBackend::new());
-    let graph = Arc::new(recipe.build_graph(backend, fs.clone()));
+    let graph = Arc::new(recipe.build_graph(backend, fs.clone(), Arc::new(EngineGoalTasks)));
 
     let (event_tx, event_rx) = std::sync::mpsc::channel::<WorkflowEvent>();
     let controller = Arc::new(WorkflowController::new_at(

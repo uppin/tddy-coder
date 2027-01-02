@@ -1192,7 +1192,7 @@
     "tddy-workflow": {
       "path": "packages/tddy-workflow",
       "class": "contract",
-      "note": "Pure contract: workflow artifact layout and manifest paths"
+      "note": "Pure contract: workflow artifact layout and manifest paths, and the output sinks a task hands its runner"
     },
     "tddy-workflow-engine": {
       "path": "packages/tddy-workflow-engine",

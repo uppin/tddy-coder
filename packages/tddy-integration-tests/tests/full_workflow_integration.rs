@@ -672,8 +672,11 @@ async fn tdd_hooks_elicitation_returns_plan_approval_when_prd_exists() {
     std::fs::write(session_dir.join("PRD.md"), "# Test PRD\n\nContent here.").expect("write PRD");
 
     let hooks = TddWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -723,8 +726,11 @@ async fn tdd_hooks_elicitation_returns_none_for_non_plan_tasks() {
     std::fs::write(session_dir.join("PRD.md"), "# PRD").expect("write PRD");
 
     let hooks = TddWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -764,8 +770,11 @@ async fn tdd_hooks_elicitation_returns_none_when_no_prd() {
     std::fs::create_dir_all(&session_dir).expect("create plan dir");
 
     let hooks = TddWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),

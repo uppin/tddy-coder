@@ -14,6 +14,8 @@ use tddy_workflow::events::WorkflowEvent;
 use tddy_workflow::hints::GoalHints;
 use tddy_workflow::ids::{GoalId, WorkflowState};
 
+use super::goal_tasks::GoalTasks;
+
 /// Channel type for TUI workflow events from hooks.
 pub type WorkflowEventSender = Sender<WorkflowEvent>;
 
@@ -25,6 +27,7 @@ pub trait WorkflowRecipe: Send + Sync {
         &self,
         backend: Arc<dyn CodingBackend>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        tasks: Arc<dyn GoalTasks>,
     ) -> Graph;
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks>;

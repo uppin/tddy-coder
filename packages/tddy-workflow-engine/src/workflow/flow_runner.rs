@@ -8,6 +8,8 @@ use tddy_graph::hooks::RunnerHooks;
 use tddy_graph::session::SessionStorage;
 use tddy_graph::task::NextAction;
 
+use crate::workflow::{clear_sinks, set_sinks};
+
 /// Orchestrates load → execute → save cycle for workflow sessions.
 pub struct FlowRunner {
     graph: Arc<Graph>,
@@ -58,12 +60,24 @@ impl FlowRunner {
             session.current_task_id.clone(),
         );
 
-        if let Some(ref hooks) = self.hooks {
-            hooks.before_task(&session.current_task_id, &ctx)?;
-            hooks.on_enter_task(&session.current_task_id, &ctx);
+        let sinks = match self.hooks {
+            Some(ref hooks) => {
+                hooks.before_task(&session.current_task_id, &ctx)?;
+                hooks.on_enter_task(&session.current_task_id, &ctx)
+            }
+            None => None,
+        };
+        let installed = sinks.is_some();
+        if let Some(sinks) = sinks {
+            set_sinks(sinks.agent_output, sinks.progress);
         }
 
-        let result = match task.run(ctx.clone()).await {
+        let outcome = task.run(ctx.clone()).await;
+        if installed {
+            clear_sinks();
+        }
+
+        let result = match outcome {
             Ok(r) => r,
             Err(e) => {
                 if let Some(ref hooks) = self.hooks {
@@ -165,10 +179,147 @@ mod tests {
     use tddy_graph::context::Context;
     use tddy_graph::graph::{ExecutionStatus, GraphBuilder};
     use tddy_graph::hooks::RunnerHooks;
-    use tddy_graph::task::{EchoTask, EndTask, FailingTask, TaskResult, WaitingTask};
+    use tddy_graph::task::{EchoTask, EndTask, FailingTask, Task, TaskResult, WaitingTask};
+    use tddy_workflow::sinks::{AgentOutputSink, TaskSinks};
 
     use super::FlowRunner;
     use crate::workflow::file_session_storage::FileSessionStorage;
+    use crate::workflow::{clear_sinks, get_agent_sink, set_agent_sink};
+
+    /// Offers an agent-output sink that keeps what it is given, or offers nothing.
+    struct SinkHooks {
+        heard: Arc<Mutex<Vec<String>>>,
+        offers: bool,
+    }
+
+    impl RunnerHooks for SinkHooks {
+        fn on_enter_task(&self, _: &str, _: &Context) -> Option<TaskSinks> {
+            let heard = self.heard.clone();
+            self.offers.then(|| TaskSinks {
+                agent_output: Some(AgentOutputSink::new(move |s: &str| {
+                    heard.lock().unwrap().push(s.to_string());
+                })),
+                progress: None,
+            })
+        }
+
+        fn before_task(&self, _: &str, _: &Context) -> Result<(), Box<dyn Error + Send + Sync>> {
+            Ok(())
+        }
+
+        fn after_task(
+            &self,
+            _: &str,
+            _: &Context,
+            _: &TaskResult,
+        ) -> Result<(), Box<dyn Error + Send + Sync>> {
+            Ok(())
+        }
+
+        fn on_error(&self, _: &str, _: &Context, _: &(dyn Error + Send + Sync)) {}
+    }
+
+    /// Says "spoken" to the thread's agent-output sink, then succeeds or fails.
+    struct SpeakingTask {
+        fails: bool,
+    }
+
+    #[async_trait::async_trait]
+    impl Task for SpeakingTask {
+        fn id(&self) -> &str {
+            "speak"
+        }
+
+        async fn run(&self, context: Context) -> Result<TaskResult, Box<dyn Error + Send + Sync>> {
+            if let Some(sink) = get_agent_sink() {
+                sink.emit("spoken");
+            }
+            if self.fails {
+                return Err("the task failed".into());
+            }
+            EndTask::new("speak").run(context).await
+        }
+    }
+
+    async fn run_speaking_task(hooks: SinkHooks, fails: bool) -> bool {
+        use tddy_graph::session::SessionStorage;
+        let storage = temp_storage();
+        let graph = Arc::new(
+            GraphBuilder::new("speak-test")
+                .add_task(Arc::new(SpeakingTask { fails }))
+                .build(),
+        );
+        let session = tddy_graph::session::Session::new_from_task(
+            "s".to_string(),
+            graph.id.clone(),
+            "speak".to_string(),
+        );
+        storage.save(&session).await.unwrap();
+        FlowRunner::new_with_hooks(graph, storage, Some(Arc::new(hooks)))
+            .run("s")
+            .await
+            .is_ok()
+    }
+
+    #[tokio::test]
+    async fn the_sinks_a_hook_offers_are_the_threads_while_its_task_runs_and_gone_after_it() {
+        // Given
+        clear_sinks();
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let hooks = SinkHooks {
+            heard: heard.clone(),
+            offers: true,
+        };
+
+        // When
+        let succeeded = run_speaking_task(hooks, false).await;
+
+        // Then
+        assert!(succeeded);
+        assert_eq!(*heard.lock().unwrap(), vec!["spoken".to_string()]);
+        assert!(get_agent_sink().is_none());
+    }
+
+    #[tokio::test]
+    async fn the_sinks_a_hook_offers_are_gone_after_a_task_that_fails() {
+        // Given
+        clear_sinks();
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let hooks = SinkHooks {
+            heard: heard.clone(),
+            offers: true,
+        };
+
+        // When
+        let succeeded = run_speaking_task(hooks, true).await;
+
+        // Then
+        assert!(!succeeded);
+        assert_eq!(*heard.lock().unwrap(), vec!["spoken".to_string()]);
+        assert!(get_agent_sink().is_none());
+    }
+
+    #[tokio::test]
+    async fn a_hook_that_offers_no_sinks_leaves_the_threads_sinks_alone() {
+        // Given
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let kept = heard.clone();
+        set_agent_sink(Some(AgentOutputSink::new(move |s: &str| {
+            kept.lock().unwrap().push(s.to_string());
+        })));
+        let hooks = SinkHooks {
+            heard: Arc::new(Mutex::new(Vec::new())),
+            offers: false,
+        };
+
+        // When
+        run_speaking_task(hooks, false).await;
+
+        // Then
+        assert_eq!(*heard.lock().unwrap(), vec!["spoken".to_string()]);
+        assert!(get_agent_sink().is_some());
+        clear_sinks();
+    }
 
     /// Test double: records which lifecycle-hook calls were made and in what order.
     #[derive(Debug)]
@@ -212,8 +363,9 @@ mod tests {
             self.log.lock().unwrap().push(format!("on_error:{task_id}"));
         }
 
-        fn on_enter_task(&self, task_id: &str, _: &Context) {
+        fn on_enter_task(&self, task_id: &str, _: &Context) -> Option<TaskSinks> {
             self.log.lock().unwrap().push(format!("on_enter:{task_id}"));
+            None
         }
 
         fn on_exit_task(&self, task_id: &str, _: &Context) {

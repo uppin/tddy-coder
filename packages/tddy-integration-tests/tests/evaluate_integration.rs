@@ -579,8 +579,11 @@ async fn entering_evaluate_persists_evaluating_in_changeset_for_resume() {
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Summary\nTest.").expect("write PRD");
 
     let hooks = TddWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),

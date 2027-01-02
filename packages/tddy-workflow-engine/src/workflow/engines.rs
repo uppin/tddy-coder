@@ -14,6 +14,7 @@ use crate::api::{
 use crate::changeset::Changeset;
 use crate::workflow::controller::WorkflowController;
 use crate::workflow::engine::WorkflowEngine;
+use crate::workflow::goal_tasks::EngineGoalTasks;
 use crate::workflow::graph::ExecutionResult;
 use crate::workflow::hooks::RunnerHooks;
 use crate::workflow::ids::GoalId;
@@ -55,13 +56,14 @@ impl WorkflowEngines for RecipeEngines {
         let AgentOrchestrationStart {
             fs,
             recipe,
-            graph,
+            backend,
             session_dir,
             event_tx,
             start,
         } = start;
         let system_prompt = orchestration_system_prompt(recipe.as_ref(), &start);
         let hints = orchestration_hints(recipe.as_ref(), &start);
+        let graph = Arc::new(recipe.build_graph(backend, fs.clone(), Arc::new(EngineGoalTasks)));
         let controller =
             WorkflowController::new_at(fs, recipe, graph, session_dir, event_tx, start);
         AgentOrchestration {
@@ -119,13 +121,30 @@ impl WorkflowRuns for WorkflowEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::backend::{AgentOutputSink, CodingBackend, ProgressSink};
+    use crate::api::GoalTasks;
+    use crate::backend::{CodingBackend, InvokeRequest, InvokeResponse};
+    use crate::error::BackendError;
     use crate::toolcall::TransitionRelayOutcome;
     use crate::workflow::graph::{Graph, GraphBuilder};
     use crate::workflow::ids::WorkflowState;
     use crate::workflow::task::EndTask;
     use std::collections::BTreeMap;
     use std::path::Path;
+    use tddy_workflow::sinks::{AgentOutputSink, ProgressSink};
+
+    /// The backend an orchestration is started with and never invokes.
+    struct UnusedBackend;
+
+    #[async_trait]
+    impl CodingBackend for UnusedBackend {
+        async fn invoke(&self, _request: InvokeRequest) -> Result<InvokeResponse, BackendError> {
+            unimplemented!("orchestration tests never invoke the backend")
+        }
+
+        fn name(&self) -> &str {
+            "unused"
+        }
+    }
 
     /// `a -> b`, with nothing to run.
     struct TwoGoalRecipe;
@@ -139,6 +158,7 @@ mod tests {
             &self,
             _backend: Arc<dyn CodingBackend>,
             _fs: Arc<dyn tddy_fs_contract::Fs>,
+            _tasks: Arc<dyn GoalTasks>,
         ) -> Graph {
             two_goal_graph()
         }
@@ -208,7 +228,7 @@ mod tests {
         AgentOrchestrationStart {
             fs: tddy_fs_testing::disk_fs(),
             recipe: Arc::new(TwoGoalRecipe),
-            graph: Arc::new(two_goal_graph()),
+            backend: Arc::new(UnusedBackend),
             session_dir: None,
             event_tx: None,
             start: GoalId::new("a"),

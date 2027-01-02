@@ -7,7 +7,9 @@ use tddy_core::error::WorkflowError;
 use tddy_core::output::create_session_dir_in_on;
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::task::{NextAction, Task};
-use tddy_workflow_recipes::{PlanTask, PlanningOutput, TddRecipe};
+use tddy_workflow_recipes::PlanTask;
+use tddy_workflow_recipes::PlanningOutput;
+use tddy_workflow_recipes::TddRecipe;
 
 const VALID_PLAN_JSON: &str = r##"{"goal":"plan","prd":"# PRD\n\n## TODO\n\n- [ ] Task"}"##;
 
@@ -26,11 +28,15 @@ async fn plan_task_retries_with_remediation_then_succeeds_on_second_invoke() {
     let task = PlanTask::new(
         backend.clone(),
         Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             tddy_fs_testing::disk_fs(),
         )),
         tddy_fs_testing::disk_fs(),
+        Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     );
     let ctx = Context::new();
     ctx.set_sync("feature_input", "Feature X SKIP_QUESTIONS");
@@ -78,11 +84,15 @@ async fn plan_task_fails_after_eight_invokes_without_submit() {
     let task = PlanTask::new(
         backend.clone(),
         Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             tddy_fs_testing::disk_fs(),
         )),
         tddy_fs_testing::disk_fs(),
+        Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     );
     let ctx = Context::new();
     ctx.set_sync("feature_input", "Feature Y SKIP_QUESTIONS");

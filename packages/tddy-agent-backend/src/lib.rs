@@ -38,7 +38,7 @@ pub use backend::headless_driver::{
 };
 pub use backend::{
     kill_running_turns, recipe_cli_name_from_selection_label, spawn_codex_oauth_login_on,
-    stub_shared_backend, toml_route_overrides, workflow_recipe_selection_question, AgentOutputSink,
+    stub_shared_backend, toml_route_overrides, workflow_recipe_selection_question,
     ClarificationQuestion, CodingBackend, InMemoryToolExecutor, InvokeRequest, InvokeResponse,
     MockBackend, ProcessToolExecutor, QuestionOption, RemoteToolEnv, RunningGroup, SessionMode,
     SharedBackend, StubBackend, ToolExecutor, CODEX_DEFAULT_CLI_BINARY,

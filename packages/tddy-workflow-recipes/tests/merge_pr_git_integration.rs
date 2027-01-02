@@ -2,10 +2,12 @@
 //!
 //! RED until **`merge-pr`** resolves and sync-main rejects dirty/unmerged indexes. Heavy paths may be ignored later.
 
+mod support;
+
 use std::fs;
 use std::path::Path;
 
-use tddy_core::GoalId;
+use tddy_workflow::ids::GoalId;
 use tddy_workflow_recipes::workflow_recipe_and_manifest_from_cli_name;
 
 const TASK_ANALYZE: &str = "analyze";
@@ -110,7 +112,7 @@ fn merge_pr_fails_on_unresolved_conflicts() {
     // When
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )
@@ -142,7 +144,7 @@ fn merge_pr_skips_github_when_no_token() {
     // When
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )
@@ -162,7 +164,7 @@ fn merge_pr_merges_pr_when_token_present() {
     // When
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )

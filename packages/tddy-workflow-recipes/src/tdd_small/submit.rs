@@ -1,6 +1,6 @@
 //! Merged post-green submit schema (single `tddy-tools submit` replacing separate evaluate + validate).
 
-use tddy_core::error::ParseError;
+use tddy_session_store_api::api::error::ParseError;
 
 /// Parsed merged post-green review output (evaluate + validate concerns in one payload).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]

@@ -20,7 +20,6 @@ use tddy_toolcall_api::api as toolcall;
 pub use workflow::{
     engine::WorkflowEngine,
     engines::RecipeEngines,
-    find_git_root,
     graph::{ElicitationEvent, ExecutionResult, ExecutionStatus},
     ids::{GoalId, WorkflowState},
     recipe::{GoalHints, PermissionHint, WorkflowRecipe},

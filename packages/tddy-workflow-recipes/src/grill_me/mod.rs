@@ -12,16 +12,19 @@ pub use hooks::GrillMeWorkflowHooks;
 pub use prompt::{create_plan_system_prompt, grill_system_prompt, GRILL_ME_BRIEF_BASENAME};
 pub use repo_plan::{persisted_grill_me_brief_path, GrillMePersistedBriefPathError};
 
-use tddy_core::backend::{ClarificationQuestion, CodingBackend};
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::graph::{Graph, GraphBuilder};
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
-use tddy_core::workflow::task::{BackendInvokeTask, EndTask};
+use tddy_agent_backend_api::api::backend::CodingBackend;
+use tddy_graph::context::Context;
+use tddy_graph::graph::{Graph, GraphBuilder};
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::EndTask;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::ClarificationQuestion;
+use tddy_workflow::GoalHints;
+use tddy_workflow::PermissionHint;
+use tddy_workflow_engine_api::api::{GoalTasks, WorkflowEventSender, WorkflowRecipe};
 
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 /// **Grill-me** recipe: **`grill`** → **`create-plan`** → **`end`**.
 #[derive(Clone, Debug)]
@@ -47,23 +50,24 @@ impl WorkflowRecipe for GrillMeRecipe {
         &self,
         backend: Arc<dyn CodingBackend>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        tasks: Arc<dyn GoalTasks>,
     ) -> Graph {
         log::info!("GrillMeRecipe::build_graph: grill -> create-plan -> end");
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
-        let grill = Arc::new(BackendInvokeTask::from_recipe(
+        let grill = tasks.backend_invoke(
             "grill",
             GoalId::new("grill"),
             recipe.clone(),
             backend.clone(),
             fs.clone(),
-        ));
-        let create_plan = Arc::new(BackendInvokeTask::from_recipe(
+        );
+        let create_plan = tasks.backend_invoke(
             "create-plan",
             GoalId::new("create-plan"),
             recipe,
             backend,
             fs.clone(),
-        ));
+        );
         let end = Arc::new(EndTask::new("end"));
 
         GraphBuilder::new("grill_me")
@@ -228,8 +232,8 @@ impl SessionArtifactManifest for GrillMeRecipe {
 #[cfg(test)]
 mod plan_refinement_tests {
     use super::GrillMeRecipe;
-    use tddy_core::GoalId;
-    use tddy_core::WorkflowRecipe;
+    use tddy_workflow::ids::GoalId;
+    use tddy_workflow_engine_api::api::WorkflowRecipe;
 
     #[test]
     fn plan_refinement_goal_is_create_plan_not_grill() {
@@ -245,7 +249,7 @@ mod plan_refinement_tests {
 #[cfg(test)]
 mod exploration_artifact_tests {
     use super::GrillMeRecipe;
-    use crate::SessionArtifactManifest;
+    use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
     #[test]
     fn grill_me_manifest_registers_the_exploration_artifact() {

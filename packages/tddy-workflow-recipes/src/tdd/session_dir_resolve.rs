@@ -2,8 +2,8 @@
 
 use std::path::PathBuf;
 
-use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::workflow::context::Context;
+use tddy_graph::context::Context;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 
 /// Returns the session directory for plan from context. The directory must already exist.
 ///
@@ -48,7 +48,7 @@ pub fn resolve_existing_session_dir_for_plan(context: &Context) -> Result<PathBu
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_core::workflow::context::Context;
+    use tddy_graph::context::Context;
 
     #[test]
     fn resolves_session_dir_when_present_and_is_dir() {

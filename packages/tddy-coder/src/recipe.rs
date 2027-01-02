@@ -8,6 +8,7 @@ use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::WorkflowRecipe;
+use tddy_workflow_recipes::recipe_resolve::WorktreeSetupFactory;
 pub use tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name;
 
 /// The git a run works with, both handed in by the binary: the resolved program, and the
@@ -16,6 +17,8 @@ pub use tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name;
 pub struct RunGit {
     pub program: GitProgram,
     pub plumbing: Arc<dyn GitPlumbing>,
+    /// How its recipes set up a session's worktree.
+    pub worktrees: WorktreeSetupFactory,
 }
 
 /// When `--recipe` is omitted and there is no persisted non-empty `recipe` in `changeset.yaml`,
@@ -55,12 +58,8 @@ pub(crate) fn disk_recipe(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     name: &str,
 ) -> Result<Arc<dyn WorkflowRecipe>, String> {
-    resolve_workflow_recipe_from_cli_name(
-        &git.program,
-        git.plumbing.clone(),
-        name.trim(),
-        fs.clone(),
-    )
+    let worktrees = (git.worktrees)(git.program.clone(), git.plumbing.clone(), fs.clone());
+    resolve_workflow_recipe_from_cli_name(&git.program, worktrees, name.trim(), fs.clone())
 }
 
 #[cfg(test)]
@@ -71,7 +70,11 @@ mod tests {
     fn resolver_matches_exported_function() {
         let a = resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             "tdd",
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
@@ -80,6 +83,7 @@ mod tests {
             &RunGit {
                 program: tddy_workspace_bins::git_stub::git_program(),
                 plumbing: tddy_git_testing::no_git_plumbing(),
+                worktrees: tddy_core::git_session_worktree_setup,
             },
             &tddy_fs_testing::disk_fs(),
             "tdd",

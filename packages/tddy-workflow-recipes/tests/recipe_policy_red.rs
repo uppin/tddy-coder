@@ -3,7 +3,8 @@
 //! These intentionally fail until Green registers `free-prompting`, corrects skeleton metadata,
 //! and implements `approval_policy` tables.
 
-use tddy_core::{GoalId, WorkflowRecipe};
+use tddy_workflow::ids::GoalId;
+use tddy_workflow_engine_api::api::WorkflowRecipe;
 use tddy_workflow_recipes::approval_policy;
 use tddy_workflow_recipes::{FreePromptingRecipe, GrillMeRecipe};
 

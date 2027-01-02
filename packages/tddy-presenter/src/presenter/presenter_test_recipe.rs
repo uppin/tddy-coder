@@ -70,6 +70,7 @@ impl WorkflowRecipe for EmptyPresenterTestRecipe {
         &self,
         _backend: Arc<dyn CodingBackend>,
         _fs: Arc<dyn tddy_fs_contract::Fs>,
+        _tasks: Arc<dyn tddy_workflow_engine_api::api::GoalTasks>,
     ) -> tddy_graph::graph::Graph {
         GraphBuilder::new("empty_presenter_test").build()
     }

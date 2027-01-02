@@ -26,8 +26,11 @@ pub fn unique_tddy_data_dir_for_test() -> PathBuf {
 /// Default TDD recipe for integration tests (same behavior as tddy-coder).
 pub fn tdd_recipe() -> Arc<dyn WorkflowRecipe> {
     Arc::new(TddRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         std::sync::Arc::new(tddy_fs::DiskFs),
     ))
 }
@@ -35,8 +38,11 @@ pub fn tdd_recipe() -> Arc<dyn WorkflowRecipe> {
 /// Bugfix workflow recipe for integration tests (same behavior as tddy-coder).
 pub fn bugfix_recipe() -> Arc<dyn WorkflowRecipe> {
     Arc::new(BugfixRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         std::sync::Arc::new(tddy_fs::DiskFs),
     ))
 }
@@ -44,8 +50,11 @@ pub fn bugfix_recipe() -> Arc<dyn WorkflowRecipe> {
 /// Session artifact manifest paired with [`tdd_recipe`] (same [`TddRecipe`] instance semantics).
 pub fn tdd_manifest() -> Arc<dyn SessionArtifactManifest> {
     Arc::new(TddRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         std::sync::Arc::new(tddy_fs::DiskFs),
     ))
 }

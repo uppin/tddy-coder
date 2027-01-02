@@ -3,7 +3,6 @@ targets:
   - id: "tddy-workflow-recipes:lib"
     name: "tddy-workflow-recipes"
     deps:
-      - "tddy-core:lib"
       - "tddy-workflow:lib"
     config:
       type: rust_library

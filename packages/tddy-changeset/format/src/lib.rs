@@ -18,6 +18,7 @@ pub mod orchestration_mark;
 pub mod pending_question;
 pub mod session_agent;
 pub mod session_display_name;
+pub mod session_entries;
 pub mod session_label;
 pub mod session_lifecycle;
 pub mod session_metadata;

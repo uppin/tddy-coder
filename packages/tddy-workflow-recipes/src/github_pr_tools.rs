@@ -14,7 +14,7 @@
 // `tool_host_wiring`). A daemon-managed claude-cli session never runs these hooks: its prompt is
 // the recipe's orchestration prompt, and its tools are answered by `SessionGithubCredential`.
 
-use tddy_core::workflow::context::Context;
+use tddy_graph::context::Context;
 
 /// The context key a workflow's driver sets to `true` when the agent's host answers its tools'
 /// GitHub token requests. Defined beside the workflow vocabulary so the presenter that seeds it and

@@ -1,10 +1,13 @@
 //! Unit tests for merge-pr git helpers, GitHub merge entry point, and hooks.
 
-use tddy_core::changeset::{
-    write_changeset_on, BranchWorktreeIntent, Changeset, ChangesetWorkflow,
-};
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::hooks::RunnerHooks;
+mod support;
+
+use tddy_changeset_api::api::store::write_changeset_on;
+use tddy_changeset_format::changeset::model::BranchWorktreeIntent;
+use tddy_changeset_format::changeset::model::Changeset;
+use tddy_changeset_format::changeset::model::ChangesetWorkflow;
+use tddy_graph::context::Context;
+use tddy_graph::hooks::RunnerHooks;
 use tddy_workflow_recipes::merge_pr::git_ops::{self, MergePrGitConfig};
 use tddy_workflow_recipes::merge_pr::github::{self, MergePrGithubParams};
 use tddy_workflow_recipes::merge_pr::MergePrWorkflowHooks;
@@ -16,7 +19,7 @@ fn merge_pr_hooks_before_task_ok_for_analyze() {
     // Given
     let h = MergePrWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         None,
         tddy_fs_testing::disk_fs(),
     );
@@ -44,7 +47,7 @@ fn merge_pr_hooks_before_task_ok_for_sync_main_no_worktree() {
     // Given
     let h = MergePrWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         None,
         tddy_fs_testing::disk_fs(),
     );
@@ -192,7 +195,7 @@ fn merge_pr_analyze_reads_changeset_branch_intent() {
     write_changeset_on(&tddy_fs_testing::DiskFs, &session_dir, &cs).expect("write changeset");
     let h = MergePrWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         None,
         tddy_fs_testing::disk_fs(),
     );
@@ -219,13 +222,13 @@ fn merge_pr_prompt_advertises_the_github_pr_tools_when_the_session_can_authentic
     // Given a session whose host answers the tools' token requests
     let h = MergePrWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         None,
         tddy_fs_testing::disk_fs(),
     );
     let ctx = Context::new();
     ctx.set_sync(
-        tddy_workflow_recipes::github_pr_tools::GITHUB_PR_TOOLS_AVAILABLE_KEY,
+        tddy_workflow::context_keys::GITHUB_PR_TOOLS_AVAILABLE_KEY,
         true,
     );
 
@@ -248,7 +251,7 @@ fn merge_pr_prompt_does_not_advertise_the_github_pr_tools_without_a_credential_t
     // Given a session whose context says nothing about a credential
     let h = MergePrWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         None,
         tddy_fs_testing::disk_fs(),
     );

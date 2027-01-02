@@ -28,6 +28,11 @@ agent-driven orchestrator's prompt and permissions are the functions of `workflo
 which no recipe overrides. The thread-local output sinks, the controller and the resume rule stay in
 the implementation.
 
+A recipe builds its graph from `GoalTasks`, which gives it the task that invokes a backend for a goal and
+the sinks of the calling thread; `EngineGoalTasks` (`workflow/goal_tasks.rs`) implements it. A hook hands
+the sinks of a task to the runner from `RunnerHooks::on_enter_task`, and `FlowRunner` installs them for the
+run of that task and clears them on every exit.
+
 ## Workflow (`workflow`)
 
 - **Graph-flow modules**: `Task` trait (async run), `NextAction`, `TaskResult`, `Context` (typed k/v store), `Graph`/`GraphBuilder`, `Session`/`SessionStorage`, `FlowRunner`, `WorkflowEngine`. `build_tdd_workflow_graph(backend)` builds plan→acceptance-tests→red→green→end. `PlanTask` invokes backend, parses response, writes PRD.md and TODO.md. `BackendInvokeTask` for acceptance-tests, red, green. `FlowRunner` loads session, executes one step, saves session. After `after_task`, FlowRunner calls `RunnerHooks::elicitation_after_task`; if `Some(event)`, returns `ExecutionStatus::ElicitationNeeded` to caller instead of advancing. `WorkflowEngine` returns to caller on `ElicitationNeeded` (no auto-continue). For a goal where `WorkflowRecipe::goal_requires_tddy_tools_submit` is `false` (e.g. `FreePromptingRecipe`'s `prompting`), `BackendInvokeTask` sets `context["output"]` from the raw agent response on the final `Continue` return (same key the submit-success and action-cache-hit paths populate), so callers that only see `Context` after the engine call returns — not the `TaskResult` — still have the response available. `FlowRunner` itself never copies `TaskResult.response` into `Context`; note also that `FlowRunner` treats `Continue`/`ContinueAndExecute` with no graph successor the same as an explicit `NextAction::WaitForInput` (`ExecutionStatus::WaitingForInput`), which is how `FreePromptingRecipe`'s single no-edge `prompting` task stays "open" between turns — callers must check whether `context["pending_questions"]` is actually present to distinguish the two.

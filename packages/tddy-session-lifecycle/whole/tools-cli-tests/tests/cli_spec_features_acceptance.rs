@@ -346,7 +346,9 @@ async fn a_managed_claude_copys_shell_run_tddy_tools_submit_reaches_its_session_
         .with_a_stub_that_submits_from_its_shell()
         // The real recipes: the answer to the submit carries the recipe's goal.
         .with_workflow_recipes(std::sync::Arc::new(
-            tddy_workflow_recipes::recipe_resolve::RecipeManifests,
+            tddy_workflow_recipes::recipe_resolve::RecipeManifests {
+                worktrees: tddy_core::git_session_worktree_setup,
+            },
         ))
         .build();
 

@@ -4,22 +4,24 @@ use std::error::Error;
 use std::path::PathBuf;
 use std::sync::mpsc;
 use std::sync::Arc;
-use tddy_git_exec_contract::GitProgram;
 
-use tddy_core::backend::{AgentOutputSink, ProgressSink};
-use tddy_core::changeset::{read_changeset_on, update_state, write_changeset_on, SessionEntry};
-use tddy_core::presenter::WorkflowEvent;
-use tddy_core::stream::ProgressEvent as StreamProgressEvent;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::graph::ElicitationEvent;
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::recipe::WorkflowRecipe;
-use tddy_core::workflow::task::TaskResult;
-use tddy_core::workflow::{clear_sinks, set_sinks};
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_changeset_api::api::store::write_changeset_on;
+use tddy_changeset_format::changeset::model::update_state;
+use tddy_changeset_format::changeset::model::SessionEntry;
+use tddy_graph::context::Context;
+use tddy_graph::graph::ElicitationEvent;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::TaskResult;
+use tddy_session_worktree_api::api::session_worktrees::SessionWorktreeSetup;
+use tddy_workflow::events::WorkflowEvent;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::progress::ProgressEvent as StreamProgressEvent;
+use tddy_workflow::sinks::{AgentOutputSink, ProgressSink, TaskSinks};
+use tddy_workflow_engine_api::api::{WorkflowEventSender, WorkflowRecipe};
 
 use crate::tdd::hooks_common;
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 mod before;
 
@@ -27,8 +29,7 @@ mod after;
 
 /// Hooks for the `tdd-small` workflow.
 pub struct TddSmallWorkflowHooks {
-    git: GitProgram,
-    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+    worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
     recipe: Arc<dyn WorkflowRecipe>,
     manifest: Arc<dyn SessionArtifactManifest>,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
@@ -38,15 +39,13 @@ pub struct TddSmallWorkflowHooks {
 impl TddSmallWorkflowHooks {
     /// CLI path: file I/O only (no events).
     pub fn new(
-        git: GitProgram,
-        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+        worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
-            git,
-            plumbing,
+            worktrees,
             recipe,
             manifest,
             event_tx: None,
@@ -56,16 +55,14 @@ impl TddSmallWorkflowHooks {
 
     /// Hooks with optional TUI event channel.
     pub fn with_event_tx_optional(
-        git: GitProgram,
-        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+        worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
-        event_tx: Option<tddy_core::workflow::recipe::WorkflowEventSender>,
+        event_tx: Option<WorkflowEventSender>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
-            git,
-            plumbing,
+            worktrees,
             recipe,
             manifest,
             event_tx,
@@ -132,15 +129,11 @@ impl TddSmallWorkflowHooks {
 }
 
 impl RunnerHooks for TddSmallWorkflowHooks {
-    fn on_enter_task(&self, _task_id: &str, context: &Context) {
-        set_sinks(
-            self.agent_output_sink_impl(),
-            self.progress_sink_impl(context),
-        );
-    }
-
-    fn on_exit_task(&self, _task_id: &str, _context: &Context) {
-        clear_sinks();
+    fn on_enter_task(&self, _task_id: &str, context: &Context) -> Option<TaskSinks> {
+        Some(TaskSinks {
+            agent_output: self.agent_output_sink_impl(),
+            progress: self.progress_sink_impl(context),
+        })
     }
 
     fn before_task(
@@ -167,8 +160,7 @@ impl RunnerHooks for TddSmallWorkflowHooks {
             match task_id {
                 "red" => {
                     hooks_common::ensure_worktree_for_session(
-                        &self.git,
-                        self.plumbing.as_ref(),
+                        self.worktrees.as_ref(),
                         &*self.fs,
                         &session_dir,
                         context,

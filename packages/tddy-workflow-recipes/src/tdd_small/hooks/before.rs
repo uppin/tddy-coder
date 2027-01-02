@@ -5,11 +5,13 @@
 use std::error::Error;
 use std::path::{Path, PathBuf};
 
-use tddy_core::changeset::{read_changeset_on, resolve_model, update_state};
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::prepend_context_header;
-use tddy_core::workflow::recipe::WorkflowRecipe;
+use crate::context_header::prepend_context_header;
+use crate::goal_model::resolve_model;
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_changeset_format::changeset::model::update_state;
+use tddy_graph::context::Context;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow_engine_api::api::WorkflowRecipe;
 
 use crate::github_pr_tools::github_pr_tools_available;
 use crate::tdd::{hooks_common, refactor, update_docs};
@@ -17,7 +19,7 @@ use crate::tdd_small::{
     post_green_review,
     red::{build_merged_red_followup_prompt, build_merged_red_prompt, merged_red_system_prompt},
 };
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 pub(crate) fn before_merged_red(
     fs: &dyn tddy_fs_contract::Fs,
@@ -202,16 +204,16 @@ pub(crate) fn before_update_docs(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::github_pr_tools::GITHUB_PR_TOOLS_AVAILABLE_KEY;
     use crate::tdd_small::red::TDD_SMALL_GITHUB_PR_TOOLS_AWARENESS;
     use crate::TddSmallRecipe;
-    use tddy_core::changeset::Changeset;
+    use tddy_changeset_format::changeset::model::Changeset;
+    use tddy_workflow::context_keys::GITHUB_PR_TOOLS_AVAILABLE_KEY;
 
     /// A session directory holding the planning document merged red reads.
     fn a_session_with_a_prd() -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("a temporary directory");
         std::fs::write(dir.path().join("PRD.md"), "# PRD\n\nDo the thing.\n").expect("a PRD");
-        tddy_core::changeset::write_changeset_on(
+        tddy_changeset_api::api::store::write_changeset_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
             &Changeset::default(),
@@ -226,13 +228,11 @@ mod tests {
             session_dir,
             context,
             &TddSmallRecipe::new(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
+                crate::test_support::unused_worktree_setup(),
                 tddy_fs_testing::disk_fs(),
             ),
             &TddSmallRecipe::new(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
+                crate::test_support::unused_worktree_setup(),
                 tddy_fs_testing::disk_fs(),
             ),
         )

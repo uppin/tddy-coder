@@ -4,18 +4,18 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_core::backend::{CodingBackend, InvokeRequest};
-use tddy_core::error::{BackendError, ParseError, WorkflowError};
-use tddy_core::toolcall::take_submit_result_for_goal;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::recipe::WorkflowRecipe;
-use tddy_core::workflow::task::{NextAction, Task, TaskResult};
+use tddy_agent_backend_api::api::backend::{CodingBackend, InvokeRequest, SessionMode};
+use tddy_graph::context::Context;
+use tddy_graph::task::{NextAction, Task, TaskResult};
+use tddy_session_store_api::api::error::{BackendError, ParseError, WorkflowError};
+use tddy_toolcall_api::api::take_submit_result_for_goal;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow_engine_api::api::{GoalTasks, WorkflowRecipe};
 
 use super::session_dir_resolve::resolve_existing_session_dir_for_plan;
 use crate::parser::parse_planning_response_with_base_on;
 use crate::tdd::planning;
-use tddy_core::session_lifecycle::resolve_effective_session_id;
+use tddy_changeset_format::session_lifecycle::resolve_effective_session_id;
 
 const MAX_PLAN_SUBMIT_ATTEMPTS: u32 = 8;
 
@@ -25,6 +25,8 @@ pub struct PlanTask {
     recipe: Arc<dyn WorkflowRecipe>,
     /// The filesystem port a `prd` file reference in the plan is read through.
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// Where the running task's output and progress sinks are read from.
+    tasks: Arc<dyn GoalTasks>,
 }
 
 impl PlanTask {
@@ -32,11 +34,13 @@ impl PlanTask {
         backend: Arc<dyn CodingBackend>,
         recipe: Arc<dyn WorkflowRecipe>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        tasks: Arc<dyn GoalTasks>,
     ) -> Self {
         Self {
             backend,
             recipe,
             fs,
+            tasks,
         }
     }
 }
@@ -84,9 +88,9 @@ impl Task for PlanTask {
 
         let session = context.get_sync::<String>("session_id").map(|id| {
             if is_resume {
-                tddy_core::backend::SessionMode::Resume(id)
+                SessionMode::Resume(id)
             } else {
-                tddy_core::backend::SessionMode::Fresh(id)
+                SessionMode::Fresh(id)
             }
         });
 
@@ -111,6 +115,7 @@ impl Task for PlanTask {
                 base_user_prompt.clone()
             };
 
+            let sinks = self.tasks.task_sinks();
             let request = InvokeRequest {
                 prompt: prompt_text,
                 system_prompt: Some(system_prompt.clone()),
@@ -123,8 +128,8 @@ impl Task for PlanTask {
                 working_dir: Some(output_dir.clone()),
                 debug: context.get_sync::<bool>("debug").unwrap_or(false),
                 agent_output: context.get_sync::<bool>("agent_output").unwrap_or(false),
-                agent_output_sink: tddy_core::workflow::get_agent_sink(),
-                progress_sink: tddy_core::workflow::get_progress_sink(),
+                agent_output_sink: sinks.agent_output,
+                progress_sink: sinks.progress,
                 conversation_output_path: context.get_sync("conversation_output_path"),
                 inherit_stdin: context.get_sync::<bool>("inherit_stdin").unwrap_or(false),
                 extra_allowed_tools: context.get_sync("allowed_tools"),

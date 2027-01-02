@@ -6,11 +6,11 @@
 
 use crate::tdd::plan_task::PlanTask;
 use std::sync::Arc;
-use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::graph::{Graph, GraphBuilder};
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::recipe::WorkflowRecipe;
-use tddy_core::workflow::task::{BackendInvokeTask, EndTask};
+use tddy_agent_backend_api::api::backend::CodingBackend;
+use tddy_graph::graph::{Graph, GraphBuilder};
+use tddy_graph::task::EndTask;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow_engine_api::api::{GoalTasks, WorkflowRecipe};
 
 /// Bumped to **2** when interview→plan handoff relay and `before_plan` merge are fully implemented.
 pub const TDD_INTERVIEW_GRAPH_HANDOFF_VERSION: u32 = 2;
@@ -24,36 +24,27 @@ pub fn build_tdd_workflow_graph(
     backend: Arc<dyn CodingBackend>,
     recipe: Arc<dyn WorkflowRecipe>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    tasks: Arc<dyn GoalTasks>,
 ) -> Graph {
-    let interview = Arc::new(BackendInvokeTask::from_recipe(
-        "interview",
-        GoalId::new("interview"),
-        recipe.clone(),
+    let invoke = |goal: &str| {
+        tasks.backend_invoke(
+            goal,
+            GoalId::new(goal),
+            recipe.clone(),
+            backend.clone(),
+            fs.clone(),
+        )
+    };
+    let interview = invoke("interview");
+    let plan = Arc::new(PlanTask::new(
         backend.clone(),
-        fs.clone(),
-    ));
-    let plan = Arc::new(PlanTask::new(backend.clone(), recipe.clone(), fs.clone()));
-    let acc = Arc::new(BackendInvokeTask::from_recipe(
-        "acceptance-tests",
-        GoalId::new("acceptance-tests"),
         recipe.clone(),
-        backend.clone(),
         fs.clone(),
+        tasks.clone(),
     ));
-    let red = Arc::new(BackendInvokeTask::from_recipe(
-        "red",
-        GoalId::new("red"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
-    let green = Arc::new(BackendInvokeTask::from_recipe(
-        "green",
-        GoalId::new("green"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
+    let acc = invoke("acceptance-tests");
+    let red = invoke("red");
+    let green = invoke("green");
     let end = Arc::new(EndTask::new("end"));
 
     GraphBuilder::new("tdd_workflow")
@@ -80,71 +71,32 @@ pub fn build_full_tdd_workflow_graph(
     backend: Arc<dyn CodingBackend>,
     recipe: Arc<dyn WorkflowRecipe>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    tasks: Arc<dyn GoalTasks>,
 ) -> Graph {
-    let interview = Arc::new(BackendInvokeTask::from_recipe(
-        "interview",
-        GoalId::new("interview"),
-        recipe.clone(),
+    let invoke = |goal: &str| {
+        tasks.backend_invoke(
+            goal,
+            GoalId::new(goal),
+            recipe.clone(),
+            backend.clone(),
+            fs.clone(),
+        )
+    };
+    let interview = invoke("interview");
+    let plan = Arc::new(PlanTask::new(
         backend.clone(),
-        fs.clone(),
-    ));
-    let plan = Arc::new(PlanTask::new(backend.clone(), recipe.clone(), fs.clone()));
-    let acc = Arc::new(BackendInvokeTask::from_recipe(
-        "acceptance-tests",
-        GoalId::new("acceptance-tests"),
         recipe.clone(),
-        backend.clone(),
         fs.clone(),
+        tasks.clone(),
     ));
-    let red = Arc::new(BackendInvokeTask::from_recipe(
-        "red",
-        GoalId::new("red"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
-    let green = Arc::new(BackendInvokeTask::from_recipe(
-        "green",
-        GoalId::new("green"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
-    let demo = Arc::new(BackendInvokeTask::from_recipe(
-        "demo",
-        GoalId::new("demo"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
-    let evaluate = Arc::new(BackendInvokeTask::from_recipe(
-        "evaluate",
-        GoalId::new("evaluate"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
-    let validate = Arc::new(BackendInvokeTask::from_recipe(
-        "validate",
-        GoalId::new("validate"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
-    let refactor = Arc::new(BackendInvokeTask::from_recipe(
-        "refactor",
-        GoalId::new("refactor"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
-    let update_docs = Arc::new(BackendInvokeTask::from_recipe(
-        "update-docs",
-        GoalId::new("update-docs"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
+    let acc = invoke("acceptance-tests");
+    let red = invoke("red");
+    let green = invoke("green");
+    let demo = invoke("demo");
+    let evaluate = invoke("evaluate");
+    let validate = invoke("validate");
+    let refactor = invoke("refactor");
+    let update_docs = invoke("update-docs");
     let end = Arc::new(EndTask::new("end"));
 
     GraphBuilder::new("tdd_full_workflow")

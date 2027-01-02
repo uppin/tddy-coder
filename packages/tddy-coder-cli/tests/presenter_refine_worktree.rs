@@ -92,8 +92,11 @@ fn session_dir_under_sessions_refine_uses_repo_as_working_dir() {
         "stub",
         "default",
         Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            Arc::new(tddy_git::GitCli),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                Arc::new(tddy_git::GitCli),
+                Arc::new(tddy_fs_testing::DiskFs),
+            ),
             Arc::new(tddy_fs_testing::DiskFs),
         )),
         sessions_base.path().to_path_buf(),

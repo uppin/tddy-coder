@@ -89,8 +89,11 @@ fn presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) 
         "stub",
         "default",
         Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         tddy_data_dir,
@@ -107,8 +110,11 @@ fn bugfix_presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventColl
         "stub",
         "default",
         Arc::new(BugfixRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         tddy_data_dir,
@@ -237,8 +243,11 @@ fn a_view_connecting_after_the_agent_produced_output_sees_it_in_the_snapshot() {
         "stub",
         "default",
         Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         fresh_tddy_home("view-snapshot"),

@@ -12,8 +12,9 @@ use super::mapping;
 use super::{
     AcpAgentHooks, AcpSession, AcpTurnEnd, AcpUpdateSink, OpenSession, SessionErrorVerdict,
 };
-use crate::backend::{BackendModels, ProgressSink};
+use crate::backend::BackendModels;
 use crate::error::BackendError;
+use tddy_workflow::sinks::ProgressSink;
 
 /// The connection to one agent, served on the worker's `LocalSet`.
 pub(super) struct AgentConnection {

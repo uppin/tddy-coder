@@ -3,8 +3,8 @@
 //! The runner sets sinks before each task; tasks read them when building InvokeRequest.
 //! Used so agent output and progress (ToolUse, TaskStarted, TaskProgress) appear in the TUI.
 
-use crate::backend::{AgentOutputSink, ProgressSink};
 use std::cell::RefCell;
+use tddy_workflow::sinks::{AgentOutputSink, ProgressSink};
 
 thread_local! {
     static AGENT_SINK: RefCell<Option<AgentOutputSink>> = const { RefCell::new(None) };

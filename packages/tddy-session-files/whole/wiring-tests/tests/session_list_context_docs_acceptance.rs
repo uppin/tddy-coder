@@ -24,7 +24,9 @@ fn session_context_docs() -> Arc<dyn SessionContextDocs> {
     let fs = tddy_fs_testing::disk_fs();
     let config = tddy_session_lifecycle::test_util::test_config(Arc::clone(&fs));
     let host_files = SessionFilesOnHost {
-        manifests: Arc::new(tddy_workflow_recipes::recipe_resolve::RecipeManifests),
+        manifests: Arc::new(tddy_workflow_recipes::recipe_resolve::RecipeManifests {
+            worktrees: tddy_core::git_session_worktree_setup,
+        }),
     };
     host_files
         .launch_files(LaunchFilesHost {

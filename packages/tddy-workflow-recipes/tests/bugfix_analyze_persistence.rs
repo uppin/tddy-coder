@@ -1,11 +1,15 @@
 //! Acceptance: after `analyze` submit, `changeset.yaml` reflects branch/worktree (and name when set).
 
-use tddy_core::changeset::{
-    read_changeset_on, write_changeset_on, BranchWorktreeIntent, Changeset, ChangesetWorkflow,
-};
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::task::{NextAction, TaskResult};
+mod support;
+
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_changeset_api::api::store::write_changeset_on;
+use tddy_changeset_format::changeset::model::BranchWorktreeIntent;
+use tddy_changeset_format::changeset::model::Changeset;
+use tddy_changeset_format::changeset::model::ChangesetWorkflow;
+use tddy_graph::context::Context;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::{NextAction, TaskResult};
 use tddy_workflow_recipes::bugfix::BugfixWorkflowHooks;
 
 #[test]
@@ -17,8 +21,7 @@ fn bugfix_analyze_persists_branch_and_worktree() {
     write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &Changeset::default())
         .expect("seed changeset.yaml");
     let hooks = BugfixWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         None,
         tddy_fs_testing::disk_fs(),
     );
@@ -68,8 +71,7 @@ fn bugfix_analyze_sets_workflow_new_branch_name_when_intent_is_new_branch_from_b
     };
     write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &cs).expect("seed changeset.yaml");
     let hooks = BugfixWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         None,
         tddy_fs_testing::disk_fs(),
     );

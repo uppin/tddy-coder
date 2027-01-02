@@ -189,8 +189,11 @@ async fn before_acceptance_tests_hook_sets_uuid_v7_session_id_in_context() {
     std::fs::write(session_dir.join("PRD.md"), "# PRD\n## Summary\nx").expect("PRD");
 
     let hooks = TddWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         tdd_recipe(),
         tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -225,8 +228,11 @@ async fn before_red_hook_sets_uuid_v7_session_id_in_context() {
     common::write_changeset_with_state(&session_dir, "AcceptanceTestsReady", "sess-red-v7");
 
     let hooks = TddWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         tdd_recipe(),
         tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),

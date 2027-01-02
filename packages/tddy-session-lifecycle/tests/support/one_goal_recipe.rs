@@ -77,6 +77,7 @@ impl WorkflowRecipe for OneGoalRecipe {
         &self,
         _backend: Arc<dyn CodingBackend>,
         _fs: Arc<dyn tddy_fs_contract::Fs>,
+        _tasks: Arc<dyn tddy_workflow_engine_api::api::GoalTasks>,
     ) -> Graph {
         GraphBuilder::new(self.name.clone())
             .add_task(Arc::new(EndTask::new(THE_GOAL)))

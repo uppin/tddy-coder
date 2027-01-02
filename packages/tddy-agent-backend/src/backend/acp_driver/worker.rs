@@ -23,8 +23,9 @@ use super::{
     AcpAgentCommand, AcpAgentHooks, AcpSession, AcpTurnEnd, AcpUpdateSink, OpenSession,
     PermissionHandler,
 };
-use crate::backend::{BackendModels, ProgressSink};
+use crate::backend::BackendModels;
 use crate::error::BackendError;
+use tddy_workflow::sinks::ProgressSink;
 
 /// Where a request's answer goes back.
 pub(super) type Reply<T> = oneshot::Sender<Result<T, BackendError>>;

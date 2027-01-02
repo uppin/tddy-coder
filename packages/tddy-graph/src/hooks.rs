@@ -6,17 +6,19 @@ use crate::context::Context;
 use crate::graph::ElicitationEvent;
 use crate::task::TaskResult;
 use std::error::Error;
+use tddy_workflow::sinks::TaskSinks;
 
 /// Hooks invoked by FlowRunner around task execution.
 /// Implementations handle file I/O (read artifacts into context, write outputs) and event emission.
 pub trait RunnerHooks: Send + Sync {
-    /// Called immediately before `task.run`. Default impl is a no-op.
-    /// Override to set up thread-local sinks (e.g. `set_sinks(...)`) for the task.
-    fn on_enter_task(&self, _task_id: &str, _context: &Context) {}
+    /// Called immediately before `task.run`. The sinks it returns are the running task's, until the
+    /// task returns; with `None` the thread's sinks are left as they are.
+    fn on_enter_task(&self, _task_id: &str, _context: &Context) -> Option<TaskSinks> {
+        None
+    }
 
     /// Called unconditionally after `task.run` returns (on success AND error, before any
     /// early-return match). Default impl is a no-op.
-    /// Override to tear down thread-local sinks (e.g. `clear_sinks()`).
     fn on_exit_task(&self, _task_id: &str, _context: &Context) {}
 
     /// Called before a task runs. Use to read files into context, emit GoalStarted, etc.

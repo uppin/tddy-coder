@@ -6,13 +6,12 @@
 use super::io::read_changeset_on;
 use super::model::{
     Changeset, ChangesetWorkflow, ClarificationQa, ClarificationQuestionForQa, QuestionOptionForQa,
-    SessionEntry, StateTransition,
 };
 use crate::error::WorkflowError;
 use log::{debug, info};
-use std::collections::BTreeMap;
 use std::path::Path;
 use tddy_graph::context::Context;
+#[cfg(test)]
 use tddy_workflow::ids::WorkflowState;
 use tddy_workflow::questions::ClarificationQuestion;
 
@@ -111,24 +110,6 @@ fn merge_post_workflow_into_context(
     Ok(())
 }
 
-/// Resolve model for a goal: CLI override > changeset `models` > optional recipe defaults.
-pub fn resolve_model(
-    changeset: Option<&Changeset>,
-    goal: &str,
-    cli_model: Option<&str>,
-    recipe_defaults: Option<&BTreeMap<String, String>>,
-) -> Option<String> {
-    if let Some(m) = cli_model {
-        return Some(m.to_string());
-    }
-    if let Some(c) = changeset {
-        if let Some(m) = c.models.get(goal) {
-            return Some(m.clone());
-        }
-    }
-    recipe_defaults.and_then(|d| d.get(goal).cloned())
-}
-
 /// Backend `agent` from the latest session with `tag == preferred_tag`, else the last session entry.
 pub fn resolve_agent_from_changeset(changeset: &Changeset, preferred_tag: &str) -> Option<String> {
     changeset
@@ -170,35 +151,10 @@ pub fn clarification_qa_from_backend(
         .collect()
 }
 
-/// Append a session and update state.
-pub fn append_session_and_update_state(
-    changeset: &mut Changeset,
-    session_id: String,
-    tag: &str,
-    new_state: WorkflowState,
-    agent: &str,
-    system_prompt_file: Option<String>,
-) {
-    let now = chrono::Utc::now().to_rfc3339();
-    changeset.sessions.push(SessionEntry {
-        id: session_id.clone(),
-        agent: agent.to_string(),
-        tag: tag.to_string(),
-        created_at: now.clone(),
-        system_prompt_file,
-    });
-    changeset.state.session_id = Some(session_id);
-    changeset.state.history.push(StateTransition {
-        state: new_state.clone(),
-        at: now.clone(),
-    });
-    changeset.state.current = new_state;
-    changeset.state.updated_at = now;
-}
-
 #[cfg(test)]
 mod resolve_agent_tests {
     use super::*;
+    use tddy_changeset_format::session_entries::append_session_and_update_state;
 
     #[test]
     fn resolve_agent_prefers_plan_tag_session() {

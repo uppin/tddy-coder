@@ -460,7 +460,9 @@ fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost
     ))
     .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_workflow_recipes(std::sync::Arc::new(
-        tddy_workflow_recipes::recipe_resolve::RecipeManifests,
+        tddy_workflow_recipes::recipe_resolve::RecipeManifests {
+            worktrees: tddy_core::git_session_worktree_setup,
+        },
     ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

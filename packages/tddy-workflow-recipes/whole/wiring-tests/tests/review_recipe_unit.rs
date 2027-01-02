@@ -112,7 +112,11 @@ fn review_recipe_build_graph_smoke() {
     let backend: Arc<dyn tddy_core::backend::CodingBackend> = Arc::new(StubBackend::new());
 
     // When / Then — must not panic
-    let _g = r.build_graph(backend, tddy_fs_testing::disk_fs());
+    let _g = r.build_graph(
+        backend,
+        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
+    );
 }
 
 #[test]

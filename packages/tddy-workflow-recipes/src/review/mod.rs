@@ -25,15 +25,17 @@ use std::path::Path;
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::graph::{Graph, GraphBuilder};
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
-use tddy_core::workflow::task::{BackendInvokeTask, EndTask};
+use tddy_agent_backend_api::api::backend::CodingBackend;
+use tddy_graph::graph::{Graph, GraphBuilder};
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::EndTask;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::GoalHints;
+use tddy_workflow::PermissionHint;
+use tddy_workflow_engine_api::api::{GoalTasks, WorkflowEventSender, WorkflowRecipe};
 
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 /// Recipe CLI name and workflow: **`inspect`** (elicitation, no structured submit) → **`branch-review`** → **`end`**.
 #[derive(Clone, Debug)]
@@ -57,23 +59,24 @@ impl WorkflowRecipe for ReviewRecipe {
         &self,
         backend: Arc<dyn CodingBackend>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        tasks: Arc<dyn GoalTasks>,
     ) -> Graph {
         log::info!("ReviewRecipe::build_graph: inspect -> branch-review -> end");
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
-        let inspect = Arc::new(BackendInvokeTask::from_recipe(
+        let inspect = tasks.backend_invoke(
             TASK_INSPECT,
             GoalId::new(TASK_INSPECT),
             recipe.clone(),
             backend.clone(),
             fs.clone(),
-        ));
-        let branch_review = Arc::new(BackendInvokeTask::from_recipe(
+        );
+        let branch_review = tasks.backend_invoke(
             TASK_BRANCH_REVIEW,
             GoalId::new(TASK_BRANCH_REVIEW),
             recipe,
             backend,
             fs.clone(),
-        ));
+        );
         let end = Arc::new(EndTask::new("end"));
 
         GraphBuilder::new("review")

@@ -13,8 +13,8 @@ use std::path::PathBuf;
 use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset, ChangesetState};
 use tddy_core::setup_worktree_for_session;
 use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::{build_context_header_on, prepend_context_header};
 use tddy_git_api::api::GitPlumbing as _;
+use tddy_workflow_recipes::context_header::{build_context_header_on, prepend_context_header};
 
 /// A directory of this run's own, removed on drop: runs of one test at once must not share a fixture.
 fn temp_dir(label: &str) -> tempfile::TempDir {
