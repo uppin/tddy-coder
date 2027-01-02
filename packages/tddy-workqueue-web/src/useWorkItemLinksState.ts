@@ -163,5 +163,20 @@ export function useWorkItemLinksState({
       void runLinkCall(itemId, () =>
         workQueueClient.clearWorkItemBadge({ sessionToken, queue: address, itemId, key }),
       ),
+    onAnswerQuestion: (itemId, optionId) =>
+      void runLinkCall(itemId, async () => {
+        const answered = await workQueueClient.answerWorkItemQuestion({
+          sessionToken,
+          queue: address,
+          itemId,
+          optionId,
+        });
+        // A decision that did not reach the PR body is kept and retried; the operator is told why.
+        if (!answered.mirrored && answered.mirrorError) {
+          onWorkQueueJson(answered.workQueueJson);
+          throw new Error(`Recorded, but not yet on the pull request: ${answered.mirrorError}`);
+        }
+        return answered;
+      }),
   };
 }

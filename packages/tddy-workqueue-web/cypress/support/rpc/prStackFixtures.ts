@@ -37,6 +37,14 @@ export interface WorkItemFixture {
   pr?: { number: number; url: string; headBranch: string } | null;
   /** `#queue-truth` 1/12: state tddy set on the item, as the wire carries it. */
   signals?: { key: string; text: string; tone: string; source: string; since_unix_ms: number }[];
+  /** `#queue-truth` 9/12: the question the owner put to the operator, as the wire carries it. */
+  operator_question?: {
+    question: string;
+    options: { id: string; label: string; detail?: string }[];
+    recommendation?: string;
+    rationale?: string;
+    asked_by?: string;
+  };
 }
 
 /** A planned PR node with sensible defaults — override only what a scenario cares about. */
@@ -190,6 +198,7 @@ export function aWorkQueueJson(version: number, nodes: WorkItemFixture[], revisi
       labels: n.labels ?? [],
       badges: n.badges ?? [],
       ...(n.signals === undefined ? {} : { signals: n.signals }),
+      ...(n.operator_question === undefined ? {} : { operator_question: n.operator_question }),
       ...(n.files === undefined
         ? {}
         : { files: n.files.map((file) => ({ basename: file.basename, size_bytes: file.sizeBytes })) }),
