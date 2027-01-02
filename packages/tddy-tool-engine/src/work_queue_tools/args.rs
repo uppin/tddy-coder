@@ -221,12 +221,16 @@ pub(crate) fn work_queue_op_of(
             lane_cap: args.lane_cap,
             disk_floor_gib: args.disk_floor_gib,
         }),
-        crate::work_item_commit_flow_tools::WORK_ITEM_INBOX => WorkQueueOp::Inbox {
-            item_id: required(tool_name, args.item_id, "item_id")?,
-        },
-        crate::work_item_commit_flow_tools::WORK_ITEM_OUTBOX => WorkQueueOp::Outbox {
-            item_id: required(tool_name, args.item_id, "item_id")?,
-        },
+        tddy_tool_engine_session_tools::work_item_commit_flow_tools::WORK_ITEM_INBOX => {
+            WorkQueueOp::Inbox {
+                item_id: required(tool_name, args.item_id, "item_id")?,
+            }
+        }
+        tddy_tool_engine_session_tools::work_item_commit_flow_tools::WORK_ITEM_OUTBOX => {
+            WorkQueueOp::Outbox {
+                item_id: required(tool_name, args.item_id, "item_id")?,
+            }
+        }
         crate::work_queue_schedule_tools::WORK_ITEM_SCHEDULE => WorkQueueOp::Schedule {
             item_id: required(tool_name, args.item_id, "item_id")?,
             kind: required(tool_name, args.kind, "kind")?,

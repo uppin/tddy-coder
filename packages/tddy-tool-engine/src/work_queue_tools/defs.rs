@@ -143,7 +143,7 @@ pub fn stack_tool_defs() -> Vec<ToolDef> {
     // `#queue-truth` 6/12: the limits tool follows the waves tool; the owner has it.
     defs.push(crate::work_queue_limits_tools::work_queue_limits_tool_def());
     // `#workqueue` 11/14: the commit-flow reads follow the lineage tools; the owner has them.
-    defs.extend(crate::work_item_commit_flow_tools::work_item_commit_flow_tool_defs());
+    defs.extend(tddy_tool_engine_session_tools::work_item_commit_flow_tools::work_item_commit_flow_tool_defs());
     // `#workqueue` 13/14: the schedule tools follow the commit-flow reads; the owner has them.
     defs.extend(crate::work_queue_schedule_tools::work_queue_schedule_tool_defs());
     // The work item file tools: what an item carries, attached and detached on the queue.
