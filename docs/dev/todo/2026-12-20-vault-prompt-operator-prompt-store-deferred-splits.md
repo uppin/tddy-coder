@@ -22,3 +22,8 @@ code-issue record carrying the measurement
 **What would close it:** after the `#vault-prompt` stack lands, split `host_prompts.rs` along the
 seams #1271 opened (registry core vs. reply/answer surface vs. store service) and move
 `screen_sharing_service_tests.rs` into `tests/` one scenario group per file.
+
+**Left since #1719 (2027-01-02):** `host_prompts.rs` is at 330 production lines, and its record is
+closed. The screen-sharing suite is now
+`packages/tddy-screen-sharing/whole/wiring-tests/tests/host_desktop_streams_acceptance.rs`, still one
+file: splitting it by scenario group is what is left.

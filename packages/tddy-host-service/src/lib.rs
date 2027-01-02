@@ -31,7 +31,6 @@ pub mod host_tooling_cache;
 pub mod ios_simulators;
 mod no_user_processes;
 pub mod operator_prompt_store;
-pub mod peer_forwarding;
 mod peer_prompt_follow;
 pub mod remote_desktop_probe;
 pub mod ssh_agent;
@@ -47,7 +46,7 @@ pub mod test_util;
 
 // The interface: who a request may be routed to and how, and the hosts roster's port.
 pub use tddy_host_service_api::api;
-pub use tddy_host_service_api::api::{host_roster_port, multi_host, peer_routing};
+pub use tddy_host_service_api::api::{host_roster_port, multi_host, peer_forwarding, peer_routing};
 
 pub use github_cli::{GhUser, GithubCli, GithubCliRefusal};
 pub use service::HostServiceImpl;

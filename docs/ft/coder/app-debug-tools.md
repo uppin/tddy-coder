@@ -418,4 +418,4 @@ The feature is built as five stacked PRs (`#app-debug`), one slice each:
   (wiring and settings) · [`tddy-tool-engine`](../../../packages/tddy-tool-engine/README.md#app-debug-tools)
   (the family module)
 - Precedent for daemon→page requests: `HostService.StreamHostPrompts` / `AnswerHostPrompt`
-  (`packages/tddy-host-service/src/host_prompts.rs`)
+  (`packages/tddy-host-service/api/host_prompts.rs`)

@@ -37,8 +37,8 @@ diff against.
 A deliberate split of this module (local-store service vs. peer-answer surface), deferred to a
 follow-up branch after the `#vault-prompt` stack lands: n5 touches this file too
 (`answer_encryption.rs`, `host_key_pins.rs` and this store are all in its range), so a split
-here cascades rename fallout through its diff. Split together with `host_prompts.rs` (see
-`oversized-file-host-prompts.md` and
+here cascades rename fallout through its diff. Planned together with `host_prompts.rs`, which is
+within budget since #1719 (see
 `docs/dev/todo/2026-12-20-vault-prompt-operator-prompt-store-deferred-splits.md`): registry
 core vs. reply/answer surface vs. store service vs. peer answers.
 

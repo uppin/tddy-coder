@@ -214,7 +214,7 @@ pub async fn start_workspace_session_on(
                 let fs = fs.clone();
                 let host_git = host_git.clone();
                 tokio::task::spawn_blocking(move || {
-                    let ssh_env = crate::service_util::git_remote_ssh_env_for(&fs, &os_user);
+                    let ssh_env = crate::service_util::git_remote_ssh_env_for(&os_user);
                     tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
                         &git,
                         &*host_git,

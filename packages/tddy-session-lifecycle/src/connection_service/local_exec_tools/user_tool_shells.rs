@@ -71,7 +71,7 @@ impl UserToolShells for BackendUserToolShells {
                         std::sync::Arc::clone(&self.fs),
                     );
                     if let Some(socket) =
-                        tddy_session_split::service_util::git_remote_ssh_env_for(&self.fs, user)
+                        tddy_session_split::service_util::git_remote_ssh_env_for(user)
                             .agent_socket()
                     {
                         shell = shell.with_agent_socket(socket.to_path_buf());

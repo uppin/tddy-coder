@@ -29,6 +29,8 @@ tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 # `#hosts-screen`'s host-scoped desktops: the target store, the keypair a browser encrypts a
 # password to, and the prompt channel that password is asked for on. Reused rather than
 # reimplemented — one key per host, and one decryption path for everything the browser encrypts.
+# Named through the interface alone (`//packages/tddy-host-service/api` in BUILD.bazel), which has
+# no Cargo package, so this manifest keeps the implementation crate.
 tddy-host-service = { path = "../tddy-host-service" }
 # `Passphrase`: what a plaintext desktop credential arrives as from the operator prompt store
 # (`#vault-prompt` 2/5). A workspace path dependency, not a new external one.
@@ -52,15 +54,4 @@ libc = "0.2"
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `DEFAULT_LIVEKIT_JWT_TTL_SECS`: pins the bridge token's TTL to the length the rest of the daemon
 # mints under, so the two cannot drift apart. Not a dependency: nothing here mints through it.
-rstest = { workspace = true }
-pretty_assertions = { workspace = true }
 tempfile = "3"
-tddy-testing-commons = { path = "../tddy-testing-commons" }
-tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
-# The inline suite encrypts a desktop password to the host's public key exactly as the browser's
-# `SubtleCrypto` does — RSA-OAEP(SHA-256). Pinned to match `tddy-host-service`, which owns the
-# keypair being encrypted to.
-rsa = "=0.9.10"
-# The RSA keygen the inline suite needs a source of randomness for.
-rand = "0.8"
-sha2 = "0.10"

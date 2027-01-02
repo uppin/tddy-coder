@@ -2,9 +2,10 @@ use tddy_daemon_kernel_api::api::{trim_to_option, UserDirs};
 use tddy_git_api::api::{local_branch_name, slugify_for_branch, HostGit, UserShellGit};
 use tddy_git_exec_contract::GitProgram;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
+use tddy_host_service_api::api::agent_sockets::AgentSocketResolver;
 use tddy_remote_shell_api::api::RemoteShell;
 use tddy_spawn_api::api::user_shells::UserShells;
 
@@ -26,6 +27,26 @@ static USER_SHELLS: OnceLock<Arc<dyn UserShells>> = OnceLock::new();
 /// Install the daemon's user shells for supervised as-user worktree operations. First call wins.
 pub fn set_user_shells(shells: Arc<dyn UserShells>) {
     let _ = USER_SHELLS.set(shells);
+}
+
+/// The process-global lookup of OS users' ssh-agents, installed once by `tddy-daemon` at startup.
+static AGENT_SOCKETS: OnceLock<Arc<dyn AgentSocketResolver>> = OnceLock::new();
+
+/// Install the daemon's lookup of an OS user's ssh-agent. First call wins.
+pub fn set_agent_sockets(sockets: Arc<dyn AgentSocketResolver>) {
+    let _ = AGENT_SOCKETS.set(sockets);
+}
+
+/// The installed lookup. With none installed every answer is an error that says so.
+pub struct InstalledAgentSockets;
+
+impl AgentSocketResolver for InstalledAgentSockets {
+    fn socket_for(&self, os_user: &str) -> Result<Option<PathBuf>, String> {
+        match AGENT_SOCKETS.get() {
+            Some(sockets) => sockets.socket_for(os_user),
+            None => Err("no ssh-agent lookup is installed in this process".to_string()),
+        }
+    }
 }
 
 /// Build a session's semantic index over its worktree into its session dir, blocking until the
@@ -94,15 +115,18 @@ fn is_cross_user(os_user: &str) -> bool {
 
 /// The supervised shell for `os_user` when this host is supervised and `os_user` is
 /// another user than the daemon's; `None` keeps the caller on its in-process path.
+///
+/// The filesystem is unused since the ssh-agent lookup is installed ([`set_agent_sockets`]); the
+/// parameter stays so that its many callers do not change here.
 pub fn supervised_shell_for_user(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    _fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
 ) -> Option<Arc<dyn RemoteShell>> {
     let shells = USER_SHELLS.get().filter(|shells| shells.is_supervised())?;
     if !is_cross_user(os_user) {
         return None;
     }
-    let socket = git_remote_ssh_env_for(fs, os_user)
+    let socket = git_remote_ssh_env_for(os_user)
         .agent_socket()
         .map(Path::to_path_buf);
     Some(shells.shell_for(os_user, socket))
@@ -401,12 +425,8 @@ impl OrchestratorLink {
 /// passphrase), so refusing the operation over a socket it may never use would break starts
 /// that worked before any agent was consulted. A locked key on an ssh remote still fails,
 /// naming the remote, the way it did before.
-pub fn git_remote_ssh_env_for(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    os_user: &str,
-) -> tddy_git_api::api::GitRemoteSshEnv {
-    use tddy_host_service::ssh_agent::AgentSocketResolver as _;
-    match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(fs.clone()).socket_for(os_user) {
+pub fn git_remote_ssh_env_for(os_user: &str) -> tddy_git_api::api::GitRemoteSshEnv {
+    match InstalledAgentSockets.socket_for(os_user) {
         Ok(Some(socket)) => tddy_git_api::api::GitRemoteSshEnv::with_agent_socket(socket),
         Ok(None) => tddy_git_api::api::GitRemoteSshEnv::ambient(),
         Err(reason) => {
@@ -469,7 +489,7 @@ pub async fn create_session_worktree(
     spawn_blocking_with_timeout(timeout, op_label, move || {
         // Resolved here, not on the async runtime: looking for the agent probes sockets,
         // and a slow one must not park a runtime worker outside the spawn deadline.
-        let ssh_env = git_remote_ssh_env_for(&fs, &os_user);
+        let ssh_env = git_remote_ssh_env_for(&os_user);
         tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
             &git,
             &*host_git,
@@ -601,7 +621,7 @@ pub async fn push_new_branch_to_origin_if_requested(
         timeout,
         "StartSession: push new branch to remote",
         move || {
-            let ssh_env = git_remote_ssh_env_for(&fs, &os_user);
+            let ssh_env = git_remote_ssh_env_for(&os_user);
             let mut cs = tddy_core::read_changeset_on(&*fs, &session_dir)
                 .map_err(|e| anyhow::anyhow!("read changeset for remote push: {e}"))?;
             let branch = cs
