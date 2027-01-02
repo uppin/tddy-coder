@@ -434,16 +434,17 @@ pub trait WorktreeRefresh: Send + Sync {
 /// What the worktree service saw of a worktree — the part of [`WorktreeFacts`] the daemon fills.
 pub use tddy_work_queue_rules::worktree_state::WorktreeObservation;
 
-/// What writes a session's report to its own item on this daemon, for `os_user`'s queues
-/// (`#queue-truth` 11/12). The daemon's tool handler calls it on the host that holds the queue —
-/// a call naming a queue on another host is forwarded there whole — after checking that the
-/// session may report to that item; the daemon fills it.
+/// What writes a session's report to its own item, for `os_user`'s queues (`#queue-truth` 11/12). The
+/// daemon's tool handler calls it with the item as routed: a queue held here is written through the
+/// door and answers at once; a queue held by another daemon is sent now, answering once that daemon
+/// has the report, or failing naming the daemon and why — the report then waits in the outbox for
+/// the next delivery pass. The daemon fills it.
 #[async_trait]
 pub trait QueueSessionReports: Send + Sync {
     async fn report(
         &self,
         os_user: &str,
-        item: &SessionItemRef,
+        item: &RoutedItemRef,
         session_id: &str,
         report: &tddy_work_queue_rules::item_reports::ItemReport,
     ) -> Result<Vec<QueueChange>, StateSyncError>;

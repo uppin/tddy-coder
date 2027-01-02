@@ -59,3 +59,56 @@ pub fn work_item_report_tool_def() -> ToolDef {
         }),
     )
 }
+
+/// The arguments of a `work_item_report` call, as the daemon reads them to route it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[serde(default)]
+pub struct ReportCallArgs {
+    pub queue_id: Option<String>,
+    pub item_id: Option<String>,
+    pub daemon_instance_id: Option<String>,
+    pub status: Option<String>,
+    pub note: Option<String>,
+    pub badges: Vec<ReportBadgeArg>,
+}
+
+/// `args_json` as the arguments of a `work_item_report` call.
+pub fn parse_report_call_args(args_json: &str) -> Result<ReportCallArgs, String> {
+    serde_json::from_str(args_json)
+        .map_err(|e| format!("{WORK_ITEM_REPORT}: the arguments are not readable: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_call_is_read_into_its_queue_host_and_report() {
+        let parsed = parse_report_call_args(
+            r#"{"queue_id":"owner","item_id":"n1","daemon_instance_id":"host-a","status":"red","badges":[{"key":"phase","text":"red","tone":"warning"}]}"#,
+        );
+
+        assert_eq!(
+            parsed,
+            Ok(ReportCallArgs {
+                queue_id: Some("owner".to_string()),
+                item_id: Some("n1".to_string()),
+                daemon_instance_id: Some("host-a".to_string()),
+                status: Some("red".to_string()),
+                note: None,
+                badges: vec![ReportBadgeArg {
+                    key: "phase".to_string(),
+                    text: "red".to_string(),
+                    tone: Some("warning".to_string()),
+                }],
+            })
+        );
+    }
+
+    #[test]
+    fn arguments_that_are_not_json_are_refused_naming_the_tool() {
+        let refused = parse_report_call_args("not json").unwrap_err();
+
+        assert!(refused.starts_with("work_item_report:"), "{refused}");
+    }
+}

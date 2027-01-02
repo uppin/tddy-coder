@@ -339,6 +339,12 @@ impl ExecToolRpcHandler {
         sessions_base: &Path,
     ) -> Result<ExecuteToolResponse, Status> {
         if let Some(answered) = self
+            .report_to_a_queue_on_another_host(req, sessions_base)
+            .await?
+        {
+            return Ok(answered);
+        }
+        if let Some(answered) = self
             .forwarded_to_the_queues_host(req, sessions_base)
             .await?
         {
@@ -372,6 +378,62 @@ impl ExecToolRpcHandler {
         };
         record_call(&self.fs, sessions_base, req, &response);
         Ok(response)
+    }
+
+    /// `work_item_report` naming a queue another host holds (`#queue-truth` 11/12): reported for the
+    /// item the caller's own record links it to, through the routing door — sent to the queue's host
+    /// now, kept in the outbox until that host has it — and not forwarded whole, which would lose
+    /// the report when that host is down. `None` for any other call.
+    async fn report_to_a_queue_on_another_host(
+        &self,
+        req: &ExecuteToolRequest,
+        sessions_base: &Path,
+    ) -> Result<Option<ExecuteToolResponse>, Status> {
+        if req.tool_name != tddy_tool_engine::work_item_report_tools::WORK_ITEM_REPORT {
+            return Ok(None);
+        }
+        let here = tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
+            &self.config,
+        );
+        if !tddy_tool_engine::work_queue_access::names_a_queue_on_another_host(
+            &req.args_json,
+            &here,
+        ) {
+            return Ok(None);
+        }
+        let os_user = self.os_user_of(&req.session_token)?;
+        let outcome = self
+            .report_through_the_routing_door(req, sessions_base, &os_user)
+            .await;
+        let response = response_of(match outcome {
+            Ok(result) => ToolOutcome::ok(result.to_string()),
+            Err(reason) => ToolOutcome::err(format!("{}: {reason}", req.tool_name)),
+        });
+        record_call(&self.fs, sessions_base, req, &response);
+        Ok(Some(response))
+    }
+
+    async fn report_through_the_routing_door(
+        &self,
+        req: &ExecuteToolRequest,
+        sessions_base: &Path,
+        os_user: &str,
+    ) -> Result<serde_json::Value, String> {
+        let reports = self
+            .project_home_host
+            .session_reports
+            .get()
+            .ok_or_else(|| {
+                "this host was given no session reports: nothing is attached to keep them"
+                    .to_string()
+            })?;
+        let named =
+            tddy_tool_engine::work_item_report_tools::parse_report_call_args(&req.args_json)?;
+        let items = tddy_session_lifecycle::queue_state_sync::ChangesetItemResolver::new(
+            std::sync::Arc::clone(&self.fs),
+            sessions_base,
+        );
+        report_ops::run_on_another_host(reports, &items, os_user, &req.session_id, named).await
     }
 
     /// Forward `req` whole to the host its `daemon_instance_id` names when it names a queue there

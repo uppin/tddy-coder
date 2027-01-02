@@ -9,7 +9,7 @@ use tddy_changeset_api::api::changeset::QueueChange;
 use tddy_work_queue_rules::item_reports::{report_writes, ItemReport};
 
 use super::RoutedStateSync;
-use crate::api::state_sync::{QueueSessionReports, RoutedItemRef, SessionItemRef, StateSyncError};
+use crate::api::state_sync::{QueueSessionReports, RoutedItemRef, StateSyncError};
 
 /// The source a report is written as: `session-report:<session id>`.
 pub const SESSION_REPORT_SOURCE_PREFIX: &str = "session-report:";
@@ -49,8 +49,9 @@ pub trait RoutedDoors: Send + Sync {
     fn routed_for(&self, os_user: &str) -> Option<Arc<RoutedStateSync>>;
 }
 
-/// [`QueueSessionReports`] over the routing doors a host keeps: a report on a queue held here is
-/// written through the user's door, and answers once it is written.
+/// [`QueueSessionReports`] over the routing doors a host keeps: a report goes through the user's
+/// door — written here for a queue held here, sent to its daemon (and kept in the outbox until that
+/// daemon has it) for a queue held elsewhere — and answers once it is written.
 pub struct HostSessionReports {
     doors: Arc<dyn RoutedDoors>,
 }
@@ -66,19 +67,15 @@ impl QueueSessionReports for HostSessionReports {
     async fn report(
         &self,
         os_user: &str,
-        item: &SessionItemRef,
+        item: &RoutedItemRef,
         session_id: &str,
         report: &ItemReport,
     ) -> Result<Vec<QueueChange>, StateSyncError> {
         let routed = self.doors.routed_for(os_user).ok_or_else(|| {
             StateSyncError::Store(format!("OS user {os_user} holds no work queues here"))
         })?;
-        let held_here = RoutedItemRef {
-            item: item.clone(),
-            queue_daemon_instance_id: String::new(),
-        };
         SessionReports::new(routed)
-            .report(&held_here, session_id, report)
+            .report(item, session_id, report)
             .await
     }
 }
