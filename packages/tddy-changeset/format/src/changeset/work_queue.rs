@@ -92,6 +92,53 @@ pub struct Schedule {
     pub armed_at: String,
     #[serde(default)]
     pub armed_by: String,
+    /// How an armed merge merges (`#queue-truth` 2/12); `None` — a schedule armed before the method
+    /// was recorded — merges as [`MergeMethod::Squash`]. Unused by a propagation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merge_method: Option<MergeMethod>,
+}
+
+/// How a pull request is merged (`#queue-truth` 2/12): GitHub's `merge_method`. Squash unless the
+/// merge names another.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MergeMethod {
+    #[default]
+    Squash,
+    Merge,
+    Rebase,
+}
+
+impl MergeMethod {
+    /// The method GitHub's `name` (`squash`, `merge` or `rebase`) stands for; `None` for any other.
+    pub fn from_github(name: &str) -> Option<Self> {
+        match name {
+            "squash" => Some(Self::Squash),
+            "merge" => Some(Self::Merge),
+            "rebase" => Some(Self::Rebase),
+            _ => None,
+        }
+    }
+
+    /// The method a caller named: squash when it named none (`None` or blank), else GitHub's name —
+    /// anything other than `squash`, `merge` or `rebase` is refused, naming what was given.
+    pub fn named(name: Option<&str>) -> Result<Self, String> {
+        match name.map(str::trim).filter(|name| !name.is_empty()) {
+            None => Ok(Self::Squash),
+            Some(name) => Self::from_github(name).ok_or_else(|| {
+                format!("merge_method must be 'squash', 'merge' or 'rebase', not '{name}'")
+            }),
+        }
+    }
+
+    /// GitHub's name for it: `squash`, `merge` or `rebase`.
+    pub fn as_github(self) -> &'static str {
+        match self {
+            Self::Squash => "squash",
+            Self::Merge => "merge",
+            Self::Rebase => "rebase",
+        }
+    }
 }
 
 /// A single node in the PR-stack DAG.

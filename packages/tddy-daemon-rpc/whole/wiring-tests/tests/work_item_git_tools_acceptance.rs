@@ -81,6 +81,8 @@ const READY_MARKER: &str = "READY";
 struct GithubRecord {
     clients: Vec<(String, String)>,
     merged: Vec<u64>,
+    /// The `merge_method` each merge named, in order (`#queue-truth` 2/12).
+    merge_methods: Vec<(u64, String)>,
     closed: Vec<u64>,
     rebased: Vec<(u64, String)>,
     /// The open pull request of each head branch.
@@ -105,6 +107,9 @@ impl RecordingGithub {
     }
     fn merged(&self) -> Vec<u64> {
         self.0.lock().unwrap().merged.clone()
+    }
+    fn merge_methods(&self) -> Vec<(u64, String)> {
+        self.0.lock().unwrap().merge_methods.clone()
     }
     fn closed(&self) -> Vec<u64> {
         self.0.lock().unwrap().closed.clone()
@@ -161,7 +166,14 @@ impl GithubPrApi for RecordingGithub {
         PrLookupOutcome::NotFound
     }
     fn merge_pr(&self, number: u64) -> Result<String, WorkflowError> {
-        self.0.lock().unwrap().merged.push(number);
+        self.merge_pr_with(number, "merge")
+    }
+    fn merge_pr_with(&self, number: u64, merge_method: &str) -> Result<String, WorkflowError> {
+        let mut record = self.0.lock().unwrap();
+        record.merged.push(number);
+        record
+            .merge_methods
+            .push((number, merge_method.to_string()));
         Ok(format!("merge-sha-{number}"))
     }
     fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), WorkflowError> {
@@ -979,6 +991,57 @@ async fn main_merges_closes_and_repoints_a_nodes_pr_from_a_read_only_session() {
     assert_eq!(
         git_stdout(&a.project_repo(), &["rev-parse", "--abbrev-ref", "HEAD"]),
         checkout_head
+    );
+}
+
+#[tokio::test]
+async fn work_item_merge_squashes_by_default_and_reports_the_method() {
+    // Given a node with an open PR
+    let world = a_world().await;
+    let a = &world.a;
+    let queue_id = a.holds_a_stack(&world.main, vec![planned("n1", &[])]);
+    a.a_node_session(&world.main, &queue_id, "n1", None).await;
+    a.node_has_an_open_pr(&world.github, &queue_id, "n1", 41);
+
+    // When it is merged naming no method
+    let merged = world
+        .main_calls(
+            "work_item_merge",
+            json!({ "queue_id": queue_id, "node_id": "n1" }),
+        )
+        .await;
+
+    // Then GitHub was asked to squash it, and the answer names the method
+    let merged = merged.assert_answered();
+    assert_eq!(
+        (world.github.merge_methods(), merged["merge_method"].clone()),
+        (vec![(41, "squash".to_string())], json!("squash")),
+        "{merged}"
+    );
+}
+
+#[tokio::test]
+async fn work_item_merge_merges_the_way_it_is_told() {
+    // Given a node with an open PR
+    let world = a_world().await;
+    let a = &world.a;
+    let queue_id = a.holds_a_stack(&world.main, vec![planned("n1", &[])]);
+    a.a_node_session(&world.main, &queue_id, "n1", None).await;
+    a.node_has_an_open_pr(&world.github, &queue_id, "n1", 41);
+
+    // When it is merged naming a merge commit
+    let merged = world
+        .main_calls(
+            "work_item_merge",
+            json!({ "queue_id": queue_id, "node_id": "n1", "merge_method": "merge" }),
+        )
+        .await;
+
+    // Then GitHub was asked for a merge commit
+    merged.assert_answered();
+    assert_eq!(
+        world.github.merge_methods(),
+        vec![(41, "merge".to_string())]
     );
 }
 

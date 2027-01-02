@@ -1,5 +1,6 @@
 use std::path::Path;
 
+use tddy_core::changeset::MergeMethod;
 use tddy_core::changeset::PrInternalStatus;
 use tddy_core::changeset::WorkQueueGraph;
 
@@ -15,8 +16,9 @@ pub(crate) fn merge_node(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     env: &GitEnv,
     node_id: &str,
+    method: MergeMethod,
 ) -> Result<Value, String> {
-    super::land_ops::merge_item(fs, env, node_id)
+    super::land_ops::merge_item(fs, env, node_id, method)
 }
 
 pub(crate) fn close_node(env: &GitEnv, node_id: &str) -> Result<Value, String> {

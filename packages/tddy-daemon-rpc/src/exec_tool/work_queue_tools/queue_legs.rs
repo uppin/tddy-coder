@@ -314,12 +314,17 @@ impl DaemonStackTools {
                 item_id,
                 kind,
                 skip_review,
+                merge_method,
             } => ctx
-                .arm_item(&item_id, &kind, skip_review)
+                .arm_item(&item_id, &kind, skip_review, merge_method)
                 .await
                 .map(json::schedule),
-            WorkQueueOp::ScheduleWave { wave, skip_review } => ctx
-                .arm_wave(wave, skip_review)
+            WorkQueueOp::ScheduleWave {
+                wave,
+                skip_review,
+                merge_method,
+            } => ctx
+                .arm_wave(wave, skip_review, merge_method)
                 .await
                 .map(|(views, reason)| json::schedules(views, &reason)),
             WorkQueueOp::Unschedule { item_id } => ctx

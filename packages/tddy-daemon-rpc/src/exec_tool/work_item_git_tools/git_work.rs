@@ -32,11 +32,13 @@ use tddy_session_lifecycle::connection_service::session_acting_identity::Session
 
 use std::path::PathBuf;
 
+use tddy_core::changeset::MergeMethod;
 use tddy_core::work_queue_store::WorkQueueStore;
 
 pub(crate) enum GitWork {
     Merge {
         node_id: String,
+        merge_method: MergeMethod,
     },
     Close {
         node_id: String,
@@ -60,6 +62,7 @@ pub(crate) enum GitWork {
         from_wave: u32,
         to_wave: u32,
         held_up: std::collections::HashMap<String, (String, String)>,
+        merge_method: MergeMethod,
     },
 }
 
@@ -577,7 +580,10 @@ pub(crate) fn run_git_work(
     work: GitWork,
 ) -> Result<Value, String> {
     match work {
-        GitWork::Merge { node_id } => node_ops::merge_node(fs, env, &node_id),
+        GitWork::Merge {
+            node_id,
+            merge_method,
+        } => node_ops::merge_node(fs, env, &node_id, merge_method),
         GitWork::Close { node_id } => node_ops::close_node(env, &node_id),
         GitWork::Repoint { node_id, new_base } => {
             node_ops::repoint_node(env, &node_id, new_base.as_deref())
@@ -589,7 +595,8 @@ pub(crate) fn run_git_work(
             from_wave,
             to_wave,
             held_up,
-        } => land_ops::land_waves(fs, env, from_wave, to_wave, &held_up),
+            merge_method,
+        } => land_ops::land_waves(fs, env, from_wave, to_wave, &held_up, merge_method),
     }
 }
 

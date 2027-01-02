@@ -4,7 +4,7 @@
 //! GitHub is reached as the project's account through the daemon's own REST client. A refused
 //! propagation is an answer naming the state and the actions that fix it, not a failed call.
 
-use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
+use tddy_changeset_format::changeset::{MergeMethod, Schedule, ScheduleKind};
 use tddy_core::changeset::WorkQueue;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
@@ -13,6 +13,7 @@ use tddy_service_interface::proto::work_queue::{
 };
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_work_queue_api::api::landing::EngineRefusal;
+use tddy_work_queue_rules::schedule::merge_method_of;
 use tddy_worktree_service_rules::session_target::TargetRecord;
 
 use super::activity::{Actor, SessionPublisher, WorkQueueChange};
@@ -213,8 +214,11 @@ impl FireAction for EngineAction {
             .await
             .map_err(|status| status.message().to_string())?;
         let (kind, item_id) = (schedule.kind.clone(), schedule.item_id.clone());
+        let method = merge_method_of(schedule);
         tokio::task::spawn_blocking(move || match kind {
-            ScheduleKind::Merge { .. } => land_ops::merge_item(&env.fs, &env, &item_id).map(drop),
+            ScheduleKind::Merge { .. } => {
+                land_ops::merge_item(&env.fs, &env, &item_id, method).map(drop)
+            }
             ScheduleKind::Propagate => land_ops::propagate_item(&env, &item_id, None, false)
                 .map(drop)
                 .map_err(|refusal| format!("{item_id} was not propagated — {refusal}")),
@@ -480,8 +484,10 @@ impl WorkQueueRpcHandler {
         .await;
         let env = self.git_env_of(&call, &req.session_token).await?;
         let (from, to) = (req.from_wave, req.to_wave);
+        let merge_method =
+            MergeMethod::named(Some(&req.merge_method)).map_err(Status::invalid_argument)?;
         let report = tokio::task::spawn_blocking(move || {
-            land_ops::land_range(&env.fs, &env, from, to, &held_up)
+            land_ops::land_range(&env.fs, &env, from, to, &held_up, merge_method)
         })
         .await
         .map_err(|e| Status::internal(format!("the land failed to finish: {e}")))?

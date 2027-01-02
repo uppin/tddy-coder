@@ -71,6 +71,7 @@ impl AQueue {
             item_id: item.to_string(),
             kind: kind.to_string(),
             skip_review,
+            merge_method: String::new(),
         }
     }
 
@@ -233,6 +234,7 @@ async fn arming_a_wave_without_a_readable_github_is_refused_rather_than_guessing
             queue: Some(queue.address.clone()),
             wave: 1,
             skip_review: false,
+            merge_method: String::new(),
         }))
         .await
         .unwrap_err();
@@ -244,6 +246,7 @@ async fn arming_a_wave_without_a_readable_github_is_refused_rather_than_guessing
             queue: Some(queue.address.clone()),
             wave: 9,
             skip_review: false,
+            merge_method: String::new(),
         }))
         .await
         .unwrap_err();

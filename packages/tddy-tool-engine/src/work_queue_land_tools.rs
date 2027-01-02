@@ -25,7 +25,16 @@ fn target_properties() -> serde_json::Value {
     })
 }
 
-/// `work_item_propagate { item_id, force? }`, `work_queue_land { from_wave, to_wave }`.
+/// The `merge_method` argument of every tool that merges (`#queue-truth` 2/12): squash unless named.
+pub fn merge_method_property() -> serde_json::Value {
+    json!({
+        "type": "string",
+        "enum": ["squash", "merge", "rebase"],
+        "description": "How the PR is merged: squash (the default), merge for a merge commit, or rebase."
+    })
+}
+
+/// `work_item_propagate { item_id, force? }`, `work_queue_land { from_wave, to_wave, merge_method? }`.
 pub fn work_queue_land_tool_defs() -> Vec<ToolDef> {
     let mut propagate = target_properties();
     propagate["item_id"] = json!({
@@ -45,6 +54,7 @@ pub fn work_queue_land_tool_defs() -> Vec<ToolDef> {
         "type": "integer",
         "description": "The last wave to land."
     });
+    land["merge_method"] = merge_method_property();
     vec![
         tool_def(
             WORK_ITEM_PROPAGATE,
@@ -53,7 +63,7 @@ pub fn work_queue_land_tool_defs() -> Vec<ToolDef> {
         ),
         tool_def(
             WORK_QUEUE_LAND,
-            "Land a range of waves in derived line order: merge each item's PR, propagate its successors onto the new base, then take the next; stops at the first item whose conditions are not met, naming it.",
+            "Land a range of waves in derived line order: merge each item's PR (squashed unless merge_method says otherwise), propagate its successors onto the new base, then take the next; stops at the first item whose conditions are not met, naming it.",
             json!({"type": "object", "properties": land, "required": ["from_wave", "to_wave"]}),
         ),
     ]

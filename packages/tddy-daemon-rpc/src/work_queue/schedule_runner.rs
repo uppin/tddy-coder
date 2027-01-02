@@ -106,6 +106,7 @@ mod tests {
                 kind: ScheduleKind::Merge { skip_review: false },
                 armed_at: "2026-11-22T12:00:00Z".to_string(),
                 armed_by: "octocat".to_string(),
+                merge_method: None,
             },
             conditions: Vec::new(),
             status,

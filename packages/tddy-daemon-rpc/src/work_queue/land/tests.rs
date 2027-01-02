@@ -34,6 +34,7 @@ fn an_armed(item: &str, kind: ScheduleKind) -> Schedule {
         kind,
         armed_at: "2026-11-23T10:00:00Z".to_string(),
         armed_by: "octocat".to_string(),
+        merge_method: None,
     }
 }
 

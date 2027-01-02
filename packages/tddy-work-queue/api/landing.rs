@@ -38,8 +38,20 @@ pub trait QueueGit: Send + Sync {
 /// The GitHub operations the engines need.
 #[async_trait]
 pub trait QueueGithub: Send + Sync {
-    /// Merge PR `number`; answers the merge commit's SHA.
+    /// Merge PR `number` with a merge commit; answers the merge commit's SHA.
     async fn merge(&self, number: u64) -> Result<String, EngineError>;
+    /// Merge PR `number` by `method` (`#queue-truth` 2/12); answers the resulting commit's SHA. A
+    /// world that cannot choose the method refuses rather than merging another way.
+    async fn merge_with(
+        &self,
+        number: u64,
+        method: tddy_changeset_format::changeset::MergeMethod,
+    ) -> Result<String, EngineError> {
+        Err(EngineError(format!(
+            "cannot merge #{number} by {}: this GitHub port does not choose a merge method",
+            method.as_github()
+        )))
+    }
     async fn retarget(&self, number: u64, base: &str) -> Result<(), EngineError>;
 }
 

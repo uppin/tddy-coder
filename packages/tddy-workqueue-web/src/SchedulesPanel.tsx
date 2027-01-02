@@ -14,6 +14,8 @@ export interface ScheduleConditionView {
 export interface ScheduleViewModel {
   itemId: string;
   kind: "merge" | "propagate";
+  /** How an armed merge merges when it fires: squash, merge or rebase (`#queue-truth` 2/12). */
+  mergeMethod?: string;
   status: "met" | "waiting" | "blocked";
   heldUpOn?: string;
   conditions: ScheduleConditionView[];
@@ -30,6 +32,7 @@ function stateOf(state: string): StateName {
 export function toScheduleViewModel(view: {
   itemId: string;
   kind: string;
+  mergeMethod?: string;
   status: string;
   heldUpOn: string;
   conditions: { name: string; state: string; detail: string }[];
@@ -37,6 +40,7 @@ export function toScheduleViewModel(view: {
   return {
     itemId: view.itemId,
     kind: view.kind === "propagate" ? "propagate" : "merge",
+    mergeMethod: view.mergeMethod || undefined,
     status: stateOf(view.status),
     heldUpOn: view.heldUpOn || undefined,
     conditions: view.conditions.map((c) => ({ name: c.name, state: stateOf(c.state), detail: c.detail })),
@@ -68,6 +72,7 @@ export function SchedulesPanel({ schedules }: { schedules: ScheduleViewModel[] }
         >
           <h4>
             {schedule.itemId} — {schedule.kind}
+            {schedule.mergeMethod ? ` (${schedule.mergeMethod})` : ""}
           </h4>
           {schedule.heldUpOn ? (
             <div data-testid={`work-queue-schedule-${schedule.itemId}-held-up-on`}>

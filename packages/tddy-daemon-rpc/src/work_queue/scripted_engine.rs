@@ -6,6 +6,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_changeset_format::changeset::MergeMethod;
 use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
 use tddy_core::WorkflowError;
 use tddy_fs_contract::Fs;
@@ -324,7 +325,13 @@ impl QueueLanding for ScriptedEngine {
         unscripted("propagate")
     }
 
-    async fn land(&self, _: &dyn QueueGit, _: &dyn QueueGithub, _: &[LandItem]) -> LandReport {
+    async fn land(
+        &self,
+        _: &dyn QueueGit,
+        _: &dyn QueueGithub,
+        _: &[LandItem],
+        _: MergeMethod,
+    ) -> LandReport {
         unscripted("land")
     }
 }

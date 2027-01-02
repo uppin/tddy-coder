@@ -6,16 +6,19 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
+use tddy_changeset_api::api::changeset::MergeMethod;
 use tddy_work_queue::api::landing::{
     EngineError, EngineRefusal, LandItem, LocalBranchState, PropagateRequest, QueueGit, QueueGithub,
 };
-use tddy_work_queue::engine::{land, propagate};
+use tddy_work_queue::engine::{land, land_with, propagate};
 
 #[derive(Default)]
 struct ARecordingWorld {
     calls: Mutex<Vec<String>>,
     states: Mutex<HashMap<String, LocalBranchState>>,
     conflicts: Mutex<HashMap<String, Vec<String>>>,
+    /// `(pr, method)` of every merge that named its method (`#queue-truth` 2/12).
+    merge_methods: Mutex<Vec<(u64, MergeMethod)>>,
 }
 
 impl ARecordingWorld {
@@ -37,6 +40,10 @@ impl ARecordingWorld {
 
     fn calls(&self) -> Vec<String> {
         self.calls.lock().unwrap().clone()
+    }
+
+    fn merge_methods(&self) -> Vec<(u64, MergeMethod)> {
+        self.merge_methods.lock().unwrap().clone()
     }
 
     fn record(&self, call: String) {
@@ -92,6 +99,10 @@ impl QueueGithub for ARecordingWorld {
     async fn merge(&self, number: u64) -> Result<String, EngineError> {
         self.record(format!("merge #{number}"));
         Ok(format!("merged-{number}"))
+    }
+    async fn merge_with(&self, number: u64, method: MergeMethod) -> Result<String, EngineError> {
+        self.merge_methods.lock().unwrap().push((number, method));
+        self.merge(number).await
     }
     async fn retarget(&self, number: u64, base: &str) -> Result<(), EngineError> {
         self.record(format!("retarget #{number} to {base}"));
@@ -321,4 +332,40 @@ async fn merging_one_item_propagates_its_successors() {
             .collect::<Vec<_>>(),
         vec!["item-feat/two"]
     );
+}
+
+// ── `#queue-truth` 2/12: the merge method ──────────────────────────────────────────────────────
+
+#[tokio::test]
+async fn a_merged_item_is_squashed_when_no_method_is_named() {
+    // Given
+    let world = ARecordingWorld::default();
+
+    // When
+    land(&world, &world, &[a_land_item("n1", "feat/one", 7, vec![])]).await;
+
+    // Then
+    assert_eq!(world.merge_methods(), vec![(7, MergeMethod::Squash)]);
+}
+
+#[tokio::test]
+async fn a_landing_uses_the_method_it_was_given() {
+    for method in [MergeMethod::Merge, MergeMethod::Rebase, MergeMethod::Squash] {
+        // Given
+        let world = ARecordingWorld::default();
+        let line = vec![
+            a_land_item("n1", "feat/one", 7, vec![]),
+            a_land_item("n2", "feat/two", 8, vec![]),
+        ];
+
+        // When
+        let report = land_with(&world, &world, &line, method).await;
+
+        // Then
+        assert_eq!(
+            (world.merge_methods(), report.landed.len()),
+            (vec![(7, method), (8, method)], 2),
+            "landing by {method:?}"
+        );
+    }
 }

@@ -23,12 +23,13 @@
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
+use tddy_changeset_format::changeset::MergeMethod;
 
 use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::work_queue_access::WorkQueueAccess;
 use crate::work_queue_land_tools::{
-    work_queue_land_tool_defs, WORK_ITEM_PROPAGATE, WORK_QUEUE_LAND,
+    merge_method_property, work_queue_land_tool_defs, WORK_ITEM_PROPAGATE, WORK_QUEUE_LAND,
 };
 use crate::work_queue_tools::{WorkQueueCaller, STACK_ID};
 use crate::ToolOutcome;
@@ -66,8 +67,12 @@ pub fn is_stack_git_tool_offered_to(access: WorkQueueAccess, tool_name: &str) ->
 /// One stack git operation on a node of the addressed stack, its arguments parsed and checked.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WorkItemGitOp {
-    /// `work_item_merge`: merge the node's open PR; the node reads `merged`.
-    Merge { node_id: String },
+    /// `work_item_merge`: merge the node's open PR by `merge_method` (squash unless named); the node
+    /// reads `merged`.
+    Merge {
+        node_id: String,
+        merge_method: MergeMethod,
+    },
     /// `work_item_close`: close the node's open PR without merging; the node reads `closed`.
     Close { node_id: String },
     /// `work_item_repoint`: rebase the node's branch onto `new_base` — its effective base when `None` — in
@@ -98,8 +103,13 @@ pub enum WorkItemGitOp {
     /// with lease. `force` skips a predicted conflict only — never the local-branch gate.
     Propagate { item_id: String, force: bool },
     /// `work_queue_land` (`#workqueue` 14/14): land waves `from_wave..=to_wave` in derived line order,
-    /// propagating each landed item's successors before the next.
-    Land { from_wave: u32, to_wave: u32 },
+    /// propagating each landed item's successors before the next; every PR is merged by
+    /// `merge_method` (squash unless named).
+    Land {
+        from_wave: u32,
+        to_wave: u32,
+        merge_method: MergeMethod,
+    },
 }
 
 /// What the git tools need from the daemon: one operation on a node of one of this host's stacks.
@@ -132,8 +142,14 @@ pub fn stack_git_tool_defs() -> Vec<ToolDef> {
     vec![
         tool_def(
             PR_MERGE,
-            "Merge a stack node's open pull request into its base, as the project's GitHub account, and mark the node merged. Then work_item_repoint its dependents.",
-            node_object(json!({ "node_id": node_id("WorkQueue node id whose PR to merge.") }), &["node_id"]),
+            "Merge a stack node's open pull request into its base, as the project's GitHub account, and mark the node merged; squashed unless merge_method names another. Then work_item_repoint its dependents.",
+            node_object(
+                json!({
+                    "node_id": node_id("WorkQueue node id whose PR to merge."),
+                    "merge_method": merge_method_property()
+                }),
+                &["node_id"],
+            ),
         ),
         tool_def(
             PR_CLOSE,
@@ -241,10 +257,16 @@ struct StackGitToolArgs {
     force: bool,
     from_wave: Option<u32>,
     to_wave: Option<u32>,
+    merge_method: Option<String>,
 }
 
 fn required<T>(tool_name: &str, value: Option<T>, argument: &str) -> Result<T, String> {
     value.ok_or_else(|| format!("{tool_name}: invalid arguments: missing field `{argument}`"))
+}
+
+/// The `merge_method` a merge tool was given: squash when none, else refused naming the tool.
+pub(crate) fn merge_method_of(tool_name: &str, named: Option<&str>) -> Result<MergeMethod, String> {
+    MergeMethod::named(named).map_err(|why| format!("{tool_name}: invalid arguments: {why}"))
 }
 
 fn work_item_git_op_of(tool_name: &str, args: StackGitToolArgs) -> Result<WorkItemGitOp, String> {
@@ -263,13 +285,20 @@ fn work_item_git_op_of(tool_name: &str, args: StackGitToolArgs) -> Result<WorkIt
                     "{tool_name}: waves are numbered from 1 and from_wave must not exceed to_wave"
                 ));
             }
-            return Ok(WorkItemGitOp::Land { from_wave, to_wave });
+            return Ok(WorkItemGitOp::Land {
+                from_wave,
+                to_wave,
+                merge_method: merge_method_of(tool_name, args.merge_method.as_deref())?,
+            });
         }
         _ => {}
     }
     let node_id = required(tool_name, args.node_id, "node_id")?;
     Ok(match tool_name {
-        PR_MERGE => WorkItemGitOp::Merge { node_id },
+        PR_MERGE => WorkItemGitOp::Merge {
+            node_id,
+            merge_method: merge_method_of(tool_name, args.merge_method.as_deref())?,
+        },
         PR_CLOSE => WorkItemGitOp::Close { node_id },
         PR_REPOINT => WorkItemGitOp::Repoint {
             node_id,

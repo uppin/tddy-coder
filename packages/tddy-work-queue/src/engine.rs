@@ -12,6 +12,8 @@
 //! The immediate `work_item_merge` / `work_item_repoint` tools call these (land one item / propagate
 //! one item); the moved recipe functions they replace are deleted by `/green`.
 
+use tddy_changeset_api::api::changeset::MergeMethod;
+
 use crate::api::landing::{
     EngineRefusal, LandItem, LandReport, LocalBranchState, PropagateRequest, Propagated, QueueGit,
     QueueGithub,
@@ -73,18 +75,23 @@ pub async fn propagate(
     })
 }
 
-/// Land `line` (derived-line order, the requested waves only).
+/// Land `line` by `method` (`#queue-truth` 2/12): every item is merged by `method`.
 ///
 /// Each item is merged, then each successor is propagated onto the new base before the next item is
 /// taken; the first item that cannot land (or whose successor cannot be propagated) ends the run.
-pub async fn land(git: &dyn QueueGit, gh: &dyn QueueGithub, line: &[LandItem]) -> LandReport {
+pub async fn land_with(
+    git: &dyn QueueGit,
+    gh: &dyn QueueGithub,
+    line: &[LandItem],
+    method: MergeMethod,
+) -> LandReport {
     let mut report = LandReport::default();
     for item in line {
         if let Some((condition, detail)) = &item.held_up_on {
             report.stopped_at = Some((item.item_id.clone(), format!("{condition}: {detail}")));
             return report;
         }
-        match gh.merge(item.pr_number).await {
+        match gh.merge_with(item.pr_number, method).await {
             Ok(sha) => report.landed.push((item.item_id.clone(), sha)),
             Err(error) => {
                 report.stopped_at = Some((item.item_id.clone(), error.0));
@@ -102,6 +109,12 @@ pub async fn land(git: &dyn QueueGit, gh: &dyn QueueGithub, line: &[LandItem]) -
         }
     }
     report
+}
+
+/// Land `line` (derived-line order, the requested waves only), squashing each merge: [`land_with`]
+/// by [`MergeMethod::Squash`].
+pub async fn land(git: &dyn QueueGit, gh: &dyn QueueGithub, line: &[LandItem]) -> LandReport {
+    land_with(git, gh, line, MergeMethod::Squash).await
 }
 
 /// What holds `view`'s schedule up, as `(condition, detail)`: the first blocked condition, else the

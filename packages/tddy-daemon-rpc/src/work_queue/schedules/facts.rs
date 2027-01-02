@@ -49,14 +49,19 @@ pub(super) fn state_name(state: ConditionState) -> &'static str {
 
 /// The wire form of an evaluated schedule.
 pub(crate) fn status_view(view: ScheduleView) -> ScheduleStatusView {
-    let (kind, skip_review) = match view.schedule.kind {
-        ScheduleKind::Merge { skip_review } => ("merge", skip_review),
-        ScheduleKind::Propagate => ("propagate", false),
+    let (kind, skip_review, merge_method) = match view.schedule.kind {
+        ScheduleKind::Merge { skip_review } => (
+            "merge",
+            skip_review,
+            schedule::merge_method_of(&view.schedule).as_github(),
+        ),
+        ScheduleKind::Propagate => ("propagate", false, ""),
     };
     ScheduleStatusView {
         item_id: view.schedule.item_id,
         kind: kind.to_string(),
         skip_review,
+        merge_method: merge_method.to_string(),
         armed_at: view.schedule.armed_at,
         armed_by: view.schedule.armed_by,
         status: state_name(view.status).to_string(),

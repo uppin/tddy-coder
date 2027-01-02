@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 use std::sync::Arc;
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_core::changeset::{MergeMethod, WorkItem, WorkQueue};
 use tddy_git_api::api::batch_mode_ssh_command;
 use tddy_projects::project_storage::ProjectData;
 use tddy_work_queue_api::api::engine::WorkQueueEngine;
@@ -302,6 +302,17 @@ impl QueueGithub for DaemonQueueWorld<'_> {
         self.gh
             .merge_pr(number)
             .map_err(|e| failed(format!("merge of #{number} failed: {e}")))
+    }
+
+    async fn merge_with(&self, number: u64, method: MergeMethod) -> Result<String, EngineError> {
+        self.gh
+            .merge_pr_with(number, method.as_github())
+            .map_err(|e| {
+                failed(format!(
+                    "merge of #{number} by {} failed: {e}",
+                    method.as_github()
+                ))
+            })
     }
 
     async fn retarget(&self, number: u64, base: &str) -> Result<(), EngineError> {

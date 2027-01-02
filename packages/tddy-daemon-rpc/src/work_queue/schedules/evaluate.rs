@@ -3,7 +3,7 @@
 use super::*;
 use std::collections::HashMap;
 
-use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
+use tddy_changeset_format::changeset::{MergeMethod, Schedule, ScheduleKind};
 use tddy_core::changeset::WorkQueue;
 use tddy_github_inbox_api::api::InboxError;
 use tddy_service_interface::proto::work_queue::ScheduleStatusView;
@@ -58,18 +58,26 @@ impl ScheduleCtx<'_> {
             .map_err(|status| status.message().to_string())
     }
 
-    /// Arm `kind` on `item_id`, answering the schedule as first evaluated.
+    /// Arm `kind` on `item_id`, answering the schedule as first evaluated; a merge is armed with
+    /// `method` and keeps it until it fires.
     pub(crate) async fn arm_item(
         &self,
         item_id: &str,
         kind: &str,
         skip_review: bool,
+        method: MergeMethod,
     ) -> Result<ScheduleStatusView, ScheduleOpError> {
         let kind = kind_of(kind, skip_review)?;
         let (armed_at, armed_by) = (now_iso(), self.armed_by.to_string());
         let item_id = item_id.trim().to_string();
-        let queue = self.update(|queue| {
-            schedule::arm(queue, &item_id, kind, &armed_at, &armed_by).map(|_| ())
+        let queue = self.update(|queue| match kind {
+            ScheduleKind::Merge { skip_review } => {
+                schedule::arm_merge(queue, &item_id, skip_review, method, &armed_at, &armed_by)
+                    .map(|_| ())
+            }
+            propagation => {
+                schedule::arm(queue, &item_id, propagation, &armed_at, &armed_by).map(|_| ())
+            }
         })?;
         let (views, _) = self.evaluate(&queue).await;
         views
@@ -78,11 +86,12 @@ impl ScheduleCtx<'_> {
             .ok_or_else(|| ScheduleOpError::Failed("the armed schedule was not stored".to_string()))
     }
 
-    /// Arm a merge on every item of `wave` that has an open PR, bottom-up.
+    /// Arm a merge by `method` on every item of `wave` that has an open PR, bottom-up.
     pub(crate) async fn arm_wave(
         &self,
         wave: u32,
         skip_review: bool,
+        method: MergeMethod,
     ) -> Result<(Vec<ScheduleStatusView>, String), ScheduleOpError> {
         let queue = self.queue()?;
         let items: Vec<String> = queue.nodes.iter().map(|n| n.node_id.clone()).collect();
@@ -130,6 +139,7 @@ impl ScheduleCtx<'_> {
                 &bottom_up,
                 |id| open.get(id).copied().unwrap_or(false),
                 skip_review,
+                method,
                 &armed_at,
                 &armed_by,
             )
@@ -259,6 +269,7 @@ impl ScheduleCtx<'_> {
                 kind: ScheduleKind::Merge { skip_review: false },
                 armed_at: String::new(),
                 armed_by: self.armed_by.to_string(),
+                merge_method: None,
             })
             .collect();
         let (views, _) = self.evaluate(&judged).await;

@@ -13,6 +13,7 @@ fn a_merge(skip_review: bool) -> Schedule {
         kind: ScheduleKind::Merge { skip_review },
         armed_at: "2026-11-22T12:00:00Z".to_string(),
         armed_by: "octocat".to_string(),
+        merge_method: None,
     }
 }
 
@@ -22,6 +23,7 @@ fn a_propagation() -> Schedule {
         kind: ScheduleKind::Propagate,
         armed_at: "2026-11-22T12:00:00Z".to_string(),
         armed_by: "octocat".to_string(),
+        merge_method: None,
     }
 }
 
@@ -191,5 +193,71 @@ fn arming_a_wave_arms_a_merge_for_each_open_prd_item_bottom_up() {
             ("n1", ScheduleKind::Merge { skip_review: false }, ""),
             ("n2", ScheduleKind::Merge { skip_review: false }, ""),
         ]
+    );
+}
+
+// ── `#queue-truth` 2/12: the merge method of an armed merge ───────────────────────────────────
+
+fn a_queue_with(item_id: &str) -> tddy_changeset_format::changeset::WorkQueue {
+    tddy_changeset_format::changeset::WorkQueue {
+        version: 1,
+        nodes: vec![tddy_changeset_format::changeset::WorkItem {
+            node_id: item_id.to_string(),
+            ..Default::default()
+        }],
+        ..Default::default()
+    }
+}
+
+#[test]
+fn an_armed_merge_keeps_its_method_until_it_fires() {
+    use tddy_changeset_format::changeset::MergeMethod;
+    use tddy_work_queue_rules::schedule::{arm_merge, merge_method_of};
+
+    // Given
+    let mut queue = a_queue_with("n2");
+
+    // When
+    arm_merge(
+        &mut queue,
+        "n2",
+        false,
+        MergeMethod::Rebase,
+        "2027-01-01T12:00:00Z",
+        "octocat",
+    )
+    .unwrap();
+
+    // Then
+    let stored = &queue.schedules[0];
+    assert_eq!(
+        (
+            stored.kind.clone(),
+            stored.merge_method,
+            merge_method_of(stored)
+        ),
+        (
+            ScheduleKind::Merge { skip_review: false },
+            Some(MergeMethod::Rebase),
+            MergeMethod::Rebase
+        )
+    );
+}
+
+#[test]
+fn a_merge_armed_before_methods_were_recorded_squashes() {
+    use tddy_changeset_format::changeset::MergeMethod;
+    use tddy_work_queue_rules::schedule::merge_method_of;
+
+    // Given — a schedule as a queue written before `#queue-truth` 2/12 stores it
+    let stored: Schedule = serde_json::from_str(
+        r#"{"item_id":"n2","kind":{"kind":"merge","skip_review":false},"armed_at":"2026-11-22T12:00:00Z","armed_by":"octocat"}"#,
+    )
+    .unwrap();
+
+    // Then
+    assert_eq!(
+        (stored.merge_method, merge_method_of(&stored)),
+        (None, MergeMethod::Squash)
     );
 }

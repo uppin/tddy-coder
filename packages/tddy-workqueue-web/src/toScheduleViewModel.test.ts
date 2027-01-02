@@ -29,4 +29,11 @@ describe("toScheduleViewModel", () => {
     });
     expect([model.heldUpOn, model.conditions[0].state]).toEqual([undefined, "blocked"]);
   });
+
+  test("an armed merge shows the method it merges by, and a propagation shows none", () => {
+    const view = { status: "met", heldUpOn: "", conditions: [] };
+    const merge = toScheduleViewModel({ itemId: "n1", kind: "merge", mergeMethod: "squash", ...view });
+    const propagation = toScheduleViewModel({ itemId: "n2", kind: "propagate", mergeMethod: "", ...view });
+    expect([merge.mergeMethod, propagation.mergeMethod]).toEqual(["squash", undefined]);
+  });
 });
