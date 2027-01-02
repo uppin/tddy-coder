@@ -69,13 +69,6 @@ tddy_rust_crate(
         "//packages/tddy-service/acp:tddy-service-acp",
         "//packages/tddy-service/replay:tddy-service-replay",
     ],
-    # Host tools Bazel does not deliver (`tmux`): `bazel test --config=host-tools`, which forwards the host's `PATH`.
-    nonhermetic_tests = {
-        # tmux
-        "tests/claude_cli_tmux_reattach_acceptance.rs": "host-tools",
-        "tests/cli_harness_tmux_acceptance.rs": "host-tools",
-        "tests/yaml_only_agent_acceptance.rs": "host-tools",
-    },
     # The suites share `tddy-session-lifecycle`'s fixtures with `#[path]`, so its tests directory compiles into them.
     test_compile_data = ["//packages/tddy-session-lifecycle:tddy-session-lifecycle-cargo-files"],
     # The suites find `tddy-acp-stub`, `tddy-demo-tui` and `tddy-tools` through `TDDY_WORKSPACE_BIN_DIR`, and a sandboxed
