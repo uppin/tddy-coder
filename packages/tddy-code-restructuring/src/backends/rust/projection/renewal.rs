@@ -1,16 +1,16 @@
-//! Telling the server what the workspace is again, before an operation that follows one which
+//! Starting a server that knows what the workspace is, before an operation that follows one which
 //! changed what is built.
 //!
 //! cargo's server watches `Cargo.toml` and reloads by itself. A Bazel workspace's server was handed a
 //! description of the tree when it started, so a crate or a dependency an earlier operation added is
-//! not in it until it is handed a new one.
+//! not in it. It is replaced by one handed a new description: loading it into the running server
+//! would take as long, and leave all it had analysed of the old one in memory for the rest of the run.
 
 use std::path::Path;
 use std::time::Instant;
 
-use serde_json::{json, Value};
-
-use crate::backends::rust::{uri_of, RustBackend, WaitStage, Waiting};
+use crate::backends::rust::chatter::ServerChatter;
+use crate::backends::rust::{RustBackend, WaitStage, Waiting};
 use crate::edit::{FileEdit, WorkspaceEdit};
 use crate::registry::Workspace;
 use crate::rust_build::{BUILD_FILES, MODULE_FILE};
@@ -57,56 +57,36 @@ fn is_a_crate_root(path: &str) -> bool {
 }
 
 impl RustBackend {
-    /// Where an earlier operation changed what is built, give the server the workspace's new
-    /// description and wait until it has loaded it.
+    /// Where an earlier operation changed what is built, go on with a fresh server that was told so.
+    /// It loads the workspace as the run's first server did, in the operation's own warm-up.
     ///
     /// Nothing is done in a rehearsal: what it resolves is never written, so there is nothing new to
     /// describe. Nor for a server whose settings no workspace changes, which is cargo's.
-    pub(super) fn redescribe_the_workspace(&mut self, workspace: &Workspace<'_>) -> Result<()> {
-        if !self.projection.redescription_due || !workspace.overlay.is_empty() {
+    pub(super) fn renew_the_server(&mut self, workspace: &Workspace<'_>) -> Result<()> {
+        if !self.projection.renewal_due || !workspace.overlay.is_empty() {
             return Ok(());
         }
         let Some(bridge) = &self.bridge else {
             return Ok(());
         };
         let mut waiting = Waiting::begin(
-            WaitStage::describing_the_workspace_again(),
+            WaitStage::renewing_the_server(),
             self.wait_heartbeat,
             Instant::now(),
         );
-        let told = bridge.describe_root_again(|| self.beat(&mut waiting, Instant::now()))?;
-        if told {
+        let fresh = bridge.renew(|| self.beat(&mut waiting, Instant::now()))?;
+        if let (Some(fresh), Some(bridge)) = (fresh, &mut self.bridge) {
+            bridge.now_over(fresh);
+            // What the old server said of its load, and what was known of it, is not the new one's.
+            self.chatter = ServerChatter::default();
+            self.indexed = false;
             (self.progress)(
-                "an earlier operation changed what is built: rust-analyzer is given the workspace's \
-                 new description",
+                "an earlier operation changed what is built: going on with a fresh rust-analyzer, \
+                 which reads the workspace as it is now",
             );
-            self.wait_for_the_new_description(&uri_of(workspace.root))?;
         }
-        self.projection.redescription_due = false;
+        self.projection.renewal_due = false;
         Ok(())
-    }
-
-    /// Wait until the server, just given a new description, is no longer loading it.
-    fn wait_for_the_new_description(&mut self, root: &str) -> Result<()> {
-        // What was known of the old description says nothing of the new one.
-        self.indexed = false;
-        let started = Instant::now();
-        let mut waiting = Waiting::begin(
-            WaitStage::loading_the_new_description(),
-            self.wait_heartbeat,
-            started,
-        );
-        loop {
-            // Any request will do: the server reads it after its new settings, so by the time it is
-            // answered the server has said whether it is loading.
-            self.request_settled("rust-analyzer/analyzerStatus", json!({}))?;
-            if !self.chatter.loading() {
-                return self.refuse_degraded_index();
-            }
-            if !self.keep_waiting_unless_stalled(&mut waiting, root, &Value::Null)? {
-                return Err(self.incomplete_index(waiting.stage(), started.elapsed()));
-            }
-        }
     }
 }
 

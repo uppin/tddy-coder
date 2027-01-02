@@ -5,6 +5,8 @@
 //! same [`LspKey`] return the same running server; idle servers are reaped; a server
 //! whose task has become terminal is re-spawned on the next request.
 
+pub(crate) mod renewal;
+
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::Arc;
@@ -17,7 +19,7 @@ use tddy_task_api::api::{
 use tddy_task_idle::IdleTimeoutTracker;
 use tokio::sync::{oneshot, Mutex};
 
-use crate::allowlist::LspAllowList;
+use crate::allowlist::{LaunchSpec, LspAllowList};
 use crate::client::LspClient;
 use crate::error::LspError;
 use crate::root_settings::settled_at;
@@ -165,14 +167,31 @@ impl LspRegistry {
 
     /// Spawn a server for `key`, complete its handshake, and record it as the live service.
     async fn spawn_service(&self, key: LspKey) -> Result<Arc<LspService>, LspError> {
+        let launch = self.launch_at(&key).await?;
+        self.spawn_settled(key, launch).await
+    }
+
+    /// How a server is started for `key`: the language's launch, with its settings made for the root.
+    async fn launch_at(&self, key: &LspKey) -> Result<LaunchSpec, LspError> {
         let spec = self
             .allow
             .launch_spec(&key.language)
             .cloned()
             .ok_or_else(|| LspError::LanguageNotAllowed(key.language.as_str().to_string()))?;
         // Before the handshake is timed: what this root's settings are made with may build the tree.
-        let spec = settled_at(spec, &key.root, self.spawn_observer.as_deref()).await?;
+        settled_at(spec, &key.root, self.spawn_observer.as_deref()).await
+    }
 
+    /// [`Self::spawn_service`] with the launch already settled for `key`'s root.
+    async fn spawn_settled(
+        &self,
+        key: LspKey,
+        spec: LaunchSpec,
+    ) -> Result<Arc<LspService>, LspError> {
+        let told = spec
+            .root_settings
+            .is_some()
+            .then(|| spec.initialization_options.clone());
         let channel = TaskChannel::output_only("0", "lsp", ChannelKind::Combined);
         let (client_tx, client_rx) = oneshot::channel();
         let body = ObservedServerBody::new(
@@ -216,6 +235,9 @@ impl LspRegistry {
         // an operation still using it.
         let for_hook = Arc::clone(&tracker);
         client.set_activity_hook(Arc::new(move || for_hook.record_activity()));
+        if let Some(told) = told {
+            client.renewed_through(self, key.clone(), told);
+        }
 
         let service = Arc::new(LspService {
             task_id: handle.id.clone(),

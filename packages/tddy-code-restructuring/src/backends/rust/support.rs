@@ -66,6 +66,7 @@ impl RustSupport {
         LaunchSpec::new(self.program.clone())
             .with_capabilities(super::client_capabilities())
             .with_initialization_options(super::server_settings())
+            .with_env(tddy_lsp::rust_analyzer_environment())
             // A Bazel workspace's server is told what Bazel builds, not what cargo would.
             .with_root_settings(RootSettings::new(BazelProject::new(Arc::clone(&self.fs))))
             .with_language_id(self.id().as_str())

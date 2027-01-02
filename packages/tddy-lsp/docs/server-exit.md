@@ -40,3 +40,8 @@ The registry gives the next caller a new server.
 `initializationOptions`: cache priming off. rust-analyzer 1.94.1 frees memory when priming ends, which
 can leave a query refused with `ContentModified` until the next edit.
 `LspAllowList::rust_only` sends it, and `tddy-code-restructuring` starts from it.
+
+`rust_analyzer_environment()` is the environment each is started with: `MALLOC_ARENA_MAX=2`. glibc gives a
+process up to eight memory pools per core, and memory freed in one is not reused by another. With two,
+rust-analyzer 1.94.1 held 14 to 22% less after the same work on generated workspaces of 24 to 48 crates, in
+the same time. Only glibc reads the variable, so on macOS it does nothing.

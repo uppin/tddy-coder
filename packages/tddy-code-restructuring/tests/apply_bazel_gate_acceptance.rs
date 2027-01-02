@@ -350,7 +350,7 @@ async fn a_server_told_what_bazel_builds(
     workspace: &AFixtureWorkspace,
     bazel: Bazel,
     needed: &str,
-) -> Arc<tddy_lsp::client::LspClient> {
+) -> (LspRegistry, Arc<tddy_lsp::client::LspClient>) {
     let mut launch = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
         "CARGO_BIN_EXE_fake_lsp"
     )))
@@ -374,7 +374,8 @@ async fn a_server_told_what_bazel_builds(
         })
         .await
         .expect("the fake language server starts");
-    Arc::clone(&service.client)
+    let client = Arc::clone(&service.client);
+    (registry, client)
 }
 
 /// Rename the function `reads`, where [`THE_TEST_BINARY`] declares it once it has moved.
@@ -421,7 +422,7 @@ fn moving_the_test() -> RefactorOp {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn gives_the_server_the_dependency_an_earlier_operation_declared_before_the_next_one() {
+async fn asks_the_next_operation_of_a_server_told_the_dependency_an_earlier_one_declared() {
     // Given a test binary that reads the crate it is leaving, and a server that can rename in it
     // only once its description says the destination depends on that crate
     let workspace = a_bazel_workspace(a_workspace_whose_test_binary_stands_alone());
@@ -431,7 +432,7 @@ async fn gives_the_server_the_dependency_an_earlier_operation_declared_before_th
     );
     let stand_in = tempfile::tempdir().expect("a directory for the stand-in");
     let bazel = a_stand_in_bazel(stand_in.path(), &[]);
-    let client =
+    let (_servers, client) =
         a_server_told_what_bazel_builds(&workspace, bazel.clone(), "//crates/origin").await;
     // The move's own anchor is the only file the plan's snapshot can hash before it runs.
     let plan = workspace.a_plan_of(&[moving_the_test()]);
@@ -472,8 +473,8 @@ async fn gives_the_server_the_dependency_an_earlier_operation_declared_before_th
 /// A second test binary of the origin crate, which needs nothing but itself.
 const ANOTHER_TEST_BINARY: &str = "crates/origin/tests/silver.rs";
 
-/// What a run says when it gives the server the workspace's new description.
-const DESCRIBED_AGAIN: &str = "rust-analyzer is given the workspace's new description";
+/// What a run says when it goes on with a server that is told what an operation changed.
+const A_FRESH_SERVER: &str = "going on with a fresh rust-analyzer";
 
 /// The move of [`ANOTHER_TEST_BINARY`] to the destination crate.
 fn moving_the_other_test() -> RefactorOp {
@@ -500,20 +501,20 @@ fn a_bazel_workspace_with_two_tests_to_move() -> AFixtureWorkspace {
     workspace.tracked_by_git()
 }
 
-/// How many times the run gave the server the workspace's new description.
-fn descriptions_given(said: &[String]) -> usize {
+/// How many times the run went on with a fresh server.
+fn fresh_servers(said: &[String]) -> usize {
     said.iter()
-        .filter(|line| line.contains(DESCRIBED_AGAIN))
+        .filter(|line| line.contains(A_FRESH_SERVER))
         .count()
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn moves_a_second_test_binary_without_having_the_server_load_the_workspace_again() {
+async fn moves_a_second_test_binary_with_the_server_the_run_started_with() {
     // Given two test binaries to move, the first move changing what is built
     let workspace = a_bazel_workspace_with_two_tests_to_move();
     let stand_in = tempfile::tempdir().expect("a directory for the stand-in");
     let bazel = a_stand_in_bazel(stand_in.path(), &[]);
-    let client =
+    let (_servers, client) =
         a_server_told_what_bazel_builds(&workspace, bazel.clone(), "//crates/origin").await;
     let plan = workspace.a_plan_of(&[moving_the_test(), moving_the_other_test()]);
 
@@ -538,17 +539,17 @@ async fn moves_a_second_test_binary_without_having_the_server_load_the_workspace
         "{said:?}"
     );
     assert!(workspace.holds("crates/destination/tests/silver.rs"));
-    assert_eq!(descriptions_given(&said), 0, "{said:#?}");
+    assert_eq!(fresh_servers(&said), 0, "{said:#?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn gives_the_server_what_several_test_moves_changed_once_before_the_operation_that_asks_it() {
+async fn starts_one_fresh_server_for_what_several_test_moves_changed() {
     // Given two test moves and then a rename, which the server answers only once its description
     // says the destination depends on the origin
     let workspace = a_bazel_workspace_with_two_tests_to_move();
     let stand_in = tempfile::tempdir().expect("a directory for the stand-in");
     let bazel = a_stand_in_bazel(stand_in.path(), &[]);
-    let client =
+    let (_servers, client) =
         a_server_told_what_bazel_builds(&workspace, bazel.clone(), "//crates/origin").await;
     // The moves' own anchors are the only files the plan's snapshot can hash before it runs.
     let plan = workspace.a_plan_of(&[moving_the_test(), moving_the_other_test()]);
@@ -577,7 +578,7 @@ async fn gives_the_server_what_several_test_moves_changed_once_before_the_operat
         }),
         "{said:?}"
     );
-    assert_eq!(descriptions_given(&said), 1, "{said:#?}");
+    assert_eq!(fresh_servers(&said), 1, "{said:#?}");
     assert!(
         workspace
             .read(THE_MOVED_TEST_BINARY)

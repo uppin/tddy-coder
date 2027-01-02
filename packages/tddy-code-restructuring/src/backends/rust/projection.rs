@@ -19,7 +19,7 @@ use crate::Result;
 
 use super::{failure, uri_of, RustBackend};
 
-mod redescription;
+mod renewal;
 
 /// The files this backend's resolutions created, changed or renamed into, in the order the run first
 /// wrote each one.
@@ -27,14 +27,14 @@ mod redescription;
 pub(super) struct PlanProjection {
     written: Vec<String>,
     /// A resolution changed what the workspace builds, and the server has not been told yet.
-    redescription_due: bool,
+    renewal_due: bool,
 }
 
 impl PlanProjection {
     /// Fold one resolved edit in: a created or changed file is added, a rename follows the file to
     /// its new path and forgets the old one. A path already listed keeps its place.
     pub(super) fn record(&mut self, edit: &WorkspaceEdit) {
-        self.redescription_due |= redescription::changes_what_is_built(edit);
+        self.renewal_due |= renewal::changes_what_is_built(edit);
         for change in &edit.changes {
             if let FileEdit::Create { path } | FileEdit::Change { path, .. } = change {
                 self.add(path);
@@ -75,7 +75,7 @@ impl RustBackend {
     /// held for the operation's first `did_open`. A recorded file the workspace cannot read is an
     /// error naming it.
     pub(super) fn stage_projection(&mut self, workspace: &Workspace<'_>) -> Result<()> {
-        self.redescribe_the_workspace(workspace)?;
+        self.renew_the_server(workspace)?;
         let mut staged = Vec::with_capacity(self.projection.paths().len());
         for path in self.projection.paths() {
             let text = workspace.read(path).map_err(|error| {

@@ -18,18 +18,44 @@ use std::time::Duration;
 use serde_json::{json, Value};
 use tddy_index_daemon::index::WorkspaceIndex;
 use tddy_lsp::client::LspClient;
-use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
+use tddy_lsp::{
+    LanguageId, LaunchSpec, LspAllowList, LspRegistry, RootSettings, RootSettingsSource,
+};
 use tddy_task_contract::MemTasks;
 
 /// A host whose warm servers are the deterministic fake.
 fn an_index_over_fake_language_servers() -> WorkspaceIndex {
+    an_index_over(the_fake())
+}
+
+fn the_fake() -> LaunchSpec {
+    LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+}
+
+/// Server settings that carry what the root's build file says.
+struct WhatTheBuildFileSays;
+
+impl RootSettingsSource for WhatTheBuildFileSays {
+    fn command(&self, root: &Path) -> Result<Option<std::process::Command>, String> {
+        let mut command = std::process::Command::new("cat");
+        command.arg("BUILD.bazel").current_dir(root);
+        Ok(Some(command))
+    }
+
+    fn settings(&self, _options: Value, output: &str) -> Result<Value, String> {
+        Ok(json!({ "built": output }))
+    }
+
+    fn describe(&self) -> String {
+        "what the build file says".to_string()
+    }
+}
+
+fn an_index_over(launch: LaunchSpec) -> WorkspaceIndex {
     let mut allow = LspAllowList::new();
-    allow.allow(
-        LanguageId::RUST,
-        LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
-            "CARGO_BIN_EXE_fake_lsp"
-        ))),
-    );
+    allow.allow(LanguageId::RUST, launch);
     WorkspaceIndex::new(
         LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60)),
         tddy_fs_testing::disk_fs(),
@@ -288,6 +314,40 @@ async fn fails_a_request_in_flight_saying_its_server_was_replaced() {
         .expect("the request does not wait out its bound")
         .expect("the task ran")
         .expect_err("a dropped server answers nothing");
+    assert_eq!(refusal.code(), tddy_rpc::Code::Unavailable);
+    assert!(
+        refusal.message().ends_with("was replaced: ask again"),
+        "{}",
+        refusal.message()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn fails_a_request_in_flight_saying_an_operation_replaced_its_server() {
+    // Given a request the server of a Bazel root has not answered, its settings made for the root
+    let index =
+        an_index_over(the_fake().with_root_settings(RootSettings::new(WhatTheBuildFileSays)));
+    let (_workspace, root) = a_bazel_crate_on_disk();
+    let first = index.client_for(&root).await.expect("a warm server");
+    let in_flight = tokio::spawn({
+        let (index, root, client) = (index.clone(), root.clone(), Arc::clone(&first));
+        async move {
+            let request = client.request_raw("tddy/neverAnswers", Value::Null);
+            index.answer_of(&root, &client, request).await
+        }
+    });
+
+    // When an operation changes what is built and goes on with a fresh server
+    declaring_a_new_target(&root);
+    let fresh = first.renew().await.expect("the server is renewed");
+    assert!(fresh.is_some(), "the server was kept");
+
+    // Then the request fails at once, saying why
+    let refusal = tokio::time::timeout(Duration::from_secs(30), in_flight)
+        .await
+        .expect("the request does not wait out its bound")
+        .expect("the task ran")
+        .expect_err("a server that has ended answers nothing");
     assert_eq!(refusal.code(), tddy_rpc::Code::Unavailable);
     assert!(
         refusal.message().ends_with("was replaced: ask again"),

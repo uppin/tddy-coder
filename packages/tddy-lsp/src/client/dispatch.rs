@@ -2,15 +2,12 @@
 //! it — a pending request, the diagnostics cache, the notification sink, or a reply the server is
 //! blocked on.
 
-use std::sync::Arc;
-
 use bytes::Bytes;
 use serde_json::{json, Value};
 use tokio::sync::{mpsc, oneshot};
 
 use super::commands::{apply_edit_answer, ApplyEditCapture};
 use super::parse::parse_diagnostics;
-use super::reconfigure::Configuration;
 use super::{DiagnosticsCache, Notifications, Pending, Response, ResponseError};
 use crate::protocol::{encode_message, FrameReader};
 
@@ -23,7 +20,7 @@ pub(super) struct Routes {
     pub(super) diagnostics: DiagnosticsCache,
     pub(super) notifications: Notifications,
     pub(super) stdin: mpsc::UnboundedSender<Bytes>,
-    pub(super) configuration: Arc<Configuration>,
+    pub(super) configuration: Value,
     pub(super) apply_edits: ApplyEditCapture,
 }
 
@@ -70,10 +67,8 @@ pub(super) async fn read_loop(
 
 /// Answer what the server asks of this client, and hand everything else to [`dispatch`].
 fn route(message: &Value, routes: &Routes) {
-    if let Some(reply) = configuration_reply(message, || routes.configuration.settings()) {
+    if let Some(reply) = configuration_reply(message, &routes.configuration) {
         let _ = routes.stdin.send(Bytes::from(encode_message(&reply)));
-        // After the reply is queued: whoever waits for this may write its next request.
-        routes.configuration.note_answered();
         return;
     }
     if let Some(reply) = apply_edit_reply(message, &routes.apply_edits) {
@@ -143,14 +138,11 @@ fn dispatch(
 
 /// The reply to a `workspace/configuration` request, answered from the launch's settings; `None` for
 /// any other message, which [`dispatch`] handles.
-///
-/// `settings` is called only for such a request: a Bazel workspace's are megabytes, and a copy of
-/// them for every message would leave the client far behind a server that reports its progress.
-fn configuration_reply(message: &Value, settings: impl FnOnce() -> Value) -> Option<Value> {
+fn configuration_reply(message: &Value, settings: &Value) -> Option<Value> {
     let method = message.get("method").and_then(Value::as_str)?;
     let id = message.get("id").cloned()?;
     (method == "workspace/configuration").then(|| {
-        let result = configuration_answer(&settings(), message.get("params"));
+        let result = configuration_answer(settings, message.get("params"));
         json!({ "jsonrpc": "2.0", "id": id, "result": result })
     })
 }

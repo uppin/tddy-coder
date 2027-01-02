@@ -9,7 +9,8 @@ pub mod types;
 pub mod workspace;
 
 pub use allowlist::{
-    language_for_target_type, rust_analyzer_settings, LanguageId, LaunchSpec, LspAllowList,
+    language_for_target_type, rust_analyzer_environment, rust_analyzer_settings, LanguageId,
+    LaunchSpec, LspAllowList,
 };
 pub use error::LspError;
 pub use root_settings::{RootSettings, RootSettingsSource};

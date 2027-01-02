@@ -17,16 +17,20 @@ use tddy_code_restructuring::{
     ServerHandle, SupportRegistry,
 };
 use tddy_lsp::client::LspClient;
-use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry, RootSettings};
+use tddy_lsp::{
+    rust_analyzer_environment, LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry,
+    RootSettings,
+};
 use tddy_task_contract::MemTasks;
 use tokio_util::sync::CancellationToken;
 
 /// The rust-analyzer launch `restructure_cli.rs` built by hand before the registry existed, and since
-/// then the root settings that describe a Bazel workspace to it.
+/// then the root settings that describe a Bazel workspace to it and the limit on its memory pools.
 fn the_launch_the_cli_used_to_build() -> LaunchSpec {
     LaunchSpec::new("rust-analyzer")
         .with_capabilities(client_capabilities())
         .with_initialization_options(server_settings())
+        .with_env(rust_analyzer_environment())
         .with_root_settings(RootSettings::new(BazelProject::new(
             tddy_fs_testing::disk_fs(),
         )))
@@ -176,6 +180,24 @@ async fn a_document_opens_with_its_supports_language_id() {
         languages.get(&uri).and_then(Value::as_str),
         Some(expected.as_str()),
         "the languages the server was told: {languages}"
+    );
+}
+
+#[test]
+fn the_rust_support_starts_its_server_with_two_memory_pools() {
+    // Given the built-in Rust support
+    let supports = SupportRegistry::with_builtins(tddy_fs_testing::disk_fs());
+
+    // When its launch is read
+    let launch = supports
+        .support_of(Path::new("src/lib.rs"))
+        .and_then(|support| support.launch())
+        .expect("the Rust support launches a server");
+
+    // Then glibc is told to keep two pools
+    assert_eq!(
+        launch.env,
+        [("MALLOC_ARENA_MAX".to_string(), "2".to_string())]
     );
 }
 

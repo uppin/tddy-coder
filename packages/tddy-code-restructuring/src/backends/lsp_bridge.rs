@@ -153,30 +153,30 @@ impl LspClientBridge {
         })
     }
 
-    /// [`LspClient::describe_root_again`], giving up as soon as the run is cancelled, telling
-    /// `on_heartbeat` each time it has taken another [`Self::wait_heartbeat`].
-    pub(super) fn describe_root_again(&self, mut on_heartbeat: impl FnMut()) -> Result<bool> {
+    /// [`LspClient::renew`], giving up as soon as the run is cancelled, telling `on_heartbeat` each
+    /// time it has taken another [`Self::wait_heartbeat`].
+    pub(super) fn renew(&self, mut on_heartbeat: impl FnMut()) -> Result<Option<Arc<LspClient>>> {
         let handle = tokio::runtime::Handle::current();
-        let describing = async {
+        let renewing = async {
             tokio::select! {
-                told = self.client.describe_root_again() => told.map_err(|error| match error {
-                    // The workspace could not be described, or the server would not take it.
-                    LspError::Protocol(reason) => RestructureError::ServerDefect(reason),
-                    other => map_lsp_error(other),
-                }),
+                renewed = self.client.renew() => renewed.map_err(map_lsp_error),
                 () = self.cancel.cancelled() => Err(map_lsp_error(LspError::Abandoned)),
             }
         };
-        tokio::pin!(describing);
+        tokio::pin!(renewing);
         loop {
-            let slice = handle.block_on(async {
-                tokio::time::timeout(self.wait_heartbeat, &mut describing).await
-            });
+            let slice = handle
+                .block_on(async { tokio::time::timeout(self.wait_heartbeat, &mut renewing).await });
             match slice {
                 Ok(outcome) => return outcome,
                 Err(_still_waiting) => on_heartbeat(),
             }
         }
+    }
+
+    /// Put every request from now on to `client`'s server.
+    pub(super) fn now_over(&mut self, client: Arc<LspClient>) {
+        self.client = client;
     }
 
     /// Send a notification.
