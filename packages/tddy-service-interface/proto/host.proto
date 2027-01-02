@@ -186,6 +186,16 @@ service HostService {
   rpc ListCrossHostGrants(ListCrossHostGrantsRequest) returns (ListCrossHostGrantsResponse);
   // Revoke one grant. The session can no longer run the profile.
   rpc RevokeCrossHostGrant(RevokeCrossHostGrantRequest) returns (RevokeCrossHostGrantResponse);
+
+  // Deployment profiles (#remote-deploy 2/8): the profiles this daemon owns, one YAML file each
+  // under its data dir. Routed by `daemon_instance_id`. Operator only: a profile is a command on
+  // this host, and agents never author one.
+  rpc ListDeployProfiles(ListDeployProfilesRequest) returns (ListDeployProfilesResponse);
+  rpc GetDeployProfile(GetDeployProfileRequest) returns (GetDeployProfileResponse);
+  // Validate and write a profile, replacing the one with its id. A profile that breaks a rule is
+  // not written, and the response names the field.
+  rpc PutDeployProfile(PutDeployProfileRequest) returns (PutDeployProfileResponse);
+  rpc DeleteDeployProfile(DeleteDeployProfileRequest) returns (DeleteDeployProfileResponse);
 }
 
 // Why an add did not put a key in the agent. Every arm is something an operator can act on.
@@ -1068,4 +1078,88 @@ message RevokeCrossHostGrantRequest {
 message RevokeCrossHostGrantResponse {
   // False when no such grant was held (never granted, or already revoked).
   bool revoked = 1;
+}
+
+// How a deployment profile's command runs (#remote-deploy 2/8).
+enum DeployRunner {
+  DEPLOY_RUNNER_UNSPECIFIED = 0;
+  // Runs to exit; its output is read when it exits.
+  DEPLOY_RUNNER_SCRIPT = 1;
+  // Keeps running until stopped; it counts as started once it writes its output.
+  DEPLOY_RUNNER_SERVICE = 2;
+}
+
+// A deployment profile this daemon owns.
+message DeployProfile {
+  // [a-z0-9-]{1,64}; the file is <id>.yaml.
+  string id = 1;
+  string name = 2;
+  string summary = 3;
+  DeployRunner runner = 4;
+  // argv; an item may hold {{input.<name>}} placeholders.
+  repeated string command = 5;
+  // Where the command runs and transferred inputs land. A leading ~/ is the OS user's home.
+  string target_dir = 6;
+  // Set for the command. Shown to the operator only.
+  map<string, string> environment = 7;
+  // JSON Schema of the run's arguments, as JSON text.
+  string input_schema_json = 8;
+  // JSON Schema of the startup output, as JSON text; empty when the runner reports none.
+  string output_schema_json = 9;
+}
+
+// One profile file: the profile, or why the file is not a valid one.
+message DeployProfileEntry {
+  // The file's stem.
+  string id = 1;
+  // Unset when the file is invalid.
+  DeployProfile profile = 2;
+  // Set when the file is invalid.
+  string invalid_reason = 3;
+}
+
+message ListDeployProfilesRequest {
+  string session_token = 1;
+  // The profiles' host. Empty means the daemon serving the call.
+  string daemon_instance_id = 2;
+}
+
+message ListDeployProfilesResponse {
+  // Ordered by id.
+  repeated DeployProfileEntry profiles = 1;
+}
+
+message GetDeployProfileRequest {
+  string session_token = 1;
+  string daemon_instance_id = 2;
+  string profile_id = 3;
+}
+
+message GetDeployProfileResponse {
+  DeployProfile profile = 1;
+}
+
+message PutDeployProfileRequest {
+  string session_token = 1;
+  string daemon_instance_id = 2;
+  DeployProfile profile = 3;
+}
+
+message PutDeployProfileResponse {
+  // False when the profile breaks a rule; nothing was written.
+  bool saved = 1;
+  // The field it breaks (id, command, input_schema, output_schema, ...), when not saved.
+  string invalid_field = 2;
+  string invalid_reason = 3;
+}
+
+message DeleteDeployProfileRequest {
+  string session_token = 1;
+  string daemon_instance_id = 2;
+  string profile_id = 3;
+}
+
+message DeleteDeployProfileResponse {
+  // False when there was no such profile.
+  bool deleted = 1;
 }

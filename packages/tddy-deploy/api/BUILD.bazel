@@ -1,0 +1,7 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+tddy_rust_api(
+    crate_name = "tddy_deploy",
+    # The profile values derive serde; `serde` carries its own derive macros.
+    crates = ["serde", "serde_json"],
+)

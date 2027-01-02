@@ -126,6 +126,7 @@ impl HostServiceImpl {
             user_resolver,
             caller_resolver: None,
             deploy_grants: None,
+            deploy_profiles: None,
             config,
         }
     }
@@ -172,6 +173,16 @@ impl HostServiceImpl {
         grants: Arc<dyn crate::deploy_grants::DeployGrants>,
     ) -> Self {
         self.deploy_grants = Some(grants);
+        self
+    }
+
+    /// The store behind `List/Get/Put/DeleteDeployProfile` (builder; `#remote-deploy` 2/8).
+    #[must_use]
+    pub fn with_deploy_profiles(
+        mut self,
+        profiles: Arc<dyn tddy_deploy_api::api::ProfileStore>,
+    ) -> Self {
+        self.deploy_profiles = Some(profiles);
         self
     }
 

@@ -41,6 +41,11 @@ use tddy_service_interface::proto::host::{
     SetHostShutdownRequest,
 };
 use tddy_service_interface::proto::host::{
+    DeleteDeployProfileRequest, DeleteDeployProfileResponse, GetDeployProfileRequest,
+    GetDeployProfileResponse, ListDeployProfilesRequest, ListDeployProfilesResponse,
+    PutDeployProfileRequest, PutDeployProfileResponse,
+};
+use tddy_service_interface::proto::host::{
     GrantDeployProfileRequest, GrantDeployProfileResponse, ListCrossHostGrantsRequest,
     ListCrossHostGrantsResponse, RevokeCrossHostGrantRequest, RevokeCrossHostGrantResponse,
 };
@@ -113,6 +118,9 @@ pub struct HostServiceImpl {
     /// The grants behind `GrantDeployProfile`, `ListCrossHostGrants` and `RevokeCrossHostGrant`
     /// (`#remote-deploy` 1/8). `None` until the daemon wires one; the three RPCs then refuse.
     deploy_grants: Option<Arc<dyn crate::deploy_grants::DeployGrants>>,
+    /// The store behind the deployment-profile RPCs (`#remote-deploy` 2/8). `None` until the
+    /// daemon wires one; the four RPCs then refuse.
+    deploy_profiles: Option<Arc<dyn tddy_deploy_api::api::ProfileStore>>,
     /// The prompt keys peers published, pinned (`#vault-prompt` 4/5): the store encrypts a peer's
     /// answer only under a key that stands first-sight or matching there.
     host_key_pins: Arc<HostKeyPins>,
@@ -499,6 +507,38 @@ impl HostService for HostServiceImpl {
     ) -> Result<Response<RevokeCrossHostGrantResponse>, Status> {
         self.revoke_cross_host_grant_impl(request).await
     }
+
+    /// The deployment profiles this daemon owns (`#remote-deploy` 2/8).
+    async fn list_deploy_profiles(
+        &self,
+        request: Request<ListDeployProfilesRequest>,
+    ) -> Result<Response<ListDeployProfilesResponse>, Status> {
+        self.list_deploy_profiles_impl(request).await
+    }
+
+    /// One deployment profile (`#remote-deploy` 2/8).
+    async fn get_deploy_profile(
+        &self,
+        request: Request<GetDeployProfileRequest>,
+    ) -> Result<Response<GetDeployProfileResponse>, Status> {
+        self.get_deploy_profile_impl(request).await
+    }
+
+    /// Validate and write a deployment profile (`#remote-deploy` 2/8).
+    async fn put_deploy_profile(
+        &self,
+        request: Request<PutDeployProfileRequest>,
+    ) -> Result<Response<PutDeployProfileResponse>, Status> {
+        self.put_deploy_profile_impl(request).await
+    }
+
+    /// Delete a deployment profile (`#remote-deploy` 2/8).
+    async fn delete_deploy_profile(
+        &self,
+        request: Request<DeleteDeployProfileRequest>,
+    ) -> Result<Response<DeleteDeployProfileResponse>, Status> {
+        self.delete_deploy_profile_impl(request).await
+    }
 }
 
 mod stats_stream;
@@ -523,4 +563,6 @@ mod host_roster;
 mod host_shutdown;
 
 mod deploy_grants;
+
+mod deploy_profiles;
 pub use derived_host_resolution::{DerivedHostResolutionError, ResolvedDerivedHost};

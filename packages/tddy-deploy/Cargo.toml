@@ -1,0 +1,22 @@
+[package]
+name = "tddy-deploy"
+version = "0.1.0"
+edition = "2021"
+description = "Deployment profiles owned by a daemon: the profile store, and later assignment, run and transfer (#remote-deploy)"
+
+[lib]
+name = "tddy_deploy"
+path = "src/lib.rs"
+
+[dependencies]
+# `#fs-port`: production disk I/O goes through the port.
+tddy-fs-contract = { path = "../tddy-fs/contract" }
+jsonschema = "0.26"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml = "0.9"
+
+[dev-dependencies]
+# `#fs-port`: the direct-disk-io guard, and the disk `Fs` the store tests run on.
+tddy-fs-testing = { path = "../tddy-fs-testing" }
+tempfile = "3"
