@@ -129,7 +129,9 @@ pub fn inferred_activity(
         (Some(hook_status), Some(observed)) => {
             let stopped = matches!(
                 hook_status,
-                SessionActivityStatus::Done | SessionActivityStatus::Ended
+                SessionActivityStatus::Done
+                    | SessionActivityStatus::UsageLimited
+                    | SessionActivityStatus::Ended
             );
             let in_flight = observed.state == ManagedAgentState::ExecutingTool;
             let state = match (stopped, in_flight) {

@@ -61,12 +61,16 @@ impl ManagedAgentState {
     ///
     /// `Started` and `Done` both land on [`Self::Open`]: an agent that has just been opened and one
     /// that has finished its turn are the same thing to a reader — available, nothing in flight.
+    /// `UsageLimited` is [`Self::Open`] too: the turn is over and the conversation can be prompted, even
+    /// though the limit will refuse it until it resets (`#queue-truth` 8/12).
     /// `Ended` is [`Self::NoConversation`] rather than `Open`, because a conversation that ended
     /// cannot be prompted without opening a new one.
     #[must_use]
     pub fn from_activity_status(status: SessionActivityStatus) -> Self {
         match status {
-            SessionActivityStatus::Started | SessionActivityStatus::Done => Self::Open,
+            SessionActivityStatus::Started
+            | SessionActivityStatus::Done
+            | SessionActivityStatus::UsageLimited => Self::Open,
             SessionActivityStatus::Running => Self::Prompting,
             SessionActivityStatus::ExecutingTool => Self::ExecutingTool,
             SessionActivityStatus::WaitingForInput => Self::WaitingForInput,

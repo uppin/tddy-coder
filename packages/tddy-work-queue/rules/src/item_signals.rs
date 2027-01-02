@@ -12,6 +12,11 @@ use tddy_changeset_format::changeset::{
 /// The key a session's lifecycle is recorded under.
 pub const SESSION_LIFECYCLE_KEY: &str = "session.lifecycle";
 
+/// The key a usage limit's reset instant is recorded under (`#queue-truth` 8/12): epoch milliseconds
+/// as decimal text, set while the item's session is stopped by a usage limit that named a reset time,
+/// and cleared by every other lifecycle. Absent when the agent gave no time — none is guessed.
+pub const USAGE_LIMIT_RESETS_KEY: &str = "usage_limit.resets_at";
+
 /// The source name the lifecycle subscriber writes as.
 pub const SESSION_LIFECYCLE_SOURCE: &str = "session-lifecycle";
 
@@ -180,11 +185,18 @@ pub enum SessionLifecycle {
     Running,
     /// The agent ended, with its outcome and whether that outcome is a failure.
     Ended { outcome: String, failed: bool },
+    /// `#queue-truth` 8/12: the agent's turn stopped on a usage limit; `resets_at` is the reset time
+    /// as the agent gave it (e.g. `15:00`), when it gave one, and `resets_at_unix_ms` the instant it
+    /// names, when that could be worked out.
+    UsageLimited {
+        resets_at: Option<String>,
+        resets_at_unix_ms: Option<u64>,
+    },
 }
 
 /// The signal write a session lifecycle makes on its item, under [`SESSION_LIFECYCLE_KEY`]:
 /// permission / question → `warning`, idle → `info`, running → `info`, ended → `danger` when it
-/// failed, else `info`.
+/// failed, else `info`; usage-limited → `danger`, *stopped by a usage limit — resets HH:MM*.
 pub fn lifecycle_signal(lifecycle: &SessionLifecycle) -> SignalWrite {
     let (text, tone) = match lifecycle {
         SessionLifecycle::WaitingOnPermission => (
@@ -204,9 +216,39 @@ pub fn lifecycle_signal(lifecycle: &SessionLifecycle) -> SignalWrite {
                 BadgeTone::Info
             },
         ),
+        SessionLifecycle::UsageLimited { resets_at, .. } => (
+            match resets_at {
+                Some(time) => format!("stopped by a usage limit — resets {time}"),
+                None => "stopped by a usage limit".to_string(),
+            },
+            BadgeTone::Danger,
+        ),
     };
     SignalWrite {
         key: SESSION_LIFECYCLE_KEY.to_string(),
         value: Some(SignalValue { text, tone }),
     }
+}
+
+/// Every signal write a session lifecycle makes on its item: [`lifecycle_signal`], and the
+/// [`USAGE_LIMIT_RESETS_KEY`] signal — set to the reset instant while the lifecycle is a usage limit
+/// that named one, cleared under any other lifecycle, so a new turn (or an end) removes it.
+pub fn lifecycle_signals(lifecycle: &SessionLifecycle) -> Vec<SignalWrite> {
+    let resets = match lifecycle {
+        SessionLifecycle::UsageLimited {
+            resets_at_unix_ms: Some(instant),
+            ..
+        } => Some(SignalValue {
+            text: instant.to_string(),
+            tone: BadgeTone::Info,
+        }),
+        _ => None,
+    };
+    vec![
+        lifecycle_signal(lifecycle),
+        SignalWrite {
+            key: USAGE_LIMIT_RESETS_KEY.to_string(),
+            value: resets,
+        },
+    ]
 }

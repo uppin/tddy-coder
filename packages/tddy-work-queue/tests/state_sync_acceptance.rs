@@ -268,6 +268,92 @@ async fn a_session_idle_after_its_turn_is_shown_idle_and_does_not_wake_the_owner
 }
 
 #[tokio::test]
+async fn a_usage_limited_session_marks_its_item_and_wakes_the_owner() {
+    // `#queue-truth` 8/12: a worker stopped by a usage limit sat three hours with nothing saying so.
+    // Given
+    let world = a_queue_with_a_worker();
+    world.the_worker_is(SessionLifecycle::Running).await;
+
+    // When
+    world
+        .the_worker_is(SessionLifecycle::UsageLimited {
+            resets_at: Some("15:00".to_string()),
+            resets_at_unix_ms: None,
+        })
+        .await;
+
+    // Then
+    assert_eq!(
+        world.the_items_signals(),
+        vec![lifecycle_signal(
+            "stopped by a usage limit — resets 15:00",
+            BadgeTone::Danger
+        )]
+    );
+    let announced = world.announced();
+    assert_eq!(announced.len(), 2);
+    assert!(announced[1].wakes_the_owner);
+}
+
+#[tokio::test]
+async fn a_usage_limits_reset_instant_is_a_signal_of_its_own_until_the_next_lifecycle() {
+    // Given a worker stopped by a usage limit that named its reset
+    let world = a_queue_with_a_worker();
+    world
+        .the_worker_is(SessionLifecycle::UsageLimited {
+            resets_at: Some("15:00".to_string()),
+            resets_at_unix_ms: Some(1_798_815_600_000),
+        })
+        .await;
+    let while_limited = world.the_items_signals();
+
+    // When its next turn starts
+    world.the_worker_is(SessionLifecycle::Running).await;
+
+    // Then the instant was recorded as a signal, and the next turn cleared it
+    assert_eq!(
+        while_limited
+            .iter()
+            .map(|signal| (signal.key.as_str(), signal.text.as_str()))
+            .collect::<Vec<_>>(),
+        vec![
+            (
+                "session.lifecycle",
+                "stopped by a usage limit — resets 15:00"
+            ),
+            ("usage_limit.resets_at", "1798815600000"),
+        ]
+    );
+    assert_eq!(
+        world.the_items_signals(),
+        vec![lifecycle_signal("running", BadgeTone::Info)]
+    );
+}
+
+#[tokio::test]
+async fn a_usage_limit_that_named_no_time_records_no_instant() {
+    // Given
+    let world = a_queue_with_a_worker();
+
+    // When
+    world
+        .the_worker_is(SessionLifecycle::UsageLimited {
+            resets_at: None,
+            resets_at_unix_ms: None,
+        })
+        .await;
+
+    // Then
+    assert_eq!(
+        world.the_items_signals(),
+        vec![lifecycle_signal(
+            "stopped by a usage limit",
+            BadgeTone::Danger
+        )]
+    );
+}
+
+#[tokio::test]
 async fn a_session_of_no_work_item_changes_no_queue() {
     // Given
     let world = a_queue_with_a_worker();

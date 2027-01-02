@@ -6,6 +6,7 @@
 //! `docs/dev/todo/2026-10-19-restructure-extract-method-refused-under-async-trait.md`. Bodies are
 //! byte-identical apart from taking the already-unwrapped request.
 
+use crate::hook_request::{usage_limit_notification_text, usage_limit_reset};
 use crate::idle_transitions;
 use crate::pending_question_notice::question_notice_for;
 use crate::pending_question_record::pending_question_for_hook;
@@ -62,14 +63,23 @@ impl PendingChange {
         now: u64,
     ) -> Option<SessionNotification> {
         let status = || {
-            notification_for_activity_status(
+            let notification = notification_for_activity_status(
                 &req.session_id,
                 &req.os_user,
                 label,
                 product,
                 &req.status,
                 now,
-            )
+            )?;
+            // A usage limit that named its reset says so in the notification's text, which the work
+            // queue reads back (`#queue-truth` 8/12).
+            Some(match usage_limit_reset(req).flatten() {
+                Some(time) => SessionNotification {
+                    text: usage_limit_notification_text(label, product, &time),
+                    ..notification
+                },
+                None => notification,
+            })
         };
         match self {
             Self::Recorded(question) => Some(notification_for_pending_question(

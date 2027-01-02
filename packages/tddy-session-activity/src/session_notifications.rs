@@ -253,6 +253,10 @@ pub fn notification_for_activity_status(
             SessionNotificationKind::Activity,
             format!("Session {label}: agent is running a tool"),
         ),
+        SessionActivityStatus::UsageLimited => (
+            SessionNotificationKind::AttentionRequired,
+            format!("⛔ Session {label}: {product} stopped by a usage limit."),
+        ),
         SessionActivityStatus::Ended => return None,
     };
 
