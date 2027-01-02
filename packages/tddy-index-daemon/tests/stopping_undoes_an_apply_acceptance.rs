@@ -20,6 +20,11 @@ use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_cli
 /// be checked — and short enough that a hang fails the suite rather than stalling it.
 const LONG_ENOUGH: Duration = Duration::from_secs(60);
 
+/// How long the daemon has to end once asked. Less than the 30 seconds between a compile check's
+/// heartbeats, at which a run notices by itself that its caller is gone: a daemon that left it to that
+/// would end too, half a minute late.
+const SOONER_THAN_A_HEARTBEAT: Duration = Duration::from_secs(20);
+
 const GOLDEN: &str = "crates/origin/tests/golden.rs";
 const MOVED_GOLDEN: &str = "crates/destination/tests/golden.rs";
 
@@ -186,9 +191,9 @@ fn ask_to_stop(daemon: &AServingDaemon) {
     assert!(sent.success(), "SIGTERM was not delivered");
 }
 
-/// How the daemon ended, or `None` when it is still running after [`LONG_ENOUGH`].
+/// How the daemon ended, or `None` when it is still running after [`SOONER_THAN_A_HEARTBEAT`].
 async fn the_end_of(daemon: &mut AServingDaemon) -> Option<ExitStatus> {
-    let deadline = Instant::now() + LONG_ENOUGH;
+    let deadline = Instant::now() + SOONER_THAN_A_HEARTBEAT;
     while Instant::now() < deadline {
         if let Some(status) = daemon.process.try_wait().expect("the daemon is waited on") {
             return Some(status);
