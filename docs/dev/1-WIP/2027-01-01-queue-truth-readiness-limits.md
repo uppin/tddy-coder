@@ -176,6 +176,7 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - **Refresh is event-driven only (orchestrator, 2027-01-02): no timer.** Session lifecycle changes, host-roster updates (a host's disk and shutdown ride on them) and limit edits (tool and RPC) trigger it; a lagged roster feed re-reads every queue seen. Every fact the evaluator reads has an event except the running-check set, which waits for `#queue-truth` 7/12's inbox subscription.
 - The limits popover is in the queue toolbar, not the status bar, because the status bar sits in another package with no queue at hand.
 - **A second `#forcebuild` was posted (orchestrator, 2027-01-02)** because the push to `f435810794` triggered no run in 25 minutes, though GitHub held the head. The run it cancelled was on the superseded head `5dc6d4b76b`.
+- **Standing permission for `#forcebuild` (orchestrator, 2027-01-02).** Pushes to this draft start no run, so when the newest head has none after three minutes one `#forcebuild` is posted without asking; it can only cancel runs on superseded heads. Marking the PR ready ends the problem — a ready PR builds on every push.
 - Risk: rows 1, 2, 5, 6.
 
 ## TODO
