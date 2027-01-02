@@ -19,16 +19,24 @@ use async_trait::async_trait;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_session_activity_rules::notification_relay::is_relay_tool;
 use tddy_work_queue_api::api::state_sync::{
     QueueHostRoute, QueueHostRoutes, RemoteItemSignals, RemoteSignalsApplier, RouteError,
     StateSyncError,
 };
 use tddy_work_queue_rules::sync_wire::{
-    decode_ack, decode_call, encode_ack, encode_call, ItemSignalsAck, APPLY_ITEM_SIGNALS,
+    decode_ack, decode_call, encode_ack, encode_call, is_queue_sync_tool, ItemSignalsAck,
+    APPLY_ITEM_SIGNALS,
 };
 
 use super::notification_relay::RelayCredentials;
 use super::ExecToolRpcHandler;
+
+/// Whether `tool_name` is one of the internal names answered only to a peer daemon over the common
+/// room: the notification relay's and the item-state call's. Never a tool.
+pub(super) fn is_peer_only_tool(tool_name: &str) -> bool {
+    is_relay_tool(tool_name) || is_queue_sync_tool(tool_name)
+}
 
 /// This daemon's routes to the daemons that hold queues.
 pub struct PeerQueueRoutes {
@@ -86,7 +94,7 @@ impl QueueHostRoute for PeerQueueRoute {
         let call = encode_call(&batch.to_call(&self.github_user)).map_err(RouteError)?;
         let answer = self
             .credentials
-            .call_with_body(&host, APPLY_ITEM_SIGNALS, &self.github_user, call)
+            .call(&host, APPLY_ITEM_SIGNALS, &self.github_user, call)
             .await
             .map_err(RouteError)?;
         decode_ack(&answer.result_json)

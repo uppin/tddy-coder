@@ -47,6 +47,7 @@ use tddy_tool_engine::EXEC_TOOL_SERVICE;
 use tddy_work_queue_rules::sync_wire::is_queue_sync_tool;
 use tokio::task::JoinHandle;
 
+use super::queue_sync::is_peer_only_tool;
 use super::watch_wake::WakeCue;
 use super::ExecToolRpcHandler;
 
@@ -93,21 +94,8 @@ impl RelayCredentials {
         Ok(tokens.signer().mint_relay(&user, RELAY_TOKEN_TTL))
     }
 
-    /// `body` as an internal relay call to `host` for `github_user`: its answer, or why none.
+    /// `args_json` as an internal relay call to `host` for `github_user`: its answer, or why none.
     pub(super) async fn call(
-        &self,
-        host: &str,
-        tool_name: &str,
-        github_user: &str,
-        body: &impl serde::Serialize,
-    ) -> Result<ExecuteToolResponse, String> {
-        let args_json = serde_json::to_string(body).map_err(|e| format!("serialize: {e}"))?;
-        self.call_with_body(host, tool_name, github_user, args_json)
-            .await
-    }
-
-    /// [`Self::call`] with the body already encoded as the call's `args_json`.
-    pub(super) async fn call_with_body(
         &self,
         host: &str,
         tool_name: &str,
@@ -144,7 +132,7 @@ impl RelayCredentials {
             host,
             FOLLOW_SESSION_NOTIFICATIONS,
             &request.github_user,
-            request,
+            serde_json::to_string(request).map_err(|e| e.to_string())?,
         )
         .await
         .map(|_| ())
@@ -202,7 +190,7 @@ impl RelayPorts for DaemonRelayPorts {
                 host,
                 RELAY_SESSION_NOTIFICATIONS,
                 &request.github_user,
-                request,
+                serde_json::to_string(request).map_err(|e| e.to_string())?,
             )
             .await?;
         serde_json::from_str(&answer.result_json)
@@ -484,9 +472,7 @@ impl ExecToolRpcHandler {
 /// Refuse one of the relay's internal names on `StreamExecuteTool`: a relay call is unary, so a
 /// stream naming one is never a relay call.
 pub(super) fn refuse_a_relay_name_on_a_stream(tool_name: &str) -> Result<(), Status> {
-    if tddy_session_activity_rules::notification_relay::is_relay_tool(tool_name)
-        || is_queue_sync_tool(tool_name)
-    {
+    if is_peer_only_tool(tool_name) {
         return Err(Status::permission_denied(format!(
             "{tool_name} is not a tool: it is answered only to another daemon over the common room"
         )));
