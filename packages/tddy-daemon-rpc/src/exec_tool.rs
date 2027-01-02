@@ -363,7 +363,7 @@ impl ExecToolRpcHandler {
     }
 
     /// What an orchestrator's write is judged by: this host's grants and reach.
-    pub(crate) fn write_grants(&self) -> role_guard::WriteGrants<'_> {
+    fn write_grants(&self) -> role_guard::WriteGrants<'_> {
         role_guard::WriteGrants {
             access: self.project_home_host.path_access.as_ref(),
             reaches: self

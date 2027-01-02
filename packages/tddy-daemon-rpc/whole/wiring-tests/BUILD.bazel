@@ -89,6 +89,7 @@ tddy_rust_crate(
         "//packages/tddy-session-agents",
         "//packages/tddy-service/replay:tddy-service-replay",
         "//packages/tddy-tool-engine",
+        "//packages/tddy-tool-engine/api:api",
         "//packages/tddy-tool-engine/session-tools:tddy-tool-engine-session-tools",
         # The roster follower the MCP server awaits.
         "//packages/tddy-tools",

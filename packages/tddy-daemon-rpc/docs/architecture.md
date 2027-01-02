@@ -10,7 +10,7 @@ this crate supplies the `H`.
 |---|---|---|---|
 | `ProjectRpcHandler` | `project.ProjectService` (family D) | `ProjectHandler` (`tddy-projects`) | `ListProjects`, `CreateProject`, `AddProjectToHost`, `ListProjectBranches`, `SetProjectDefaultBranch`, `SetProjectAccounts` |
 | `CatalogRpcHandler` | `catalog.CatalogService` (family A) | `CatalogHandler` (this crate, [catalog service](catalog-service.md)) | `ListTools`, `ListAgents`, `ListAgentModels`, `ListSubagents` |
-| `ExecToolRpcHandler` | `exec_tools.ExecToolService` (family L) | `ExecToolHandler` (`tddy-tool-engine`) | `ExecuteTool`, `StreamExecuteTool`, `ListExecTools`, `ListSessionToolCalls` |
+| `ExecToolRpcHandler` | `exec_tools.ExecToolService` (family L) | `ExecToolHandler` (this crate) | `ExecuteTool`, `StreamExecuteTool`, `ListExecTools`, `ListSessionToolCalls` |
 | `WorkQueueRpcHandler` | `work_queue.WorkQueueService` (family P) | `WorkQueueHandler` (`tddy-work-queue`) | `AddWorkItem`, `GetPrStatus`, `QueryBranch`, `ResolveWorkItemBase`, `LinkWorkItem`, `RepointWorkItem`, `ReorderWorkItem`, `PullBaseIntoBranch` |
 
 The stack tools, the work-queue family and the schedule watchers run a stack's operations through
@@ -338,6 +338,12 @@ per-caller port struct, its impl and `registered_project` — moved out of `proj
 | `work_queue` | the struct; `ports.rs` (`WorkQueueHandler`: it only delegates — the long bodies are inherent `*_rpc` methods of `WorkQueueRpcHandler` in `branch_reads.rs` (`query_branch`, `get_pr_status`, `resolve_work_item_base`), `item_writes.rs` (`add_work_item`, `link_work_item`), `repoint_rpc.rs` and `pull_base_rpc.rs`, because a trait impl cannot be split across files), `guards.rs` (`token_for_repoint`, `validate_repoint_target` — the refusals a mutation runs before it touches an orchestrator's plan; the recipe guard that stood here was deleted in `#orchestrators` 12/12), `project_stacks.rs` (`require_a_stack` — a `session_id`-addressed mutation refuses a session that owns no work queue, with `NO_WORK_QUEUE_HINT`), `work_queue_queries.rs` (the by-address RPCs; no RPC creates a queue), `pr_status.rs` (the PR leg of a branch resolution, read with the calling operator's GitHub credential; its *unavailable* answer warns through the gate below), `warn_gate.rs` (`WarnGate` — see [Unavailable warnings are de-duplicated](#unavailable-warnings-are-de-duplicated)), `branch_legs.rs` (the base-sync and worktree legs `QueryBranch` / `PullBaseIntoBranch` report), `blocking_lane.rs` (`BlockingLane`, `QueryBranchLanes` — see [`QueryBranch` and the blocking pool](#querybranch-and-the-blocking-pool)), `queue_watch.rs` (`WatchWorkQueue`: a snapshot, then one per new revision; `not_found` when the queue goes; a peer's address is `failed_precondition`, never forwarded), `queue_changes.rs` (`QueueChanges`: a `notify` watch on the queue record's directory — every writer in any process ends in an atomic rename of that file — which `WatchWorkQueue` and `StreamWorkQueueStatus` wake on), `status_stream.rs` (`StreamWorkQueueStatus`, woken by the GitHub inbox and by `QueueChanges`) |
 | `families` | `RpcHandlers` and its `DaemonRpcFamilies` implementation |
 | `test_util` | the test fixture (below); its `impl WorkQueueService for TestDaemon` forwarders live in `test_util/work_queue_service.rs` |
+
+The crate root also holds the exec family's service adapter, `exec_tool_service.rs`
+(`ExecToolHandler`, `ExecToolServiceImpl`) and `exec_tool_entry.rs` (`build_exec_tool_entry`). The
+handlers do not name the tool engine: they run a main's tools, build an orchestrator's reach and type
+into a terminal through the ports of `SessionTools` (`tddy-tool-engine/api`), which the host is given;
+a host with none refuses those by name.
 
 Behaviour at the wire is the lifecycle host's contract: `ExecuteTool` routes to the owning peer
 before it authenticates; each family's `RpcActivity` record counts are Catalog 1, ExecTool 3,

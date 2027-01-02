@@ -16,7 +16,6 @@ use serde_json::json;
 use crate::project_home_tools::tool_def;
 use tddy_tool_engine_contract::ToolDef;
 
-pub(crate) use tddy_tool_engine_api::api::start_options::StartOptionsQuery;
 pub(crate) use tddy_tool_engine_session_tools::tool_names::DESCRIBE_SESSION_START_OPTIONS;
 
 /// The tool's definition. Every argument is optional, and each is described.
