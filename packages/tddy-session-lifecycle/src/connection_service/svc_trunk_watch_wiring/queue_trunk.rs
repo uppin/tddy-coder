@@ -13,7 +13,7 @@ use async_trait::async_trait;
 use tddy_changeset_api::api::changeset::{TrunkChecks, WorkQueue};
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
 use tddy_github_api::api::pr_api::CheckRun;
-use tddy_github_api::api::trunk_feed::{Conditional, RepoSlug, TrunkFeed};
+use tddy_github_api::api::trunk_feed::{Conditional, RepoSlug};
 use tddy_github_inbox_api::api::GithubInboxReads;
 use tddy_session_activity::pr_activity::ChecksState;
 use tddy_session_activity::trunk_watch::TrunkSubscription;

@@ -295,7 +295,13 @@ fn an_armed_merge_waits_on_a_trunk_not_read_yet_and_a_running_one_and_a_propagat
     // When
     let unread = evaluate_with_trunk(&a_merge(false), &all_met(), &TrunkVerdict::Unknown);
     let running = evaluate_with_trunk(&a_merge(false), &all_met(), &TrunkVerdict::Running);
-    let propagation = evaluate_with_trunk(&a_propagation(), &all_met(), &TrunkVerdict::Unknown);
+    // A propagation is met once there is something to take; the trunk is not its condition.
+    let something_to_take = ScheduleSnapshot {
+        inbox_clean: 1,
+        ..all_met()
+    };
+    let propagation =
+        evaluate_with_trunk(&a_propagation(), &something_to_take, &TrunkVerdict::Unknown);
 
     // Then
     let trunk_detail = |view: &tddy_work_queue_rules::schedule::ScheduleView| {
