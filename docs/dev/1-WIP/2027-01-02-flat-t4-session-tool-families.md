@@ -105,7 +105,8 @@ They use `tddy_changeset_format`, `tddy_worktree_service_rules`, `tddy_git_contr
 
 - [x] Commit 1: this changeset.
 - No commit 2: no row is cut, so no row file is deleted.
-- [ ] `//tools/flat-dependencies:all` passes, before and after the work.
+- [x] `//tools/flat-dependencies:all` passes on this plan (4 of 4 targets).
+- [ ] It passes after the work.
 
 ## Plan
 
