@@ -72,7 +72,12 @@ const REPO: &str = "acme/alpha";
 struct GithubRecord {
     clients: Vec<(String, String)>,
     title_body_edits: Vec<(u64, Option<String>, Option<String>)>,
+    /// Every PR opened, as `(draft, head, base, title, body)`; the first is numbered `OPENED_PR`.
+    opened: Vec<(bool, String, String, String, String)>,
 }
+
+/// The number the stand-in GitHub gives the PR it opens.
+const OPENED_PR: u64 = 4321;
 
 /// GitHub as the stack tools reach it: no pull request exists for any branch, and a title/body
 /// edit is recorded and accepted.
@@ -82,6 +87,21 @@ struct RecordingGithub(Arc<Mutex<GithubRecord>>);
 impl RecordingGithub {
     fn clients_built(&self) -> Vec<(String, String)> {
         self.0.lock().unwrap().clients.clone()
+    }
+
+    fn opened(&self) -> Vec<(bool, String, String, String, String)> {
+        self.0.lock().unwrap().opened.clone()
+    }
+
+    fn open(&self, draft: bool, head: &str, base: &str, title: &str, body: &str) -> u64 {
+        self.0.lock().unwrap().opened.push((
+            draft,
+            head.to_string(),
+            base.to_string(),
+            title.to_string(),
+            body.to_string(),
+        ));
+        OPENED_PR
     }
 
     fn title_body_edits(&self) -> Vec<(u64, Option<String>, Option<String>)> {
@@ -132,12 +152,21 @@ impl GithubPrApi for RecordingGithub {
     }
     fn create_pr(
         &self,
-        _head: &str,
-        _base: &str,
-        _title: &str,
-        _body: &str,
+        head: &str,
+        base: &str,
+        title: &str,
+        body: &str,
     ) -> Result<u64, WorkflowError> {
-        Err(not_served("PR creation"))
+        Ok(self.open(false, head, base, title, body))
+    }
+    fn create_draft_pr(
+        &self,
+        head: &str,
+        base: &str,
+        title: &str,
+        body: &str,
+    ) -> Result<u64, WorkflowError> {
+        Ok(self.open(true, head, base, title, body))
     }
     fn disable_auto_merge(&self, _number: u64) -> Result<(), WorkflowError> {
         Err(not_served("auto-merge"))
@@ -507,7 +536,7 @@ fn pair(node_id: &str, title: &str) -> (String, String) {
     (node_id.to_string(), title.to_string())
 }
 
-const EVERY_STACK_TOOL: [&str; 36] = [
+const EVERY_STACK_TOOL: [&str; 37] = [
     "work_queue_list",
     "work_queue_status",
     "work_pr_read",
@@ -544,6 +573,7 @@ const EVERY_STACK_TOOL: [&str; 36] = [
     "work_group_status",
     "work_group_sync_stack",
     "work_group_spawn_session",
+    "work_item_open_pr",
 ];
 
 fn names(names: &[&str]) -> Vec<String> {
@@ -939,6 +969,61 @@ async fn work_item_update_with_sync_pr_publishes_with_the_project_accounts_token
     assert_eq!(
         world.github.title_body_edits(),
         vec![(42, Some("Project stack store".to_string()), None)]
+    );
+}
+
+#[tokio::test]
+async fn work_item_open_pr_opens_the_items_draft_as_the_project_account_and_assigns_it() {
+    // `#queue-truth` 3/12. Given a stack whose item n1 records its pushed branch, and main — a
+    // read-only session, which holds no GitHub credential of its own
+    let world = a_world().await;
+    let a = &world.a;
+    let queue_id = a.holds_a_stack(&world.main, &["Store"]);
+    a.stacks()
+        .update(THIS_PROJECT, &queue_id, |stack| {
+            stack.nodes[0].branch = Some("feature/alpha/n1".to_string());
+        })
+        .unwrap();
+
+    // When main opens n1's pull request
+    let opened = a
+        .answer_to(
+            &world.main,
+            "work_item_open_pr",
+            json!({ "queue_id": queue_id, "item_id": "n1" }),
+        )
+        .await;
+
+    // Then a draft of n1's branch was opened on the project's repository as the project's account,
+    // with the item's title, and the item now records it
+    let opened_prs = world.github.opened();
+    assert_eq!(
+        opened_prs
+            .iter()
+            .map(|(draft, head, _base, title, _body)| (*draft, head.as_str(), title.as_str()))
+            .collect::<Vec<_>>(),
+        vec![(true, "feature/alpha/n1", "Store")]
+    );
+    assert_eq!(
+        opened["pr"],
+        json!({
+            "number": OPENED_PR,
+            "url": format!("https://github.com/{REPO}/pull/{OPENED_PR}"),
+            "head_branch": "feature/alpha/n1",
+        })
+    );
+    assert_eq!(
+        world.github.clients_built(),
+        vec![(REPO.to_string(), PROJECTS_ACCOUNT_TOKEN.to_string())]
+    );
+    let record = a.stacks().read(THIS_PROJECT, &queue_id).unwrap();
+    assert_eq!(
+        record
+            .stack
+            .node("n1")
+            .and_then(|n| n.pr.as_ref())
+            .map(|pr| pr.number),
+        Some(OPENED_PR)
     );
 }
 

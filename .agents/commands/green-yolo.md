@@ -237,6 +237,9 @@ branch), correct the title (the full title rules in `pr-wrap` step 8), and push.
   gh pr create --base "$base" --head "$BRANCH" --title "$title" --body-file tmp/pr-body.md
   PR=$(gh pr view --json number --jq .number)
   ```
+  When the session owns the work queue and the branch is an item's, `work_item_open_pr { item_id,
+  base, title, body, draft: false }` opens it as the project's account **and assigns it to the item**
+  in one call; use it instead of `gh pr create`.
   The body states what the branch delivers (from the changeset's `## Summary`, captured **before**
   the wrap deletes it), the verification that ran, the TODO table with its decisions, and the
   changeset's final `## TODO` and `## Scope` as the `## Progress` section (`/update-context-docs` §

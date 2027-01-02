@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_changeset_format::changeset::MergeMethod;
-use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_format::changeset::{AssignedPr, WorkItem, WorkQueue};
 use tddy_core::WorkflowError;
 use tddy_fs_contract::Fs;
 use tddy_git_api::api::GitPlumbing;
@@ -23,8 +23,8 @@ use tddy_work_queue_api::api::engine::{
     QueueReads,
 };
 use tddy_work_queue_api::api::items::{
-    AddWorkItemInput, AdoptedPrFacts, DeletedNode, PullBaseReport, PullBaseRequest, RepointRequest,
-    SessionWorkQueue, StoredWorkQueue, UpdateWorkItemInput,
+    AddWorkItemInput, AdoptedPrFacts, DeletedNode, OpenPrInput, PullBaseReport, PullBaseRequest,
+    RepointRequest, SessionWorkQueue, StoredWorkQueue, UpdateWorkItemInput,
 };
 use tddy_work_queue_api::api::landing::{
     EngineRefusal, LandItem, LandReport, PropagateRequest, Propagated, QueueGit, QueueGithub,
@@ -109,6 +109,15 @@ impl QueueItems for ScriptedEngine {
         _: &dyn GithubPrInsightApi,
     ) -> Result<WorkItem, String> {
         unscripted("adopt_pr_as_work_item")
+    }
+
+    fn open_item_pr(
+        &self,
+        _: &StoredWorkQueue<'_>,
+        _: &OpenPrInput<'_>,
+        _: &dyn GithubPrApi,
+    ) -> Result<AssignedPr, String> {
+        unscripted("open_item_pr")
     }
 
     fn sync_node_to_github_pr(

@@ -263,6 +263,25 @@ copy taken earlier — and a daemon that holds no vaults still refuses with the 
 reason. The inbox keeps one reader per repository, so two projects of one repository on
 one host share cached rows (`docs/dev/todo/2026-11-22-github-inbox-reads-a-repository-with-one-projects-credential.md`).
 
+### Opening an item's pull request *(added 2027-01-02, `#queue-truth` 3/12)*
+
+`work_item_open_pr { item_id, base?, title?, body?, draft? }` opens the item's pull request **as the project's
+GitHub account** from the item's branch and **assigns it to the item in the same call**, so the queue knows every
+PR a streak opens. It is an owner tool (an addressed session is not offered it), a daemon exec tool in
+`tddy-tool-engine::work_item_open_pr_tools`, and it answers `{ item_id, pr: { number, url, head_branch } }`.
+
+- **Defaults.** The base is the branch of the item's line parent (its first parent), else the project's trunk;
+  the title and body are the item's title and description. `draft` defaults to **true** — the streak workflow
+  opens drafts — and `draft: false` opens a ready PR. A named `base`, `title` or `body` is sent as given.
+- **Refusals write nothing on GitHub.** The queue checks before the write: an unknown item, an item that already
+  has a PR (the refusal names it), and an item that records no branch (the refusal names the push to make) are
+  refused with no call to GitHub. "Pushed" is read as "the item records a branch"; GitHub itself refuses a head
+  that is not pushed, and that refusal is reported verbatim.
+- **Assignment is the existing path.** The opened PR is recorded on `WorkItem.pr` as an assignment is, and the PR
+  watch subscribes to it as for one.
+- **Drafts are a separate GitHub call.** `GithubPrApi::create_draft_pr` posts `"draft": true`; its default body
+  refuses, so an implementor that cannot open a draft never opens a ready PR in its place.
+
 ### Labels and badges on a work item *(added 2026-11-22)*
 
 A work item carries the agent's and the user's own annotations, apart from the derived internal status

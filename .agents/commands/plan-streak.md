@@ -567,6 +567,10 @@ gh pr create --draft \
   --body-file <planned-body-file>
 ```
 
+- **When this session owns the streak's work queue**, open the PR through it instead of `gh pr create`:
+  `work_item_open_pr { item_id, base: "$BASE", title, body, draft: true }` opens it as the project's
+  account from the item's pushed branch **and assigns it to the item** in the same call, so the queue knows
+  it — no `work_item_assign_pr` follows. Without a queue, use `gh pr create --draft` as above.
 - **`--draft` is not optional here** and it is a human act — nothing in the API layer sets it for
   you. A draft node is *live* (it reads as `open`), not planned.
 - **`--base` is the base 6a cut from**: the trunk for a stack root or a standalone node, the
@@ -1064,7 +1068,7 @@ actionable the moment some node builds the seam.
   → checkpoint: placement rules hold, nothing cut, delete whole-work discovery (own draft), report
   → PASS 2 — contracts and compilation (per node, in streak order, in this worktree)
         cut feature/<slug>/<node> from origin/<base>   (trunk for a root or standalone)
-        commit 1 (its docs) → push → gh pr create --draft --base <base> → work_item_assign_pr
+        commit 1 (its docs) → push → work_item_open_pr (opens + assigns; gh pr create --draft --base <base> → work_item_assign_pr without a queue)
         build + baseline → owned API surface → failing acceptance tests (self-reviewed, ## Decisions)
         → failing unit/integration tests → commit 2 → push
         REVISE THE LINKS: what the code showed → placement, dependencies, waves, queue, drafts

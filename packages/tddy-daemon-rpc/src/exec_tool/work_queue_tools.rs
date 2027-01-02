@@ -256,6 +256,15 @@ impl GithubPrApi for RecordingGithubClient {
     ) -> Result<u64, tddy_core::WorkflowError> {
         self.checked(|client| client.create_pr(head, base, title, body))
     }
+    fn create_draft_pr(
+        &self,
+        head: &str,
+        base: &str,
+        title: &str,
+        body: &str,
+    ) -> Result<u64, tddy_core::WorkflowError> {
+        self.checked(|client| client.create_draft_pr(head, base, title, body))
+    }
     fn disable_auto_merge(&self, number: u64) -> Result<(), tddy_core::WorkflowError> {
         self.checked(|client| client.disable_auto_merge(number))
     }
@@ -419,6 +428,7 @@ fn response_of(outcome: ToolOutcome) -> ExecuteToolResponse {
 
 mod group_ops;
 mod item_file_ops;
+mod open_pr_ops;
 mod queue_legs;
 
 pub(crate) mod pr_watch_sync;

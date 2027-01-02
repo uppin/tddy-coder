@@ -8,6 +8,7 @@ use tddy_tool_engine::work_item_annotation_tools::WORK_ITEM_ANNOTATION_TOOL_NAME
 use tddy_tool_engine::work_item_file_tools::WORK_ITEM_FILE_TOOL_NAMES;
 use tddy_tool_engine::work_item_git_tools::WORK_ITEM_GIT_TOOL_NAMES;
 use tddy_tool_engine::work_item_link_tools::WORK_ITEM_LINK_TOOL_NAMES;
+use tddy_tool_engine::work_item_open_pr_tools::{WORK_ITEM_OPEN_PR, WORK_ITEM_OPEN_PR_TOOL_NAMES};
 use tddy_tool_engine::work_queue_access::{
     work_queue_access_of, work_queue_tools_offered_to, WorkQueueAccess,
 };
@@ -89,6 +90,7 @@ fn the_owner_is_offered_every_work_tool_except_creation() {
         .chain(tddy_tool_engine::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES.iter())
         .chain(WORK_ITEM_FILE_TOOL_NAMES.iter())
         .chain(tddy_tool_engine::work_group_tools::WORK_GROUP_TOOL_NAMES.iter())
+        .chain(WORK_ITEM_OPEN_PR_TOOL_NAMES.iter())
         .chain(WORK_ITEM_GIT_TOOL_NAMES.iter())
         .map(|name| name.to_string())
         .collect();
@@ -108,5 +110,17 @@ fn an_addressed_session_is_offered_the_reads_and_nobody_else_anything() {
             ],
             Vec::<String>::new()
         )
+    );
+}
+
+#[test]
+fn work_item_open_pr_is_offered_to_the_queue_owner_only() {
+    // `#queue-truth` 3/12
+    assert_eq!(
+        (
+            names(Some(WorkQueueAccess::Owner)).contains(&WORK_ITEM_OPEN_PR.to_string()),
+            names(Some(WorkQueueAccess::Addressed)).contains(&WORK_ITEM_OPEN_PR.to_string()),
+        ),
+        (true, false)
     );
 }

@@ -361,6 +361,7 @@ mod tests {
             .chain(crate::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES.iter())
             .chain(crate::work_item_file_tools::WORK_ITEM_FILE_TOOL_NAMES.iter())
             .chain(crate::work_group_tools::WORK_GROUP_TOOL_NAMES.iter())
+            .chain(crate::work_item_open_pr_tools::WORK_ITEM_OPEN_PR_TOOL_NAMES.iter())
             .chain(WORK_ITEM_GIT_TOOL_NAMES.iter())
             .map(|name| name.to_string())
             .collect();

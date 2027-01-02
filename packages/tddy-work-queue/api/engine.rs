@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_changeset_format::changeset::{MergeMethod, WorkItem, WorkQueue};
+use tddy_changeset_format::changeset::{AssignedPr, MergeMethod, WorkItem, WorkQueue};
 use tddy_fs_contract::Fs;
 use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
@@ -26,8 +26,8 @@ use tddy_work_queue_rules::waves::QueueWaves;
 use super::chain_health::ItemChainHealth;
 use super::commit_flow::{CommitFlowError, InboxEntry, ItemCounts, OutboxEntry};
 use super::items::{
-    AddWorkItemInput, AdoptedPrFacts, DeletedNode, PullBaseReport, PullBaseRequest, RepointRequest,
-    SessionWorkQueue, StoredWorkQueue, UpdateWorkItemInput,
+    AddWorkItemInput, AdoptedPrFacts, DeletedNode, OpenPrInput, PullBaseReport, PullBaseRequest,
+    RepointRequest, SessionWorkQueue, StoredWorkQueue, UpdateWorkItemInput,
 };
 use super::landing::{
     EngineRefusal, LandItem, LandReport, PropagateRequest, Propagated, QueueGit, QueueGithub,
@@ -70,6 +70,14 @@ pub trait QueueItems: Send + Sync {
         parents: Vec<String>,
         gh: &dyn GithubPrInsightApi,
     ) -> Result<WorkItem, String>;
+    /// Open `input.item_id`'s pull request as the project's account and assign it to the item
+    /// (`#queue-truth` 3/12). Refused before GitHub is called when the item has a PR or no branch.
+    fn open_item_pr(
+        &self,
+        home: &StoredWorkQueue<'_>,
+        input: &OpenPrInput<'_>,
+        gh: &dyn GithubPrApi,
+    ) -> Result<AssignedPr, String>;
     fn sync_node_to_github_pr(
         &self,
         home: &StoredWorkQueue<'_>,

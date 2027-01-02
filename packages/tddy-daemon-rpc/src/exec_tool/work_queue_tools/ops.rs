@@ -256,6 +256,23 @@ pub(super) fn run(
                 item_links::assign_pr(queue, &item_id, assigned)
             })
         }
+        WorkQueueOp::OpenPr {
+            item_id,
+            base,
+            title,
+            body,
+            draft,
+        } => super::open_pr_ops::open_pr(
+            env,
+            github,
+            super::open_pr_ops::OpenPrRequest {
+                item_id,
+                base,
+                title,
+                body,
+                draft,
+            },
+        ),
         WorkQueueOp::UnassignPr { item_id } => {
             annotation_edits::edit_links(env, &item_id, |queue| {
                 item_links::unassign_pr(queue, &item_id)
