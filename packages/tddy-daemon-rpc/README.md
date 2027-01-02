@@ -68,8 +68,8 @@ conversation's worktree, and `resolve_exec_tool_worktree` refuses an unsafe id b
 - [tddy-work-queue](../tddy-work-queue/docs/architecture.md) — its interface defines
   `WorkQueueHandler`; `WorkQueueServiceImpl`, the adapter over it, is this crate's
 - [tddy-projects](../tddy-projects/docs/project-service.md),
-  [tddy-discovery](../tddy-discovery/docs/catalog-service.md),
-  [tddy-tool-engine](../tddy-tool-engine/README.md) — the other three families' traits and service
-  adapters
+  [tddy-tool-engine](../tddy-tool-engine/README.md) — the project and exec-tool families' traits and
+  service adapters
+- [`catalog.CatalogService`](docs/catalog-service.md) — its trait, adapter and entry are this crate's
 - [tddy-daemon](../tddy-daemon/docs/daemon-endpoint.md) — the composition root that installs
   `RpcHandlers`

@@ -21,7 +21,6 @@ Raw lines. Consumers are the packages that name `tddy_discovery::<module>` (meas
 | ~1.5k | `openai.rs`, `backend.rs` | OpenAI-compatible chat client; one-shot `SpecializedAgentBackend: CodingBackend` loop | acp, session-agents (`openai`); coder (`backend`) | `tddy-agent-model-loop` (new) |
 | ~0.5k | `tools.rs`, `discovery.rs` | READ/GLOB/GREP executor (local or via `ExecToolService`); citation-line parser | internal only | `tddy-agent-model-loop` |
 | ~0.6k | `agent_def.rs`, `warmup.rs` | YAML `SpecializedAgentDef` (`<tddyhome>/agents/*.yaml`), the single config surface; start-time endpoint warm-up gate | `agent_def`: 11 packages; `warmup`: daemon-kernel, sandbox-app, session-lifecycle | `tddy-agent-defs` (new) |
-| ~0.2k | `catalog_service.rs`, `catalog_entry.rs` | `catalog.CatalogService` adapter over a host-wired `CatalogHandler` | daemon-rpc | `tddy-session-catalog` (exists, 1.5k) or `tddy-daemon-rpc` |
 | ~0.1k | `agent_list_mapping.rs` | agent-list mapping | daemon-kernel | check against `tddy-daemon-kernel`'s own `agent_list_mapping` (lifecycle's copy moved there in #carve 21/21 R1): two modules with one name is a duplication to resolve, not to move |
 
 `agent_def` is the widest-used surface (84 references across 11 packages), so it is the first module
@@ -32,7 +31,7 @@ to move and the one that most needs a `pub use` facade during the drain.
 1. `agent_def` + `warmup` → `tddy-agent-defs`. Widest fan-in, smallest, and nothing below it.
 2. `openai` + `backend` + `tools` + `discovery` → `tddy-agent-model-loop`.
 3. `subagent` + `roster` + `subagent_runtime` → `tddy-subagent`.
-4. `catalog_service` / `catalog_entry` / `agent_list_mapping` to their owners.
+4. `agent_list_mapping` to its owner (`catalog_service` / `catalog_entry` are in `tddy-daemon-rpc`).
 5. Delete `tddy-discovery` and re-point its 14 dependents' manifests.
 
 Each step leaves `pub use` re-exports in `tddy-discovery` until step 5, so no consumer is edited
