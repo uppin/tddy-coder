@@ -75,8 +75,9 @@ None on an API. Files shared with the sibling 69a (`feature/flat-t4/tools-core`)
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `tools/flat-dependencies/allowlist/P374.json` and `P380.json` are deleted.
-- [ ] `//tools/flat-dependencies:all` with the rows gone: `guard_test` fails on exactly these two edges, in the crate and its test targets.
+- [x] Commit 2: `tools/flat-dependencies/allowlist/P374.json` and `P380.json` are deleted.
+- [x] `//tools/flat-dependencies:all` with the rows gone: `guard_test` fails on exactly these two edges, in the crate and its test targets (39 lines
+  each). `api_diamond_wiring_test`, `api_unit_tests_test` and `lines_test` pass.
 - No stubs are pushed.
 
 ## Green wave
@@ -213,3 +214,4 @@ Build the test targets of `tddy-tools` (and `whole`), `tddy-tools-cli`, `tddy-di
 - **The ports are installed once, not passed**, as the facilitating daemon is today. Alternative, parameters through `PermissionServer::new` and the commands, rejected: about 60 test calls and 20 free functions change for no gain.
 - **Log targets follow the code.** They name a module path. The one filter in the repository, `sandbox-config.example.yaml:89`, sets both `tddy_tools` and `tddy_discovery`.
 - **Hand moves (operator, engine under investigation):** the files of § 3 and the suites of § 5.
+- **Self-review of the contract against this document:** two rows, two edges in the guard's output, and every name `tddy-tools` takes from either crate has a treatment above. No part is a cascade, so no follow-up node is cut.
