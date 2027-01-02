@@ -122,14 +122,14 @@ fn measure(
 
 impl QueueSyncHost {
     /// Read worktrees with `git` from now on. Until then none is read.
-    pub(super) fn attach_worktrees(&self, git: GitProgram) {
+    pub(in crate::runtime) fn attach_worktrees(&self, git: GitProgram) {
         if self.worktrees.git.set(git).is_err() {
             log::error!("the worktrees' git was attached twice; keeping the first");
         }
     }
 
     /// What the worktree service tells of each checkout it changes.
-    pub(super) fn worktree_changes(self: &Arc<Self>) -> Arc<dyn WorktreeChanges> {
+    pub(in crate::runtime) fn worktree_changes(self: &Arc<Self>) -> Arc<dyn WorktreeChanges> {
         Arc::new(ChangesToRefresh {
             host: Arc::clone(self),
         })
@@ -223,7 +223,7 @@ impl QueueSyncHost {
     /// Once, at the daemon's start: record the worktree of every item of every queue this daemon
     /// stores, for the OS users `config` maps. The worktrees are read one after the other, off the
     /// startup path.
-    pub(super) fn sweep_worktrees(self: &Arc<Self>, config: &Arc<DaemonConfig>) {
+    pub(in crate::runtime) fn sweep_worktrees(self: &Arc<Self>, config: &Arc<DaemonConfig>) {
         let host = Arc::clone(self);
         let users: Vec<String> = config
             .users
