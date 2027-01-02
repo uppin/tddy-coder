@@ -162,6 +162,11 @@
 //! `tddy/floodStderr` writes [`STDERR_FLOOD_BYTES`] to stderr before replying. A host that pipes
 //! the server's stderr without draining it fills the pipe buffer, and the server then blocks
 //! mid-write — so both this reply and every later one go unanswered.
+//!
+//! `tddy/floodStdout` sends [`STDOUT_FLOOD_MESSAGES`] `$/progress` notifications of
+//! [`STDOUT_FLOOD_MESSAGE_BYTES`] each, as fast as the client takes them, then replies with how many
+//! it sent. A client that loses any of its server's output loses its place in the messages too, and
+//! this reply and every later one are never recognised.
 
 use std::io::{Read, Write};
 
@@ -900,6 +905,25 @@ fn the_server_goes_busy_before_this_hover(hovers_answered: u32) -> bool {
     after != 0 && hovers_answered == after
 }
 
+/// How many notifications `tddy/floodStdout` sends.
+const STDOUT_FLOOD_MESSAGES: usize = 3000;
+
+/// How much text each of them carries: 12 MB in all, far more than a client has read when the last
+/// one is written.
+const STDOUT_FLOOD_MESSAGE_BYTES: usize = 4096;
+
+/// Send [`STDOUT_FLOOD_MESSAGES`] progress reports, each with its number.
+fn flood_stdout() {
+    let text = "x".repeat(STDOUT_FLOOD_MESSAGE_BYTES);
+    for number in 0..STDOUT_FLOOD_MESSAGES {
+        send(&json!({
+            "jsonrpc": "2.0",
+            "method": "$/progress",
+            "params": { "token": "fake-lsp-flood", "value": { "kind": "report", "number": number, "message": text } },
+        }));
+    }
+}
+
 fn flood_stderr() {
     let line = "fake_lsp: stderr flood\n".repeat(64);
     let stderr = std::io::stderr();
@@ -1263,6 +1287,11 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
         }
         // Replays the methods of the requests the client asked to cancel.
         "tddy/cancelledRequests" => reply(id, recorded_cancellations()),
+        // Sends more than a client reads at once, then replies.
+        "tddy/floodStdout" => {
+            flood_stdout();
+            reply(id, json!(STDOUT_FLOOD_MESSAGES))
+        }
         // Writes more to stderr than a pipe buffer holds, then replies.
         "tddy/floodStderr" => {
             flood_stderr();

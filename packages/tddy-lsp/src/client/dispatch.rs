@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use bytes::Bytes;
 use serde_json::{json, Value};
-use tokio::sync::{broadcast, mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot};
 
 use super::commands::{apply_edit_answer, ApplyEditCapture};
 use super::parse::parse_diagnostics;
@@ -30,26 +30,30 @@ pub(super) struct Routes {
 /// Drain the server's stdout: correlate responses to pending requests and cache
 /// `publishDiagnostics` notifications, until the server has gone. Then every request in flight fails
 /// and the notification streams end.
+///
+/// `stdout` holds every byte the server wrote. A piece missing from it would take more than itself:
+/// what follows would no longer start at a message, and no later answer would be recognised.
 pub(super) async fn read_loop(
-    mut stdout: broadcast::Receiver<Bytes>,
+    mut stdout: mpsc::Receiver<Bytes>,
     mut ended: oneshot::Receiver<String>,
     routes: Routes,
 ) {
     let mut frames = FrameReader::new();
+    // Once the output has ended, the host is about to say how the server did.
+    let mut reading = true;
     let how = loop {
         tokio::select! {
             // What the server wrote before it went is routed first: an answer it managed to send is
             // still the answer.
             biased;
-            chunk = stdout.recv() => match chunk {
-                Ok(bytes) => {
+            chunk = stdout.recv(), if reading => match chunk {
+                Some(bytes) => {
                     frames.push(&bytes);
                     while let Some(message) = frames.next_message() {
                         route(&message, &routes);
                     }
                 }
-                Err(broadcast::error::RecvError::Lagged(_)) => continue,
-                Err(broadcast::error::RecvError::Closed) => break "its output was closed".to_string(),
+                None => reading = false,
             },
             // An error is the client having been dropped, which leaves nobody to tell anything.
             how = &mut ended => break how.unwrap_or_default(),
@@ -66,7 +70,7 @@ pub(super) async fn read_loop(
 
 /// Answer what the server asks of this client, and hand everything else to [`dispatch`].
 fn route(message: &Value, routes: &Routes) {
-    if let Some(reply) = configuration_reply(message, &routes.configuration.settings()) {
+    if let Some(reply) = configuration_reply(message, || routes.configuration.settings()) {
         let _ = routes.stdin.send(Bytes::from(encode_message(&reply)));
         // After the reply is queued: whoever waits for this may write its next request.
         routes.configuration.note_answered();
@@ -139,11 +143,14 @@ fn dispatch(
 
 /// The reply to a `workspace/configuration` request, answered from the launch's settings; `None` for
 /// any other message, which [`dispatch`] handles.
-fn configuration_reply(message: &Value, settings: &Value) -> Option<Value> {
+///
+/// `settings` is called only for such a request: a Bazel workspace's are megabytes, and a copy of
+/// them for every message would leave the client far behind a server that reports its progress.
+fn configuration_reply(message: &Value, settings: impl FnOnce() -> Value) -> Option<Value> {
     let method = message.get("method").and_then(Value::as_str)?;
     let id = message.get("id").cloned()?;
     (method == "workspace/configuration").then(|| {
-        let result = configuration_answer(settings, message.get("params"));
+        let result = configuration_answer(&settings(), message.get("params"));
         json!({ "jsonrpc": "2.0", "id": id, "result": result })
     })
 }
