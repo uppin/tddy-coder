@@ -31,7 +31,8 @@ A session owns its connection: dropping the last handle leaves the room, so call
   broadcast subscription, an absent peer and an unreachable server.
 - **In memory** (`in_memory`, behind the `test-support` feature, enabled in dev-dependencies only) —
   `InMemoryRoomConnector` records every join and answers from a script (`Joined`, `PeerAbsent`,
-  `Unreachable`); `a_session_with_one_duplex()` serves one duplex whose far end a test plays.
+  `Unreachable`); `a_session_with_one_duplex()` serves one duplex whose far end a test plays
+  (`DuplexPeer::fail` ends it the way a room that went away does).
 
 ## Wiring
 
