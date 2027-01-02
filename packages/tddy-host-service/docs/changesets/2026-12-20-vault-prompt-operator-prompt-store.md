@@ -10,6 +10,6 @@ plus resolved prompts (`PromptResolution` gains `Declined`). `operator_prompt_st
 decline, daemon-id filter (another daemon's prompt is `Unimplemented` until n4).
 
 `host_prompts.rs` stands at 565 production lines (was 441); not split here — n3, n4 and n5 all
-touch it. Recorded in [`oversized-file-host-prompts.md`](../code-issues/oversized-file-host-prompts.md).
+touch it. Recorded in `oversized-file-host-prompts.md` (closed since).
 
 Cross-package scope: [`2026-12-20-vault-prompt-operator-prompt-store.md`](../../../../docs/dev/changesets/2026-12-20-vault-prompt-operator-prompt-store.md).

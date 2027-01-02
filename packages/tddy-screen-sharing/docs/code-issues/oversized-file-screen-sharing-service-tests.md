@@ -1,7 +1,7 @@
 # oversized-file: screen_sharing_service_tests
 
 **Location:** `packages/tddy-screen-sharing/whole/wiring-tests/tests/host_desktop_streams_acceptance.rs`
-(`src/screen_sharing_service_tests.rs` until `#flat-t4` 24b, which left one 90-line test there)
+(`src/screen_sharing_service_tests.rs` until `#flat-t4` 24b, which left one test there, 72 lines)
 **Category:** oversized-file
 **Detected:** 2026-12-20 by `/pr-wrap` 3.5 file-length gate
 **Metrics:** 1373 → 1397 production lines (+24 by #1271)
@@ -20,6 +20,7 @@ territory only if the harness moves code; otherwise ordinary work
 | 2026-12-28 | 1401 → 1401 | #1472 (`#flat-ports` 2/16): touched and **unchanged** by it — `use` paths switch to the kernel's `:api` and the config library. Not split (same reason as before). Still over budget, stays open |
 | 2026-12-28 | 1401 → 1401 | #1463 (`#flat-api` 8/9): touched by it and **unchanged by it** — the mechanical `tddy_ssh_key::` → `tddy_ssh_key_api::api::` path rename only. Still over budget, stays open |
 | 2026-12-28 | 1401 → 1401 | #1539 (`#flat-t4` 1): touched and **unchanged** by it, a path rename only |
+| 2027-01-02 | 1401 → 1374 | #1719 (`#flat-t4` 24b): the suite moved to the wiring part's `tests/` as one file, 17 tests; the gate no longer counts it as production source. **Not split** into one scenario group per file, which is what is left |
 
 ## What the tool found
 

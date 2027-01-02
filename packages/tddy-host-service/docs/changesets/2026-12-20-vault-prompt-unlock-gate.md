@@ -10,6 +10,6 @@ double-delivering a prompt the prime/follow gap would otherwise emit twice — r
 PR's own one-prompt acceptance test, no API change.
 
 `host_prompts.rs` stands at 571 production lines (was 565); not split here — n4 extends this
-file. Recorded in [`oversized-file-host-prompts.md`](../code-issues/oversized-file-host-prompts.md).
+file. Recorded in `oversized-file-host-prompts.md` (closed since).
 
 Cross-package scope: [`2026-12-20-vault-prompt-unlock-gate.md`](../../../../docs/dev/changesets/2026-12-20-vault-prompt-unlock-gate.md).
