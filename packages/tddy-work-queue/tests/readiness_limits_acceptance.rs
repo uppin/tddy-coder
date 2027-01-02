@@ -4,7 +4,7 @@
 //! The queue is a real door over an in-memory store; the facts outside it (running checks, the host
 //! roster) are a fake the test sets.
 //!
-//! PRD: `docs/ft/coder/1-WIP/PRD-2027-01-01-queue-truth-readiness-limits.md`.
+//! Feature: `docs/ft/coder/pr-stacking.md` § Readiness holds.
 
 use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicU64, Ordering};

@@ -3,7 +3,7 @@
  * *held* with the reason, Start's warning names it while Start still works, a released hold leaves
  * the row, and the owner sets the limits from the queue's toolbar.
  *
- * Feature: docs/ft/coder/1-WIP/PRD-2027-01-01-queue-truth-readiness-limits.md
+ * Feature: docs/ft/coder/pr-stacking.md (Readiness holds)
  */
 
 import React from "react";
