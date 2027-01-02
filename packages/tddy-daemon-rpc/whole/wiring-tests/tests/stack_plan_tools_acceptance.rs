@@ -507,7 +507,7 @@ fn pair(node_id: &str, title: &str) -> (String, String) {
     (node_id.to_string(), title.to_string())
 }
 
-const EVERY_STACK_TOOL: [&str; 36] = [
+const EVERY_STACK_TOOL: [&str; 37] = [
     "work_queue_list",
     "work_queue_status",
     "work_pr_read",
