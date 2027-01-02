@@ -18,8 +18,6 @@
 mod progress_fold;
 mod remote_calls;
 
-pub use remote_calls::{InFlightRemoteCall, RemoteCallOutcome, RemoteCallRecord, MAX_REMOTE_CALLS};
-
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -30,120 +28,16 @@ use crate::start_ledger::progress_fold::apply_progress;
 use anyhow::Context;
 use async_trait::async_trait;
 use futures_util::{Stream, StreamExt};
-use serde::{Deserialize, Serialize};
 use tddy_rpc::Code;
 use tddy_service_interface::proto::session::start_session_event::Event;
 use tddy_service_interface::proto::session::{StartSessionEvent, StartSessionResponse};
-
-pub const GET_SESSION_START: &str = "GetSessionStart";
-pub const CANCEL_SESSION_START: &str = "CancelSessionStart";
+use tddy_tool_engine_api::api::start_ledger::{
+    SessionStartLedger, StartEvents, StartHandle, StartLedgerRecord, StartLedgers, StartState,
+    StartedSessionDetails,
+};
 
 /// The reason a record still `running` at a daemon's restart is marked failed with.
 const RESTARTED_DURING_START: &str = "the daemon restarted during the start";
-
-/// What the caller of an asynchronous start is handed back at once.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StartHandle {
-    /// The ledger key `GetSessionStart` and `CancelSessionStart` take.
-    pub start_id: String,
-    /// The background task the start runs as, on `daemon_instance_id`.
-    pub task_id: String,
-    pub daemon_instance_id: String,
-}
-
-/// Where a start is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum StartState {
-    Running,
-    Succeeded,
-    Failed,
-    Cancelled,
-}
-
-/// The step a start last reported (`StartPhase`), by its name: `clone`, `worktree`,
-/// `semantic_index`, `agent` or `key_unlock`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StartStep {
-    pub step: String,
-    /// `running` between the step's begin and end, `done` after its end.
-    pub status: String,
-    /// What the step waits on, as its begin said — `waiting for the passphrase of <key> on
-    /// <machine>` for `key_unlock`. Absent when the step said nothing more than its name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub detail: Option<String>,
-}
-
-/// The latest `git clone --progress` line a start reported.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StartCloneProgress {
-    pub stage: String,
-    pub percent: u32,
-}
-
-/// One start, as `GetSessionStart` answers it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct StartLedgerRecord {
-    pub start_id: String,
-    pub task_id: String,
-    pub daemon_instance_id: String,
-    pub state: StartState,
-    pub step: Option<StartStep>,
-    pub clone_progress: Option<StartCloneProgress>,
-    /// Set once the start succeeded.
-    pub session_id: Option<String>,
-    /// The started session's branch and worktree, as the host running it lists them; set with
-    /// `session_id` (the start's own result carries neither).
-    pub branch: Option<String>,
-    pub worktree: Option<String>,
-    /// Why the start failed or was cancelled.
-    pub error: Option<String>,
-    pub updated_at_unix_ms: u64,
-    /// The started session's name, as the host running it lists it; set with `session_id` when the
-    /// session has one. Defaulted, so a record written before names existed still reads.
-    #[serde(default)]
-    pub display_name: Option<String>,
-    /// The start's remote calls, oldest first, at most [`MAX_REMOTE_CALLS`]. Defaulted, so a
-    /// record written before the log existed still reads.
-    #[serde(default)]
-    pub remote_calls: Vec<RemoteCallRecord>,
-    /// The start's remote calls that have begun and not yet ended, oldest first: added by a
-    /// `remote_call_activity` `started`, its `last_stderr` replaced by each `stderr_line`, removed by
-    /// the `remote_call` with the same `call_id`. A start that died mid-call keeps the call here.
-    /// Defaulted, so a record written before it existed still reads.
-    #[serde(default)]
-    pub in_flight_remote_calls: Vec<InFlightRemoteCall>,
-    /// The commit the started session's worktree was cut from, set with `session_id`
-    /// (`#orchestra` 4/9). Defaulted, so a record written before it existed still reads.
-    #[serde(default)]
-    pub base_commit: Option<String>,
-    /// How many commits `base_commit` was behind its remote tip when the worktree was cut, set with
-    /// `base_commit`.
-    #[serde(default)]
-    pub base_behind: Option<u32>,
-}
-
-/// A started session as the host running it lists it: what its record carries beside its id.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StartedSessionListing {
-    pub branch: String,
-    pub worktree: String,
-    /// Empty for a session with no name.
-    pub display_name: String,
-}
-
-/// Looks up a started session as the host running it lists it, for the record's branch, worktree
-/// and name. The drain asks once, when the start succeeds, before the record is written as
-/// succeeded, so a reader never sees a session without its branch.
-#[async_trait]
-pub trait StartedSessionDetails: Send + Sync {
-    /// `session_id` as `daemon_instance_id` lists it, or `None` when that host does not list it.
-    async fn listing(
-        &self,
-        daemon_instance_id: &str,
-        session_id: &str,
-    ) -> Option<StartedSessionListing>;
-}
 
 /// The ledgers this process has already recovered, by their session directory.
 static RECOVERED_LEDGERS: OnceLock<Mutex<HashSet<PathBuf>>> = OnceLock::new();
@@ -281,6 +175,37 @@ impl StartLedger {
             .write_atomic(&path, &bytes, None)
             .with_context(|| format!("replacing {}", path.display()))?;
         Ok(())
+    }
+}
+
+#[async_trait]
+impl SessionStartLedger for StartLedger {
+    fn read(&self, start_id: &str) -> anyhow::Result<StartLedgerRecord> {
+        StartLedger::read(self, start_id)
+    }
+
+    async fn begin(
+        &self,
+        events: StartEvents,
+        details: Option<Arc<dyn StartedSessionDetails>>,
+    ) -> Result<StartHandle, String> {
+        begin_recorded_start_with(self.clone(), events, details).await
+    }
+}
+
+/// Opens each session's [`StartLedger`], as the wired daemon does.
+pub struct EngineStartLedgers;
+
+impl StartLedgers for EngineStartLedgers {
+    fn recovered_in_session_dir(
+        &self,
+        session_dir: &Path,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> anyhow::Result<Arc<dyn SessionStartLedger>> {
+        Ok(Arc::new(StartLedger::recovered_in_session_dir(
+            session_dir,
+            fs,
+        )?))
     }
 }
 

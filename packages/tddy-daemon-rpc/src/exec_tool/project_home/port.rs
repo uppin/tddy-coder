@@ -16,8 +16,8 @@ use tddy_tool_engine::project_home_tools::{
 };
 use tddy_tool_engine::project_home_worktree_tools::WorktreeEntry;
 use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, TranscriptItem};
-use tddy_tool_engine::start_ledger::{StartHandle, StartLedgerRecord};
 use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
+use tddy_tool_engine_api::api::start_ledger::{StartHandle, StartLedgerRecord};
 use tddy_tool_engine_api::api::start_session_args::{StartContext, StartSessionArgs};
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
@@ -172,7 +172,7 @@ impl ProjectHomePort for DaemonProjectHome {
     ) -> anyhow::Result<()> {
         let ledger = self.start_ledger_of(home_session_id)?;
         self.launch
-            .cancel_recorded_start(&ledger, start_id, &self.session_token)
+            .cancel_recorded_start(ledger.as_ref(), start_id, &self.session_token)
             .await
     }
 

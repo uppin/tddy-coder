@@ -59,7 +59,6 @@ tddy_rust_crate(
         "//packages/tddy-task/handle:tddy-task-handle",
         "//packages/tddy-task/terminal:tddy-task-terminal",
         "//packages/tddy-terminal-rpc/api:api",
-        "//packages/tddy-tool-engine",
         "//packages/tddy-toolcall/api:api",
         "//packages/tddy-usage/api",
         "//packages/tddy-usage/records:tddy-usage-records",

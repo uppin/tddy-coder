@@ -1,6 +1,7 @@
 use crate::work_queue_parent;
+use std::sync::Arc;
 use tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config;
-use tddy_tool_engine::start_ledger::StartLedger;
+use tddy_tool_engine_api::api::start_ledger::SessionStartLedger;
 use tddy_tool_engine_api::api::start_session_args::{StartContext, StartSessionArgs};
 
 use crate::cli_branch_starts::SpawnedChild;
@@ -119,7 +120,7 @@ impl tddy_core::toolcall::ConversationSpawnHandler for GrillMeConversationSpawnH
     async fn cancel_conversation_start(&self, start_id: &str) -> Result<(), String> {
         self.service
             .cancel_recorded_start(
-                &self.start_ledger()?,
+                self.start_ledger()?.as_ref(),
                 start_id,
                 self.account_access.session_token(),
             )
@@ -130,11 +131,9 @@ impl tddy_core::toolcall::ConversationSpawnHandler for GrillMeConversationSpawnH
 
 impl GrillMeConversationSpawnHandler {
     /// The start ledger of the orchestrator this handler serves.
-    fn start_ledger(&self) -> Result<StartLedger, String> {
-        StartLedger::recovered_in_session_dir(
-            &self.orchestrator_session_dir,
-            self.service.fs.clone(),
-        )
-        .map_err(|e| e.to_string())
+    fn start_ledger(&self) -> Result<Arc<dyn SessionStartLedger>, String> {
+        self.service
+            .start_ledger_in(&self.orchestrator_session_dir)
+            .map_err(|e| e.to_string())
     }
 }

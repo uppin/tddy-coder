@@ -50,7 +50,7 @@ use tddy_tool_engine::project_home_watch_stream_tools::{
 use tddy_tool_engine::project_home_watch_tools::{
     execute_project_home_watch_tool, is_project_home_watch_tool,
 };
-use tddy_tool_engine::start_ledger::StartLedger;
+use tddy_tool_engine_api::api::start_ledger::SessionStartLedger;
 use tddy_worktree_service_api::api::host_worktrees::{HostWorktrees, ProjectWorktreeSizes};
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 use tddy_worktree_service_rules::session_target::HomeCaller;
@@ -240,13 +240,16 @@ impl DaemonProjectHome {
     /// starts it still records as running are recovered: a start is only ever begun in a ledger after
     /// that, so a record still running is one an earlier daemon was draining when it stopped
     /// (`#start-parity` 4/9).
-    pub(super) fn start_ledger_of(&self, home_session_id: &str) -> anyhow::Result<StartLedger> {
+    pub(super) fn start_ledger_of(
+        &self,
+        home_session_id: &str,
+    ) -> anyhow::Result<Arc<dyn SessionStartLedger>> {
         validate_session_id_segment(home_session_id)
             .map_err(|e| anyhow::anyhow!("{}", e.message()))?;
-        StartLedger::recovered_in_session_dir(
-            &unified_session_dir_path(&self.sessions_base, home_session_id),
-            std::sync::Arc::clone(&self.fs),
-        )
+        self.launch.start_ledger_in(&unified_session_dir_path(
+            &self.sessions_base,
+            home_session_id,
+        ))
     }
 
     pub(super) async fn rows(&self) -> anyhow::Result<Vec<SessionRow>> {

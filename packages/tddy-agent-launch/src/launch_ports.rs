@@ -36,6 +36,8 @@ use tddy_ssh_key::OperatorPassphrase;
 use tddy_subagent_worktree_api::api::conversation_call::ConversationCalls;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
+use tddy_tool_engine_api::api::session_tools::SessionTools;
+use tddy_tool_engine_api::api::start_ledger::SessionStartLedger;
 use tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes;
 use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
@@ -290,6 +292,10 @@ pub struct LaunchSessions {
     /// with none installed — and on every test host but one that records what a publish
     /// reached — whose stops capture without announcing.
     pub session_notification_bus: Option<Arc<dyn NotificationPublisher<SessionNotification>>>,
+    /// The sessions' exec tool ports, installed by the composition root: which tools a project's
+    /// main may call, and the ledger of the starts a session asks for. `None` refuses, by name, a
+    /// main's launch and a recorded start.
+    pub session_tools: Option<SessionTools>,
 }
 
 /// The closes running on this host (docs/ft/daemon/session-liveness.md § Closing a session), as the
@@ -345,6 +351,26 @@ impl LaunchSessions {
         self.worktrees
             .clone()
             .ok_or_else(|| no_worktree_operations(what))
+    }
+
+    /// The exec tool ports this host was given, or the refusal naming `what` was not done.
+    pub(crate) fn session_tools_to(&self, what: &str) -> Result<&SessionTools, Status> {
+        self.session_tools.as_ref().ok_or_else(|| {
+            Status::failed_precondition(format!(
+                "this host has no exec tools installed, so it cannot {what}"
+            ))
+        })
+    }
+
+    /// The ledger of the starts the session kept in `session_dir` asked for.
+    pub fn start_ledger_in(
+        &self,
+        session_dir: &Path,
+    ) -> anyhow::Result<Arc<dyn SessionStartLedger>> {
+        self.session_tools_to("record a start")
+            .map_err(|status| anyhow::anyhow!(status.message().to_string()))?
+            .starts
+            .recovered_in_session_dir(session_dir, self.fs.clone())
     }
 
     /// The git operations this host was given, or the refusal that it was given none.

@@ -107,7 +107,11 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
-    .with_host_git(tddy_git_testing::repo_git());
+    .with_host_git(tddy_git_testing::repo_git())
+    .with_session_tools(
+        crate::connection_service::session_tools_double::RecordedTools::default()
+            .as_session_tools(),
+    );
 
     let orchestrator = Orchestrator {
         service,

@@ -8,6 +8,7 @@ use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
 use tddy_tool_engine_api::api::session_tools::SessionTools;
 use tddy_tool_engine_api::api::shell_exec_tools::{ShellExecToolCall, ShellExecTools};
 
+use crate::start_ledger::EngineStartLedgers;
 use crate::{EngineOfferedTools, ToolOutcome};
 
 /// Runs each call through [`crate::execute_tool_with_env`], and one over a shell through
@@ -51,12 +52,13 @@ impl ShellExecTools for EngineExecTools {
     }
 }
 
-/// The engine's three ports, as one: what the program's wiring gives a session host.
+/// The engine's four ports, as one: what the program's wiring gives a session host.
 #[must_use]
 pub fn session_tools() -> SessionTools {
     SessionTools {
         local: Arc::new(EngineExecTools),
         over_shell: Arc::new(EngineExecTools),
         offered: Arc::new(EngineOfferedTools),
+        starts: Arc::new(EngineStartLedgers),
     }
 }
