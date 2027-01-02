@@ -5,7 +5,7 @@
 //!
 //! PRD: `docs/ft/coder/1-WIP/PRD-2027-01-01-queue-truth-trunk-readiness.md`.
 
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -52,7 +52,7 @@ fn a_reading(tip: &str, checks: TrunkChecks) -> TrunkReading {
         branch: "master".to_string(),
         tip_sha: tip.to_string(),
         checks,
-        behind_by: BTreeMap::new(),
+        behind: BTreeSet::new(),
     }
 }
 
@@ -178,9 +178,9 @@ async fn a_trunk_commit_marks_items_behind_it() {
     let world = a_queue_with_one_open_pr();
     world.the_daemon_refreshes().await;
 
-    // When — two commits land on master
+    // When — commits land on master that n1 has not taken
     world.github_reports(TrunkReading {
-        behind_by: BTreeMap::from([("n1".to_string(), 2)]),
+        behind: BTreeSet::from(["n1".to_string()]),
         ..a_reading("ccc333", TrunkChecks::Running)
     });
     world.the_daemon_refreshes().await;
@@ -191,7 +191,7 @@ async fn a_trunk_commit_marks_items_behind_it() {
             .signal("n1", "trunk.behind")
             .map(|(text, _)| text)
             .as_deref(),
-        Some("2 commits behind master")
+        Some("behind master")
     );
     assert_eq!(
         world.queue().trunk.map(|t| t.tip_sha).as_deref(),

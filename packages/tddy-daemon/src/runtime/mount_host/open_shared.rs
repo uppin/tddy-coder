@@ -81,6 +81,13 @@ impl BuildContext {
                 queue_sync.recorders(),
             ),
         );
+        // Reads a queue's trunk again when a commit lands on the trunk its orchestrator watches
+        // (`#queue-truth` 12/12); the tip's checks settling reach it from the inbox's events.
+        let queue_trunk = Arc::new(
+            tddy_session_lifecycle::queue_state_sync::QueueTrunkSubscriber::new(Arc::clone(
+                &queue_sync,
+            ) as _),
+        );
         // Reads the item state of the Coder-target sessions whose hook logs this daemon follows
         // (`#queue-truth` 5/12); it writes through the same routing door as the lifecycle, so a queue on another daemon is
         // reached the same way.
@@ -107,6 +114,7 @@ impl BuildContext {
             let bus = bus.with_subscriber(Arc::new(wake_trigger));
             let bus = bus.with_subscriber(Arc::new(automation_trigger));
             let bus = bus.with_subscriber(Arc::clone(&queue_lifecycle));
+            let bus = bus.with_subscriber(Arc::clone(&queue_trunk));
             let bus = bus.with_subscriber(Arc::clone(&target_monitors));
             // The subscribers an embedding host registered, after both built-ins in registration order.
             let bus = self

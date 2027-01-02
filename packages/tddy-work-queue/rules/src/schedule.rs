@@ -202,6 +202,12 @@ pub fn evaluate(schedule: &Schedule, snapshot: &ScheduleSnapshot) -> ScheduleVie
         ScheduleKind::Merge { skip_review } => merge_conditions(*skip_review, snapshot),
         ScheduleKind::Propagate => propagate_conditions(snapshot),
     };
+    view_of(schedule, conditions)
+}
+
+/// `schedule` with `conditions`: the status is the worst one, `held_up_on` the first blocked, else
+/// the first waiting.
+fn view_of(schedule: &Schedule, conditions: Vec<Condition>) -> ScheduleView {
     let status = conditions
         .iter()
         .map(|c| c.state)
@@ -235,6 +241,31 @@ pub enum TrunkVerdict {
 /// The name of the merge condition on the trunk's health.
 pub const TRUNK_CONDITION: &str = "trunk";
 
+fn trunk_condition(trunk: &TrunkVerdict) -> Condition {
+    let (state, detail) = match trunk {
+        TrunkVerdict::Green => (
+            ConditionState::Met,
+            "the trunk's checks are green".to_string(),
+        ),
+        TrunkVerdict::Unknown => (
+            ConditionState::Met,
+            "the trunk has not been read yet".to_string(),
+        ),
+        TrunkVerdict::Running => (
+            ConditionState::Waiting,
+            "the trunk's checks are running".to_string(),
+        ),
+        TrunkVerdict::Red { failing, .. } if failing.is_empty() => {
+            (ConditionState::Blocked, "the trunk is red".to_string())
+        }
+        TrunkVerdict::Red { failing, .. } => (
+            ConditionState::Blocked,
+            format!("the trunk is red: {}", failing.join(", ")),
+        ),
+    };
+    condition(TRUNK_CONDITION, state, detail)
+}
+
 /// [`evaluate`], with a merge also held on `trunk`: blocked while it is red, naming its failing
 /// checks; waiting while they run; met when green or not yet known. Propagates are not held on it.
 pub fn evaluate_with_trunk(
@@ -242,9 +273,12 @@ pub fn evaluate_with_trunk(
     snapshot: &ScheduleSnapshot,
     trunk: &TrunkVerdict,
 ) -> ScheduleView {
-    // TODO(trunk-readiness): implement
-    let _ = trunk;
-    evaluate(schedule, snapshot)
+    let mut conditions = match &schedule.kind {
+        ScheduleKind::Merge { skip_review } => merge_conditions(*skip_review, snapshot),
+        ScheduleKind::Propagate => return evaluate(schedule, snapshot),
+    };
+    conditions.push(trunk_condition(trunk));
+    view_of(schedule, conditions)
 }
 
 /// Merges for every item of a wave that has an open PR, bottom-up (`items` in line order with whether

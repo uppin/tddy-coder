@@ -2,7 +2,7 @@
 //! when its assigned PR changes — state, checks, review, mergeability — so the orchestrator hears
 //! one `work_queue` change instead of a separate `github_pr` record.
 
-use tddy_changeset_format::changeset::{BadgeTone, WorkQueue};
+use tddy_changeset_format::changeset::{BadgeTone, WorkItem, WorkQueue};
 
 use crate::item_signals::{SignalValue, SignalWrite, MAX_SIGNAL_TEXT_CHARS};
 
@@ -96,11 +96,16 @@ fn checks_signal(checks: &PrChecks) -> Option<SignalValue> {
 
 /// `checks failed: a, b`, naming as many checks as the signal's text holds and counting the rest.
 fn failed_text(names: &[String]) -> String {
-    const LEAD: &str = "checks failed";
+    listed_names("checks failed", "checks", names)
+}
+
+/// `lead: a, b`, naming as many of `names` as a signal's text holds and counting the rest (`lead: 3
+/// <noun>` when not even the first fits); just `lead` when there are none.
+pub fn listed_names(lead: &str, noun: &str, names: &[String]) -> String {
     if names.is_empty() {
-        return LEAD.to_string();
+        return lead.to_string();
     }
-    let mut text = format!("{LEAD}: ");
+    let mut text = format!("{lead}: ");
     for (shown, name) in names.iter().enumerate() {
         let separator = if shown == 0 { "" } else { ", " };
         let rest = names.len() - shown - 1;
@@ -117,7 +122,7 @@ fn failed_text(names: &[String]) -> String {
         if !fits {
             let left = names.len() - shown;
             return if shown == 0 {
-                format!("{LEAD}: {left} checks")
+                format!("{lead}: {left} {noun}")
             } else {
                 format!("{text} +{left} more")
             };
@@ -142,6 +147,14 @@ fn mergeable_signal(mergeable: Option<bool>) -> Option<SignalValue> {
         true => value("mergeable", BadgeTone::Success),
         false => value("conflicts", BadgeTone::Danger),
     }
+}
+
+/// Whether `item`'s `pr.state` signal reads merged or closed: its pull request is over.
+pub fn pr_has_ended(item: &WorkItem) -> bool {
+    let ended = [PrState::Merged, PrState::Closed].map(|state| state_signal(state).map(|v| v.text));
+    item.signals.iter().any(|signal| {
+        signal.key == PR_STATE_KEY && ended.iter().flatten().any(|text| *text == signal.text)
+    })
 }
 
 /// The pull request an item carries, and the repository it is on.

@@ -459,11 +459,20 @@ pub struct TrunkReading {
     pub branch: String,
     pub tip_sha: String,
     pub checks: tddy_changeset_format::changeset::TrunkChecks,
-    /// How many trunk commits each item's branch lacks, by item id (open-PR items only).
-    pub behind_by: std::collections::BTreeMap<String, u32>,
+    /// The items whose pull request is behind the trunk (GitHub's `mergeable_state` reads `behind`).
+    /// No count: the inbox's rows hold none, and a field nothing fills is not kept.
+    pub behind: std::collections::BTreeSet<String>,
 }
 
 #[async_trait]
 pub trait TrunkReadings: Send + Sync {
     async fn read_trunk(&self, queue_owner_session_id: &str) -> Result<TrunkReading, String>;
+}
+
+/// Reads a queue's trunk again now — what an event that can change it (a commit on the trunk, its
+/// checks at the tip settling) asks for. The daemon fills it; a queue this daemon does not hold is
+/// not its to refresh. `os_user` owns the queue's sessions directory.
+#[async_trait]
+pub trait TrunkRefresh: Send + Sync {
+    async fn refresh_trunk(&self, os_user: &str, queue_owner_session_id: &str);
 }

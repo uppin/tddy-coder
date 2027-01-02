@@ -7,12 +7,14 @@ use std::sync::Arc;
 
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
 
-use crate::api::state_sync::{QueueStateSync, StateSyncError, TrunkReadings};
+use tddy_work_queue_rules::trunk_state::{next_trunk, trunk_signals};
+
+use super::door::store_error;
+use crate::api::state_sync::{QueueStateSync, SessionItemRef, StateSyncError, TrunkReadings};
 
 /// The source trunk state is written as.
 pub const TRUNK_SOURCE: &str = "trunk";
-/// The signal an item's distance from the trunk shows under.
-pub const TRUNK_BEHIND_KEY: &str = "trunk.behind";
+pub use tddy_work_queue_rules::trunk_state::TRUNK_BEHIND_KEY;
 
 pub struct QueueTrunkSync {
     queues: SessionWorkQueues,
@@ -36,16 +38,39 @@ impl QueueTrunkSync {
         }
     }
 
-    /// Re-read the trunk of `queue_owner_session_id`'s queue and record what changed.
+    /// Re-read the trunk of `queue_owner_session_id`'s queue and record what changed: the queue's
+    /// `trunk` when its tip or checks moved, and each item's `trunk.red` and `trunk.behind` through
+    /// the door. A reading that says what the queue already holds writes and announces nothing.
     pub async fn refresh(&self, queue_owner_session_id: &str) -> Result<(), StateSyncError> {
-        // TODO(trunk-readiness): implement
-        let _ = (
-            &self.queues,
-            &self.door,
-            &self.readings,
-            &self.clock,
-            queue_owner_session_id,
-        );
+        let reading = self
+            .readings
+            .read_trunk(queue_owner_session_id)
+            .await
+            .map_err(|reason| StateSyncError::Store(format!("trunk reading: {reason}")))?;
+        let now = (self.clock)();
+        let record = self
+            .queues
+            .update(queue_owner_session_id, |queue| {
+                queue.trunk = Some(next_trunk(
+                    queue.trunk.as_ref(),
+                    &reading.branch,
+                    &reading.tip_sha,
+                    &reading.checks,
+                    now,
+                ));
+            })
+            .map_err(|error| store_error(queue_owner_session_id, error))?;
+        let Some(trunk) = record.queue.trunk.as_ref() else {
+            return Ok(());
+        };
+        for item in record.queue.nodes.iter().filter(|item| !item.is_group()) {
+            let target = SessionItemRef {
+                queue_owner_session_id: queue_owner_session_id.to_string(),
+                item_id: item.node_id.clone(),
+            };
+            let writes = trunk_signals(item, trunk, &reading.behind);
+            self.door.apply(&target, &writes, TRUNK_SOURCE).await?;
+        }
         Ok(())
     }
 }

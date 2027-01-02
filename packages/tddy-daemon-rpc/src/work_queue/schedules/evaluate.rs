@@ -13,6 +13,7 @@ use tddy_work_queue_rules::schedule::{
     self, review_verdict, ChecksVerdict, ReviewVerdict, ScheduleError, ScheduleSnapshot,
     WorktreeVerdict,
 };
+use tddy_work_queue_rules::trunk_state::trunk_verdict;
 use tddy_work_queue_rules::waves;
 use tddy_worktree_service_api::api::session_pull_requests::PullRequestSite;
 
@@ -234,13 +235,15 @@ impl ScheduleCtx<'_> {
                 }
                 Err(reason) => Err(reason.clone()),
             };
+        // A merge also waits on the trunk's health, as the queue keeps it (`#queue-truth` 12/12).
+        let trunk = trunk_verdict(queue.trunk.as_ref());
         let mut views = Vec::new();
         for armed in &queue.schedules {
             let facts = self
                 .snapshot_of(queue, armed, &line, site.as_ref(), inboxes.as_ref())
                 .await;
             views.push(match facts {
-                Ok(snapshot) => schedule::evaluate(armed, &snapshot),
+                Ok(snapshot) => schedule::evaluate_with_trunk(armed, &snapshot, &trunk),
                 Err(reason) => unreadable(armed.clone(), reason),
             });
         }

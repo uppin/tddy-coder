@@ -62,7 +62,7 @@ impl QueueStateSync for StoreStateSync {
     }
 }
 
-fn store_error(owner: &str, error: SessionWorkQueueError) -> StateSyncError {
+pub(super) fn store_error(owner: &str, error: SessionWorkQueueError) -> StateSyncError {
     match error {
         SessionWorkQueueError::NoQueue { .. } => StateSyncError::NoQueue {
             queue_owner_session_id: owner.to_string(),
