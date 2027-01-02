@@ -79,7 +79,8 @@ P151, the start-ledger family only, under `packages/tddy-daemon-rpc`:
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `P34.json` is deleted; `//tools/flat-dependencies:all` fails on exactly that edge.
+- [x] Commit 2: `P34.json` is deleted.
+- [x] `//tools/flat-dependencies:all` with it deleted: `guard_test` fails on exactly this edge (1 of its 65 tests); the other three targets pass.
 - No stubs are pushed.
 
 ## Plan
@@ -161,7 +162,7 @@ The builder confirms that `DaemonProjectHome`'s `fs` and the launch's are the sa
 - `OfferedTools` (`api/offered_tools.rs`) gains `fn project_home_allowed_tools(&self) -> Vec<String>;`. The engine answers with `read_only::project_home_allowed_tools()`,
   and a unit test pins that the two are equal.
 - `MainAgentFlags` carries `allowed_tools: Vec<String>`; the associated function `MainAgentFlags::allowed_tools()` goes.
-- The launch plan reads the list for an orchestrator only, and **after** the session token is minted, so every refusal there is today is still reached first.
+- The launch plan reads the list for an orchestrator only, and **after** the session token is minted, so the refusals up to there keep their order. What can still fail after it is the lookup of `tddy-tools` and the write of the prompt.
 
 ### 4. Tests
 
@@ -205,7 +206,8 @@ Taken by the planning agent, 2027-01-02.
 3. **No fallback to an engine ledger** when none is installed: a named refusal.
 4. **No compatibility re-export** of the moved values from `tddy_tool_engine::start_ledger`.
 5. **Hand moves** (operator, 2027-01-02).
-6. **P31 and P13 stay.** They are the other rows out of `tddy-agent-launch`, and belong to node 75.
+6. **Self-review of the contract against this changeset:** the one deleted row is the one the plan cuts; P151 is not deleted, because the plan leaves it.
+7. **P31 and P13 stay.** They are the other rows out of `tddy-agent-launch`, and belong to node 75.
 
 ## Green wave
 
