@@ -7,7 +7,14 @@ tddy_rust_crate(
     name = "tddy-session-lifecycle-whole-cli-agent-tests",
     testonly = True,
     lib = False,
+    # The hosts these suites build launch mains with the tool engine's ports, as the daemon does
+    # (`tests/session_tools/fixture.rs`).
+    crate_features = [
+        "default",
+        "real-tools",
+    ],
     dev_deps = [
+        "//packages/tddy-tool-engine",
         "//packages/tddy-remote-shell/api:api",
         "//packages/tddy-sandbox/api",
         "//packages/tddy-stdio-testing",
