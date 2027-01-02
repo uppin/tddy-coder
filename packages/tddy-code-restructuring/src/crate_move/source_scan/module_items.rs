@@ -209,8 +209,7 @@ fn visibility_span(scan: &Scan<'_>, at: usize) -> Option<Range<usize>> {
             .checked_sub(1)?,
         keyword => keyword,
     };
-    (scan.ident(first) == Some("pub"))
-        .then(|| scan.tokens[first].start..scan.tokens[at - 1].end)
+    (scan.ident(first) == Some("pub")).then(|| scan.tokens[first].start..scan.tokens[at - 1].end)
 }
 
 #[cfg(test)]

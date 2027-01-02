@@ -34,7 +34,11 @@ impl Fixtures {
     ///
     /// Refuses a declaration that leads to no file, one inside an inline module, and a file that could
     /// not find its own module files once it is placed with `#[path]`.
-    pub(super) fn of(workspace: &Workspace<'_>, moving: &TestBinaryMove, text: &str) -> Result<Self> {
+    pub(super) fn of(
+        workspace: &Workspace<'_>,
+        moving: &TestBinaryMove,
+        text: &str,
+    ) -> Result<Self> {
         let mut fixtures = Fixtures {
             placing: Vec::new(),
             texts: BTreeMap::new(),
@@ -45,12 +49,15 @@ impl Fixtures {
                 refuse_a_file_inside(moving, &child, &text[body.clone()])?;
                 continue;
             }
-            let files = files_declared_in_a_root(workspace, Path::new(&tests), &child)
-                .map_err(|refusal| malformed(format!("`{}` cannot move: {refusal}", moving.source)))?;
+            let files = files_declared_in_a_root(workspace, Path::new(&tests), &child).map_err(
+                |refusal| malformed(format!("`{}` cannot move: {refusal}", moving.source)),
+            )?;
             if child.path.is_none() {
                 refuse_one_that_loses_its_files(workspace, moving, &child, &files)?;
             }
-            fixtures.placing.push(placed(moving, text, &child, &files[0]));
+            fixtures
+                .placing
+                .push(placed(moving, text, &child, &files[0]));
             for file in files {
                 let file = normalized(&file);
                 let read = workspace.read(&file)?;
@@ -125,10 +132,10 @@ fn refuse_a_file_inside(moving: &TestBinaryMove, outer: &ChildModule, body: &str
             Some(inner) => refuse_a_file_inside(moving, &child, &body[inner.clone()])?,
             None => {
                 return Err(malformed(format!(
-                    "`{}` declares `mod {};` inside its inline module `{}`, where a file that stays \
+                "`{}` declares `mod {};` inside its inline module `{}`, where a file that stays \
                      behind cannot be placed — declare it at the top of the file",
-                    moving.source, child.name, outer.name
-                )))
+                moving.source, child.name, outer.name
+            )))
             }
         }
     }

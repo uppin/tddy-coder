@@ -425,8 +425,6 @@ pub(crate) mod contract_crates;
 #[cfg(test)]
 mod contract_crates_tests;
 #[cfg(test)]
-mod shared_fixtures_tests;
-#[cfg(test)]
 mod dependent_destination_tests;
 #[cfg(test)]
 mod dependents_tests;
@@ -440,6 +438,8 @@ mod interface_origin_tests;
 mod new_interface_tests;
 #[cfg(test)]
 mod package_lists_tests;
+#[cfg(test)]
+mod shared_fixtures_tests;
 pub(crate) mod sharers;
 
 pub(crate) mod unlisted;

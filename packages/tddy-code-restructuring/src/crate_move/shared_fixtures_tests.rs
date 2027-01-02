@@ -29,7 +29,8 @@ fn notes_of_the_move_in(workspace: &AWorkspace) -> String {
 #[test]
 fn the_destination_lists_the_files_its_test_reads_from_the_origin() {
     // Given a fixture that names an interface
-    let workspace = a_workspace_with_a_fixture("use clock_api::api::Tick;\n\npub fn of(_: Tick) {}\n");
+    let workspace =
+        a_workspace_with_a_fixture("use clock_api::api::Tick;\n\npub fn of(_: Tick) {}\n");
 
     // When the test that declares it is moved
     let build_file = workspace.reading_after(MOVING_THE_TEST, "crates/destination/BUILD.bazel");
@@ -97,7 +98,8 @@ fn a_move_that_changes_a_manifest_says_the_lock_file_is_behind() {
     // Then the reader is told how to bring the lock file up to date
     let notes = notes_of_the_move_in(&workspace);
     assert!(
-        notes.contains("changes `crates/destination/Cargo.toml`") && notes.contains("//:crates_repin"),
+        notes.contains("changes `crates/destination/Cargo.toml`")
+            && notes.contains("//:crates_repin"),
         "{notes}"
     );
 }
