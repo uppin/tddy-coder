@@ -3,7 +3,7 @@
 **Date**: 2027-01-02
 **Status**: 🚧 In Progress
 **Type**: Feature
-**Work-queue item**: n202 · **Complexity**: 4 — an assignment store on the session's host, two RPCs, a new inspector tab, a picker in the new-session dialog, grant and revoke across hosts
+**PR**: #1756 (draft) · **Work-queue item**: n202 · **Complexity**: 4 — an assignment store on the session's host, two RPCs, a new inspector tab, a picker in the new-session dialog, grant and revoke across hosts
 **Snapshot mode:** full
 **Planned PR title**: `feat(deploy,session-web): the operator assigns deployment profiles to a session (#remote-deploy 4/8)`
 **Planned branch**: `feature/remote-deploy/session-assignment`
@@ -118,13 +118,14 @@ Integration tests at the crate boundary with in-memory transports (room testkit,
 |---|---|
 | `a_sessions_assignments_are_stored_and_listed` | round trip |
 | `assignments_survive_a_new_store` | persisted |
-| `setting_assignments_replaces_the_previous_list` | set semantics |
+| `setting_assignments_replaces_the_previous_list` | set semantics; an empty list leaves no file |
+| `a_session_id_that_is_not_a_plain_name_is_refused` | no path escapes the store's directory |
 
 **`packages/tddy-host-service/tests/session_deploy_profiles_rpc.rs`**
 
 | Test | Validates |
 |---|---|
-| `the_host_service_sets_and_lists_a_sessions_profiles` | the RPCs |
+| `the_host_service_sets_and_lists_a_sessions_profiles` | the RPCs; a session id that is not a plain name is `invalid_argument` |
 
 **`packages/tddy-session-web/cypress/component/SessionDeploymentsTab.cy.tsx`**
 
@@ -138,7 +139,8 @@ Integration tests at the crate boundary with in-memory transports (room testkit,
 
 | Test | Validates |
 |---|---|
-| `assigns the picked profiles once the session has started` | at creation |
+| `assigns the picked profiles once the session has started` | at creation, through the hand-off's `onSucceeded` |
+| `starts without assigning anything when no profile is picked` | no empty grant or set |
 
 ## Technical debt & production readiness
 
@@ -157,6 +159,27 @@ _(populated during development)_
 - **Verification** (orchestrator, operator rule): no local Bazel builds on the Mac; contracts are verified on CI (`#forcebuild` once per draft, a CI slot asked first); `[G]`/`[W]`/`[F]` run on the Linux host remote-loop.
 - **No `1-OVERVIEW.md` edit**: `docs/ft/daemon/` has no overview file; the PRD is linked from the changeset, and the wrap moves it into the feature doc.
 
+### Contract decisions (pass 2, 2027-01-02)
+
+- **An assignment records its grant id** (`SessionProfileRef` / `SessionDeployProfile`: `daemon_instance_id`, `profile_id`, `grant_id`), so unassigning revokes that exact grant on the profile's host, with no `ListCrossHostGrants` lookup.
+- **The picker and `applyDeployProfiles` live in `tddy-session-create-web`.** `tddy-session-web` already depends on it, and neither depends on `tddy-hosts-web` for this, so no new package edge is added.
+  - `applyDeployProfiles` grants the new picks, revokes the dropped ones, and then sets the list. A failed grant rejects before the list is written, so the record never names an unissued grant.
+- **The dialog assigns through `HandOffArgs.onSucceeded(sessionId)`.** The dialog closes once the start has its task, before the session id exists, and the hand-off provider runs `onSucceeded` after that, as the Shell start already does for its terminal. `StartSessionRequest` is unchanged.
+- **The store refuses a session id that is not a plain name** (`[A-Za-z0-9_-]{1,128}` → `InvalidInput`; over RPC, `invalid_argument`), so a crafted id cannot write outside `deploy-assignments/`.
+- **`deployments` is added to `INSPECTOR_TAB_NAMES`** (after `files`). `[G]` is left:
+  - the strip button `sessions-inspector-tab-deployments`;
+  - mapping the tab to `SessionDeploymentsTab` in the inspector drawer;
+  - rendering `DeployProfilePicker` in `NewSessionModal`;
+  - wiring `FileAssignmentStore` over `<tddy data dir>/deploy-assignments` in `tddy-daemon`.
+- **Both RPCs are operator only**, like n2's. An agent never sees or sets its own assignments here; the agent-facing listing is n5's.
+- **6e self-review:** every PRD criterion maps to a test above, and each fails on this node's `TODO(session-assignment)` stubs:
+  - the store bodies are `todo!()`;
+  - the RPCs return `unimplemented`;
+  - the components `return null`;
+  - `applyDeployProfiles` throws.
+
+  Red is verified on CI once a slot is named.
+
 ## Refactoring needed
 
 _(populated during validation)_
@@ -171,10 +194,10 @@ _(populated by the validation commands)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
+- [x] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

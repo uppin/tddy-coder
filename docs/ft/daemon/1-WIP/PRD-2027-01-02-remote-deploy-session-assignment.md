@@ -44,11 +44,13 @@ The operator wants a session on one host (e.g. the Linux daemon mantas-udoo-ros)
 - [ ] a sessions assignments are stored and listed
 - [ ] assignments survive a new store
 - [ ] setting assignments replaces the previous list
+- [ ] a session id that is not a plain name is refused
 - [ ] the host service sets and lists a sessions profiles
 - [ ] lists profiles of every connected host and the ones assigned
 - [ ] assigning grants on the profile's host and records the assignment
 - [ ] unassigning revokes the grant and records the removal
 - [ ] assigns the picked profiles once the session has started
+- [ ] starts without assigning anything when no profile is picked
 
 ## Decisions
 

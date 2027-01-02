@@ -86,3 +86,4 @@ export { SessionIndicatorDot, SessionIndicatorState } from "./SessionIndicatorDo
 export { PendingPassphraseItem, type PendingPassphraseItemProps } from "./PendingPassphraseItem";
 export { sessionNotificationRegistry } from "./lib/sessionNotificationRegistry";
 export { SESSION_INDICATOR_DOT_STYLES } from "./sessionIndicatorDotStyles";
+export * from "./SessionDeploymentsTab";

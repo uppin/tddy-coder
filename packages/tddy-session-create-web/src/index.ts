@@ -42,3 +42,5 @@ export * from "./modelRoster";
 export * from "./newSessionModalRequest";
 export * from "./orchestratorStartRequest";
 export * from "./orchestratorDefaults";
+export * from "./deploy/DeployProfilePicker";
+export * from "./deploy/applyDeployProfiles";

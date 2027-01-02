@@ -196,6 +196,13 @@ service HostService {
   // not written, and the response names the field.
   rpc PutDeployProfile(PutDeployProfileRequest) returns (PutDeployProfileResponse);
   rpc DeleteDeployProfile(DeleteDeployProfileRequest) returns (DeleteDeployProfileResponse);
+
+  // The deployment profiles a session on this host may use (`#remote-deploy` 4/8): pairs of a
+  // profile's host and id, with the grant that host issued. Kept on the session's host; the grant
+  // itself is n1's GrantDeployProfile on the profile's host. Operator only.
+  rpc ListSessionDeployProfiles(ListSessionDeployProfilesRequest) returns (ListSessionDeployProfilesResponse);
+  // Replace the session's list. The caller grants (or revokes) on each profile's host first.
+  rpc SetSessionDeployProfiles(SetSessionDeployProfilesRequest) returns (SetSessionDeployProfilesResponse);
 }
 
 // Why an add did not put a key in the agent. Every arm is something an operator can act on.
@@ -1163,3 +1170,32 @@ message DeleteDeployProfileResponse {
   // False when there was no such profile.
   bool deleted = 1;
 }
+
+// One profile a session may use: `profile_id` on the host `daemon_instance_id`, under the grant
+// `grant_id` that host issued (what an unassignment revokes).
+message SessionDeployProfile {
+  string daemon_instance_id = 1;
+  string profile_id = 2;
+  string grant_id = 3;
+}
+
+message ListSessionDeployProfilesRequest {
+  string session_token = 1;
+  // The session's host (routing).
+  string daemon_instance_id = 2;
+  string session_id = 3;
+}
+
+message ListSessionDeployProfilesResponse {
+  repeated SessionDeployProfile profiles = 1;
+}
+
+message SetSessionDeployProfilesRequest {
+  string session_token = 1;
+  // The session's host (routing).
+  string daemon_instance_id = 2;
+  string session_id = 3;
+  repeated SessionDeployProfile profiles = 4;
+}
+
+message SetSessionDeployProfilesResponse {}
