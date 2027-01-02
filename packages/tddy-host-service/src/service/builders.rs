@@ -125,6 +125,7 @@ impl HostServiceImpl {
             filesystem_space: None,
             user_resolver,
             caller_resolver: None,
+            deploy_grants: None,
             config,
         }
     }
@@ -160,6 +161,17 @@ impl HostServiceImpl {
         caller_resolver: tddy_daemon_kernel_api::api::SessionCallerResolver,
     ) -> Self {
         self.caller_resolver = Some(caller_resolver);
+        self
+    }
+
+    /// The grants behind `GrantDeployProfile`, `ListCrossHostGrants` and `RevokeCrossHostGrant`
+    /// (builder; `#remote-deploy` 1/8).
+    #[must_use]
+    pub fn with_deploy_grants(
+        mut self,
+        grants: Arc<dyn crate::deploy_grants::DeployGrants>,
+    ) -> Self {
+        self.deploy_grants = Some(grants);
         self
     }
 

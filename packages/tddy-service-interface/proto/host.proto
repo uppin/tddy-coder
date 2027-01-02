@@ -176,6 +176,16 @@ service HostService {
 
   // This daemon's free disk (the filesystem holding its data dir), routed by `daemon_instance_id`.
   rpc GetHostDisk(GetHostDiskRequest) returns (GetHostDiskResponse);
+
+  // Deploy-profile grants (#remote-deploy 1/8): the host that owns a deployment profile decides which
+  // sessions may run it. Routed by `daemon_instance_id`: grants live on the profile's host.
+  // Grant one session the use of one of this host's profiles. The operator's call grants as the
+  // operator; an orchestrator session's call grants as that session (it asked the operator first).
+  rpc GrantDeployProfile(GrantDeployProfileRequest) returns (GrantDeployProfileResponse);
+  // The grants this host holds.
+  rpc ListCrossHostGrants(ListCrossHostGrantsRequest) returns (ListCrossHostGrantsResponse);
+  // Revoke one grant. The session can no longer run the profile.
+  rpc RevokeCrossHostGrant(RevokeCrossHostGrantRequest) returns (RevokeCrossHostGrantResponse);
 }
 
 // Why an add did not put a key in the agent. Every arm is something an operator can act on.
@@ -1007,4 +1017,55 @@ message CancelHostShutdownRequest {
 
 message HostShutdownResponse {
   HostLifecycleState state = 1;
+}
+
+// One session's permission to run one of this host's deployment profiles (#remote-deploy 1/8), held
+// by the profile's host.
+message CrossHostGrant {
+  string grant_id = 1;
+  string requesting_session_id = 2;
+  // The host the requesting session runs on.
+  string requesting_daemon_instance_id = 3;
+  string project_id = 4;
+  // The profile on this host the grant covers.
+  string profile_id = 5;
+  // Who granted it: empty for the operator, else the orchestrator session that assigned the profile.
+  string granted_by_session_id = 6;
+  int64 granted_at_unix_ms = 7;
+}
+
+message GrantDeployProfileRequest {
+  string session_token = 1;
+  // The profile's host. Empty means the daemon serving the call.
+  string daemon_instance_id = 2;
+  string requesting_session_id = 3;
+  string requesting_daemon_instance_id = 4;
+  string project_id = 5;
+  string profile_id = 6;
+}
+
+message GrantDeployProfileResponse {
+  // The grant now held — the existing one when the session already had it.
+  CrossHostGrant grant = 1;
+}
+
+message ListCrossHostGrantsRequest {
+  string session_token = 1;
+  // The host holding the grants. Empty means the daemon serving the call.
+  string daemon_instance_id = 2;
+}
+
+message ListCrossHostGrantsResponse {
+  repeated CrossHostGrant grants = 1;
+}
+
+message RevokeCrossHostGrantRequest {
+  string session_token = 1;
+  string daemon_instance_id = 2;
+  string grant_id = 3;
+}
+
+message RevokeCrossHostGrantResponse {
+  // False when no such grant was held (never granted, or already revoked).
+  bool revoked = 1;
 }

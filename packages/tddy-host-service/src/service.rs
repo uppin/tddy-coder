@@ -40,6 +40,10 @@ use tddy_service_interface::proto::host::{
     CancelHostShutdownRequest, ExtendHostShutdownRequest, HostShutdownResponse,
     SetHostShutdownRequest,
 };
+use tddy_service_interface::proto::host::{
+    GrantDeployProfileRequest, GrantDeployProfileResponse, ListCrossHostGrantsRequest,
+    ListCrossHostGrantsResponse, RevokeCrossHostGrantRequest, RevokeCrossHostGrantResponse,
+};
 use tddy_task_idle::IdleTimeoutTracker;
 
 use crate::coder_workspaces::{CoderCredentialSource, CoderWorkspaceSource};
@@ -106,6 +110,9 @@ pub struct HostServiceImpl {
     /// `AnswerHostPrompt`. Shared across clones, so the answer arriving on one connection reaches
     /// the prompt raised on another.
     host_prompts: Arc<dyn HostPromptRegistry>,
+    /// The grants behind `GrantDeployProfile`, `ListCrossHostGrants` and `RevokeCrossHostGrant`
+    /// (`#remote-deploy` 1/8). `None` until the daemon wires one; the three RPCs then refuse.
+    deploy_grants: Option<Arc<dyn crate::deploy_grants::DeployGrants>>,
     /// The prompt keys peers published, pinned (`#vault-prompt` 4/5): the store encrypts a peer's
     /// answer only under a key that stands first-sight or matching there.
     host_key_pins: Arc<HostKeyPins>,
@@ -468,6 +475,30 @@ impl HostService for HostServiceImpl {
     ) -> Result<Response<GetHostDiskResponse>, Status> {
         self.get_host_disk_impl(request).await
     }
+
+    /// Grant a session the use of one of this host's deployment profiles (`#remote-deploy` 1/8).
+    async fn grant_deploy_profile(
+        &self,
+        request: Request<GrantDeployProfileRequest>,
+    ) -> Result<Response<GrantDeployProfileResponse>, Status> {
+        self.grant_deploy_profile_impl(request).await
+    }
+
+    /// The deploy-profile grants this host holds (`#remote-deploy` 1/8).
+    async fn list_cross_host_grants(
+        &self,
+        request: Request<ListCrossHostGrantsRequest>,
+    ) -> Result<Response<ListCrossHostGrantsResponse>, Status> {
+        self.list_cross_host_grants_impl(request).await
+    }
+
+    /// Revoke one deploy-profile grant (`#remote-deploy` 1/8).
+    async fn revoke_cross_host_grant(
+        &self,
+        request: Request<RevokeCrossHostGrantRequest>,
+    ) -> Result<Response<RevokeCrossHostGrantResponse>, Status> {
+        self.revoke_cross_host_grant_impl(request).await
+    }
 }
 
 mod stats_stream;
@@ -490,4 +521,6 @@ mod host_lifecycle;
 mod host_roster;
 
 mod host_shutdown;
+
+mod deploy_grants;
 pub use derived_host_resolution::{DerivedHostResolutionError, ResolvedDerivedHost};

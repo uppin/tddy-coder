@@ -7,6 +7,7 @@
 **Snapshot mode:** full
 **Planned PR title**: `feat(host-service,hosts-web): a host grants a session the use of its deployment profiles (#remote-deploy 1/8)`
 **Planned branch**: `feature/remote-deploy/cross-host-approval`
+**PR**: #1746 (draft) · **Work-queue item**: n191
 
 ## Initial Discovery
 
@@ -123,7 +124,9 @@ Integration tests at the crate boundary with in-memory transports (room testkit,
 | `a_grant_for_one_profile_does_not_cover_another_profile` | per profile |
 | `a_grant_records_who_granted_it` | operator or orchestrator session |
 | `a_revoked_grant_no_longer_covers` | Revoke takes effect at once |
+| `granting_a_held_grant_again_keeps_the_one_grant` | idempotent grant |
 | `grants_survive_a_daemon_restart` | the store is persisted |
+| `a_grants_file_that_cannot_be_parsed_is_an_error_not_an_empty_store` | a broken store never reads as no grants |
 | `the_host_service_grants_lists_and_revokes` | the RPCs |
 
 **`packages/tddy-hosts-web/cypress/component/HostCrossHostGrants.cy.tsx`**
@@ -149,6 +152,16 @@ _(populated during development)_
 - **Verification** (orchestrator, operator rule): no local Bazel builds on the Mac; contracts are verified on CI (`#forcebuild` once per draft, a CI slot asked first); `[G]`/`[W]`/`[F]` run on the Linux host remote-loop.
 - **No `1-OVERVIEW.md` edit**: `docs/ft/daemon/` has no overview file; the PRD is linked from the changeset, and the wrap moves it into the feature doc.
 
+### Contract decisions (pass 2, rebuilt 2027-01-02)
+
+- **Rebuilt, not amended** (orchestrator): the branch was reset to its base (`fa0df72616`) and recommitted as docs + contract, then pushed with a lease on the earlier head `3ba68360ad`. No `[G]` work had been pushed on the earlier contract.
+- **Removed from the earlier contract:** `HOST_PROMPT_KIND_CROSS_HOST_APPROVAL`, `CrossHostApprovalAnswer`, `CrossHostGrantScope`, the `CrossHostApproval` port with `require`, and the `CrossHostApprovalCard` (operator, 2027-01-02: an orchestrator asks in its own session instead).
+- **Port shape:** `DeployGrants` is synchronous (`grant`, `covers`, `grants`, `revoke`); persistence errors are `io::Result` on `grant`, `revoke` and `DeployGrantStore::open`. A corrupt grants file fails `open` rather than reading as no grants, so a broken store never silently denies or allows.
+- **`grant` is idempotent** per (session, host, profile): the n4 picker may assign twice, and the grant list shows one row.
+- **`granted_by_session_id`** on the wire (empty = the operator) instead of an enum message: the caller's token decides it server-side; the request carries no claim about who grants.
+- **Verification:** no local Bazel on the Mac (operator rule). Rust contract verified on CI when the orchestrator names a slot; the Cypress spec is verified failing by `[G]` on remote-loop (CI runs no web tests). TS regenerated with `scripts/generated-code.sh write`; `check` is clean.
+- **6e self-review:** every acceptance criterion of the PRD has a test; each fails on this node's own `TODO(cross-host-approval)` stubs (`todo!()` bodies, `open` accepting a corrupt file, `Status::unimplemented` RPCs, a component rendering nothing).
+
 ## Refactoring needed
 
 _(populated during validation)_
@@ -163,10 +176,10 @@ _(populated by the validation commands)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
+- [x] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset (see *Contract decisions*)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

@@ -47,7 +47,9 @@ The operator wants a session on one host (e.g. the Linux daemon mantas-udoo-ros)
 - [ ] a grant for one profile does not cover another profile
 - [ ] a grant records who granted it
 - [ ] a revoked grant no longer covers
+- [ ] granting a held grant again keeps the one grant
 - [ ] grants survive a daemon restart
+- [ ] a grants file that cannot be parsed is an error not an empty store
 - [ ] the host service grants lists and revokes
 - [ ] lists a host's grants with who granted each and revokes one
 
