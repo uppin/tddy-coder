@@ -233,7 +233,7 @@ None that the daemon shows. No test host is left without an implementation: the 
 
 Taken by the planning agent, 2027-01-02.
 
-1. **One PR, not two.** About 55 files in agent launch, and 10 in the kernel and lifecycle. Some 30 of them change a path and nothing else. A first PR with the paths and the user directories would cut no row, and would meet #1732 and #1740 in the same files as the second one. One commit per section keeps it readable. If a section fails in review, the split is: sections 1, 2, 5 and the paths first; 3, 4, 6, 7 and the row second.
+1. **One PR, not two.** About 55 files in agent launch, and 10 in the kernel and lifecycle. 25 of the 55 change a path and nothing else. A first PR with the paths and the user directories would cut no row, and would meet #1732 and #1740 in the same files as the second one. One commit per section keeps it readable. If a section fails in review, the split is: sections 1, 2, 5 and the paths first; 3, 4, 6, 7 and the row second.
 2. **On master, not on #1740.** Nothing here needs its contract. The build waits for it all the same.
 3. **The bind is a port, not a library part.** A library would leave the 13 tests where they are. But it does I/O, and the guide allows a library none.
 4. **No async method on the socket port.** The async one waits for nothing.
