@@ -102,14 +102,15 @@ record's.
    compile of every package it touched — `bazel build //<dir>/...` in a workspace with a
    `MODULE.bazel` (this repository), `cargo check --all-targets` in any other, never one instead of the
    other — and **a tree that does not compile is a
-   failed run**, never "applied N of N": the edits are left on disk for inspection and the message says
-   how to roll them back. A fresh apply first checks the packages the plan names and the destination
+   failed run**, never "applied N of N". **An apply is all or nothing**: whatever fails it — a refusal,
+   the compiler, a lost rust-analyzer, `^C` or SIGTERM — every file the run wrote, the git index and the
+   plan file are put back, and the same plan can be applied again. A fresh apply first checks the packages the plan names and the destination
    crate of every cross-crate move, and refuses to write anything into a tree that already does not
    compile. A move of a file git does not track is refused before that operation writes anything:
-   `git add` the file and apply the same plan again. An apply also **consumes its plan file**: it
-   writes each operation's anchors back for the tree it left, so a plan that has been applied (or that
-   failed part-way and was rolled back) is stale — regenerate it from `anchors` rather than re-running
-   it. The refusal of such a plan says a run of it wrote it, and whether that run's edits were undone.
+   `git add` the file and apply the same plan again. A successful apply **consumes its plan file**: it
+   writes each operation's anchors back for the tree it left, so a plan that has been applied is stale —
+   regenerate it from `anchors` rather than re-running it. Only a process killed outright (`SIGKILL`, a
+   lost host) leaves edits behind; its journal is there, and `--resume` continues it.
 
 ## Gathering a topic module
 
@@ -178,9 +179,8 @@ After the **last** plan of the changeset, one gate, in this order:
    defect no compiler and no test sees), and `restructure verify --against <ref before the first plan>`.
 
 A failure here is fixed forward in a new commit; the per-plan commits are how you find which move did it.
-A refusal or compile failure **inside** an apply is different: it is the tool telling you, so stop, roll
-back what the run touched, and fix the plan (or the tool) before the next plan — never carry a broken
-tree forward to be found by the final gate.
+A refusal or compile failure **inside** an apply is different: it is the tool telling you, so stop and
+fix the plan (or the tool) before the next plan. The run has already put the tree back.
 
 **Prove before you pay.** Against a warm index a `--deep` check costs seconds and an apply costs
 seconds; against a cold one an apply costs six to ten minutes before it can refuse. Every refusal
@@ -204,7 +204,7 @@ seconds; against a cold one an apply costs six to ten minutes before it can refu
   the index is **degraded** (rust-analyzer's own health is `warning` or `error`, typically "Failed to
   run build scripts"): then no retry helps, and the message quotes what to fix. `the tree does not
   compile before the plan runs:` means repair the tree first; nothing was written. `… were applied, and
-  the tree no longer compiles:` means the edits are on disk and the compiler rejects them. Every
+  the tree no longer compiles:` means the compiler rejected the result and the run was undone. Every
   refusal already ends with its own remedy.
 - **Waiting** — a run waits until the server is ready or until you stop it, with no total deadline;
   there is no `--indexing-budget` any more (it derived a per-operation ceiling of a twentieth of

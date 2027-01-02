@@ -1886,15 +1886,22 @@ pub const DESTINATION_LIB: &str = "crates/destination/src/lib.rs";
 
 /// The deterministic fake language server, for an operation that never asks it anything.
 async fn a_server_no_operation_asks(root: &Path) -> Arc<tddy_lsp::client::LspClient> {
+    a_fake_server_started_with(root, &[]).await
+}
+
+/// The fake language server over `root`, started with `args`.
+async fn a_fake_server_started_with(
+    root: &Path,
+    args: &[&str],
+) -> Arc<tddy_lsp::client::LspClient> {
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(client_capabilities())
+    .with_initialization_options(server_settings());
+    spec.args = args.iter().map(|arg| arg.to_string()).collect();
     let mut allow = LspAllowList::new();
-    allow.allow(
-        LanguageId::RUST,
-        LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
-            "CARGO_BIN_EXE_fake_lsp"
-        )))
-        .with_capabilities(client_capabilities())
-        .with_initialization_options(server_settings()),
-    );
+    allow.allow(LanguageId::RUST, spec);
     let registry = LspRegistry::new(allow, Arc::new(MemTasks::new()), A_WAIT_A_TEST_CAN_OUTLAST);
     let service = registry
         .get_or_spawn(LspKey {
@@ -1904,6 +1911,55 @@ async fn a_server_no_operation_asks(root: &Path) -> Arc<tddy_lsp::client::LspCli
         .await
         .expect("the fake language server starts");
     Arc::clone(&service.client)
+}
+
+/// Apply `plan` over the fake language server started with `server`, `adjust` given the run's options
+/// before it starts and `cancel` stopping it.
+pub async fn applying_over_a_fake_server(
+    fixture: &AFixtureWorkspace,
+    plan: PathBuf,
+    server: &[&str],
+    cancel: CancellationToken,
+    adjust: impl FnOnce(&mut runner::Options),
+) -> Result<tddy_code_restructuring::runner::RunSummary, String> {
+    let root = fixture.path().to_path_buf();
+    let client = a_fake_server_started_with(&root, server).await;
+    let mut options = runner::Options {
+        command: runner::Command::Apply,
+        target: Some(plan),
+        ..runner::Options::new(
+            tddy_fs_testing::disk_fs(),
+            tddy_workspace_bins::git_stub::git_program(),
+        )
+    };
+    adjust(&mut options);
+    tokio::task::spawn_blocking(move || {
+        runner::apply(&root, options, Some(client), cancel).map_err(|error| error.to_string())
+    })
+    .await
+    .expect("the blocking half of the apply joins")
+}
+
+/// A workspace whose test binary can be moved and compiles afterwards, except that the check of the
+/// tree the move leaves never finishes: `destination`'s build script waits for ever once the binary
+/// is there. It names a file that does not exist, so cargo runs it at every check: a move keeps a file's
+/// time, and cargo would see nothing newer.
+pub fn a_workspace_whose_check_never_finishes_once_the_test_binary_has_moved() -> AFixtureWorkspace
+{
+    a_workspace_with_a_test_binary(&[
+        "//! Needs nothing but itself.",
+        "",
+        "#[test]",
+        "fn doubles() {",
+        "    assert_eq!(1 + 1, 2);",
+        "}",
+    ])
+    .writing(
+        "crates/destination/build.rs",
+        "fn main() {\n    println!(\"cargo:rerun-if-changed=no-such-file\");\n    while std::path::Path::new(\"tests/golden.rs\").exists() {\n        \
+         std::thread::park();\n    }\n}\n",
+    )
+    .tracked_by_git()
 }
 
 /// A workspace whose `origin` crate has a build script that never finishes, so a `cargo check` of

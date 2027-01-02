@@ -315,7 +315,7 @@ fn report_trace(line: &str) {
     eprintln!("   trace: {line}");
 }
 
-/// A token this run owns, cancelled when the operator interrupts it.
+/// A token this run owns, cancelled when it is asked to stop: `^C`, or `SIGTERM`.
 ///
 /// The library waits for a loading index for as long as its caller is waiting, so for a one-shot
 /// command the operator *is* the caller and `^C` is how they say they have stopped. Cancelling
@@ -326,16 +326,32 @@ fn report_trace(line: &str) {
 /// longer kills the run outright — which is why the token has to reach everywhere a run waits,
 /// including a request already in flight. It does:
 /// [`crate::backends::LspClientBridge`] drives each request with this token and abandons it, at the
-/// server as well as here. `SIGTERM` is still deliberately left alone.
+/// server as well as here, and the compile gate kills its build. An apply that is stopped puts back
+/// every file it wrote ([`crate::runner::RunUndo`]), which is why `SIGTERM` is taken too: left to its
+/// default it would end the process with part of a plan in the tree.
 fn cancelled_on_interrupt() -> CancellationToken {
     let cancel = CancellationToken::new();
     let interrupted = cancel.clone();
     tokio::spawn(async move {
-        if tokio::signal::ctrl_c().await.is_ok() {
-            interrupted.cancel();
+        tokio::select! {
+            Ok(()) = tokio::signal::ctrl_c() => {}
+            () = terminated() => {}
         }
+        interrupted.cancel();
     });
     cancel
+}
+
+/// Resolves when this process is sent `SIGTERM`; never, where it cannot be listened for.
+async fn terminated() {
+    #[cfg(unix)]
+    if let Ok(mut signals) =
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    {
+        signals.recv().await;
+        return;
+    }
+    std::future::pending::<()>().await;
 }
 
 /// How long one LSP request may go unanswered before the transport gives up on it.

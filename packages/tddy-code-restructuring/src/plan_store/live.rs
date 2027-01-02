@@ -37,6 +37,23 @@ impl Liveness {
         self.stale.remove(key);
     }
 
+    /// Every stale operation of `key`, for a run that may have to put it back.
+    pub(super) fn stale_of(&self, key: &PlanKey) -> Option<BTreeMap<OpId, StaleReason>> {
+        self.stale.get(key).cloned()
+    }
+
+    /// Make `stale` every stale operation of `key`.
+    pub(super) fn set_stale_of(
+        &mut self,
+        key: &PlanKey,
+        stale: Option<BTreeMap<OpId, StaleReason>>,
+    ) {
+        match stale {
+            Some(stale) => self.stale.insert(key.clone(), stale),
+            None => self.stale.remove(key),
+        };
+    }
+
     /// Record why `op` is stale. The first reason stands: a later one describes the same operation
     /// the same way worse, and the author re-anchors it either way.
     fn mark(&mut self, key: &PlanKey, op: OpId, reason: StaleReason) {

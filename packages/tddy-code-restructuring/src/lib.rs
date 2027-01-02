@@ -256,32 +256,32 @@ pub enum RestructureError {
     ///
     /// Every operation was accepted — an assist's output the engine could not see through, a file a
     /// move left behind — and the compiler still rejects the result. The run is a failure, never
-    /// "applied N of N": that line over a broken crate is the implicit failure this replaces. The
-    /// edits stay on disk and in the journal so they can be inspected; the message says how to
-    /// roll them back, because nothing here does it.
+    /// "applied N of N": that line over a broken crate is the implicit failure this replaces. Like
+    /// every failed run it is undone ([`runner::RunUndo`]), so the compiler's errors are what there
+    /// is to go by: fix the plan or the tree, and apply the same plan again.
     #[error(
         "{applied} of {total} operation(s) were applied, and the tree no longer compiles: \
-         `{checked}` fails. The edits are left on disk for inspection and nothing is committed. To \
-         roll back, restore what the run touched from git ({touched} — `git checkout HEAD -- \
-         <path>` for what HEAD holds, delete what it created, `git reset` what it staged) and \
-         remove its journal, {journal}, so the plan can run again.\n{errors}"
+         `{checked}` fails. The run was undone: every file it wrote is as it was, and the same plan \
+         can be applied again.\n{errors}"
     )]
     AppliedTreeDoesNotCompile {
         applied: usize,
         total: usize,
         checked: String,
-        touched: String,
-        journal: String,
         errors: String,
     },
-    /// A transactional group's members were applied and the tree they left does not compile, so
-    /// every file the group touched was restored from its journalled pre-images.
-    ///
-    /// Unlike [`RestructureError::AppliedTreeDoesNotCompile`], nothing of the group is left on disk:
-    /// its members were declared to stand or fall together. Every operation before the group stays
-    /// applied, and the run stops here.
-    #[error("group `{group}` does not compile at its end, so it was rolled back: {errors}")]
+    /// A transactional group's members were applied and the tree they left does not compile. The
+    /// run is undone with them, like every failed run ([`runner::RunUndo`]).
+    #[error("group `{group}` does not compile at its end, so it was rolled back with the rest of the run: {errors}")]
     GroupDoesNotCompile { group: String, errors: String },
+    /// A run failed, and not everything it had written could be put back: the tree holds part of a
+    /// plan. Both are told, since the failure is why the run ended and the other is what has to be
+    /// repaired first.
+    #[error(
+        "the run failed and could not be undone: {restoring}. Put back what it wrote from git \
+         before applying again. It failed because: {failure}"
+    )]
+    NotRestored { failure: String, restoring: String },
     /// The workspace's own build system cannot check what a run touched: a Bazel workspace with a
     /// package Bazel does not build, or no Bazel to run. Nothing else is tried — a pass from another
     /// build system would say little about this one.

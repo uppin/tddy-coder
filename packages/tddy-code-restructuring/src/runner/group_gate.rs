@@ -1,16 +1,19 @@
 //! The gate at a transactional group's end, and the rollback when the group does not pass it.
 //!
 //! Some refactors cannot compile step by step — change a type, then adapt every use — so a plan
-//! marks consecutive operations as one group. Ungrouped operations keep the end-of-run gate
-//! ([`super::refuse_a_broken_result`]) and its leave-on-disk contract; a group is judged at its own
-//! end instead, by a compile check of every target of the packages its members touched (with the
-//! workspace's own build system, [`crate::RustBuild`]), and a group that fails there is rolled back exactly from the pre-images its members journalled
-//! ([`crate::journal::PreImage`]): contents rewritten, created files removed, renames undone.
-//! Everything before the group stays applied.
+//! marks consecutive operations as one group. Ungrouped operations are judged by the end-of-run gate
+//! ([`super::refuse_a_broken_result`]); a group is judged at its own end as well, by a compile check
+//! of every target of the packages its members touched (with the workspace's own build system,
+//! [`crate::RustBuild`]). A group that fails there fails the run, which puts back everything it
+//! wrote ([`super::RunUndo`]).
+//!
+//! A process killed inside a group puts nothing back. For that case the members journal the bytes
+//! they overwrite ([`crate::journal::PreImage`]), and a resume that finds a group open
+//! ([`Journal::open_group`]) rolls it back from them before it runs anything: contents rewritten,
+//! created files removed, renames undone, everything before the group still applied.
 //!
 //! Both apply loops call these — the command line's ([`super::apply_from_store`]) and the index
-//! daemon's — and a resume that finds a group open ([`Journal::open_group`]) rolls it back before
-//! it runs anything.
+//! daemon's.
 
 use std::collections::BTreeSet;
 use std::path::Path;
@@ -30,10 +33,9 @@ use super::{Options, StatePaths};
 ///
 /// The loop calls [`GroupRun::begin`] at each operation while it holds none, [`GroupRun::pre_image`]
 /// before committing a member, [`GroupRun::applied`] after, and [`GroupRun::finish`] once
-/// [`GroupRun::closes_at`] says the member was the last — which gates the group, and either
-/// completes it or rolls it back. Members are **not** refreshed into the plan store while the group
-/// is open: [`GroupRun::finish`] hands them back so the caller does that at the group's end, once
-/// the tree is known to compile.
+/// [`GroupRun::closes_at`] says the member was the last — which gates the group. Members are **not**
+/// refreshed into the plan store while the group is open: [`GroupRun::finish`] hands them back so
+/// the caller does that at the group's end, once the tree is known to compile.
 pub struct GroupRun {
     group: String,
     /// The plan index of the group's last member — where its end gate runs.
@@ -127,70 +129,26 @@ impl GroupRun {
     }
 
     /// Judge the group at its end. Passing journals `group_completed` and returns every member's
-    /// resolution, in plan order, for the caller to refresh the plan store with; failing rolls the
-    /// group back and returns the failure.
+    /// resolution, in plan order, for the caller to refresh the plan store with.
     ///
     /// # Errors
     ///
-    /// [`RestructureError::GroupDoesNotCompile`] once the group has been rolled back; any other
-    /// error the check raised (a manifest that cannot be read, say) likewise after the rollback,
-    /// unchanged; [`RestructureError::CallerStopped`] when `cancel` fired during the check — the
-    /// group stays open in the journal, which a resume rolls back before it runs anything.
+    /// [`RestructureError::GroupDoesNotCompile`], any other error the check raised (a manifest that
+    /// cannot be read, say), or [`RestructureError::CallerStopped`] when `cancel` fired during it.
+    /// The tree is as the members left it: undoing it is the run's ([`super::RunUndo`]).
     pub fn finish(
         self,
         gate: &GroupGate<'_>,
         journal: &mut Journal,
         spawns: &SpawnRecorder,
     ) -> Result<Vec<(usize, Resolution)>> {
-        let (root, paths, fs) = (gate.root, gate.paths, &*gate.options.fs);
-        match gate_group(gate, &self.group, journal, spawns) {
-            Ok(()) => {
-                journal.append_on(
-                    fs,
-                    &paths.journal,
-                    JournalRecord::group_completed(self.last, self.group),
-                )?;
-                Ok(self.applied)
-            }
-            Err(RestructureError::CallerStopped) => Err(RestructureError::CallerStopped),
-            Err(failure) => {
-                roll_back_group(fs, root, &self.group, paths, journal)?;
-                Err(failure)
-            }
-        }
-    }
-
-    /// Pass `outcome` through, rolling back the group `slot` holds first when it is a failure.
-    ///
-    /// A group stands or falls whole, so a member that cannot be resolved or committed leaves the
-    /// members before it undone, not applied under a group the journal still shows open. The
-    /// failure returned is `outcome`'s own. A rollback that itself fails is returned instead: the
-    /// tree is then in a state only the group's pre-images can account for, and the group stays
-    /// open in the journal for a resume to roll back.
-    ///
-    /// [`RestructureError::CallerStopped`] is the exception, as at the group's end gate: nobody is
-    /// waiting, and the open group is what a resume rolls back.
-    pub fn roll_back_on_failure<T>(
-        slot: &mut Option<GroupRun>,
-        outcome: Result<T>,
-        gate: &GroupGate<'_>,
-        journal: &mut Journal,
-    ) -> Result<T> {
-        match outcome {
-            Err(failure) if !matches!(failure, RestructureError::CallerStopped) => {
-                if let Some(open) = slot.take() {
-                    roll_back_group(
-                        &*gate.options.fs,
-                        gate.root,
-                        open.name(),
-                        gate.paths,
-                        journal,
-                    )?;
-                }
-                Err(failure)
-            }
-            outcome => outcome,
-        }
+        gate_group(gate, &self.group, journal, spawns)?;
+        journal.append_on(
+            &*gate.options.fs,
+            &gate.paths.journal,
+            JournalRecord::group_completed(self.last, self.group),
+        )?;
+        Ok(self.applied)
     }
 }
 
@@ -279,8 +237,7 @@ impl GroupRun {
 ///
 /// # Errors
 ///
-/// [`crate::RestructureError::GroupDoesNotCompile`] naming the group and the compiler's errors. The
-/// caller rolls the group back ([`roll_back_group`]) before returning it.
+/// [`crate::RestructureError::GroupDoesNotCompile`] naming the group and the compiler's errors.
 pub fn gate_group(
     gate: &GroupGate<'_>,
     group: &str,
@@ -394,229 +351,4 @@ pub fn roll_back_an_open_group(
         open.group
     ));
     roll_back_group(fs, root, &open.group, paths, journal)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::edit::{FileEdit, Position, Range, TextEdit, WorkspaceEdit};
-    use std::sync::Arc;
-
-    const THE_MEMBER: &str = concat!(
-        "{\"v\":1,\"snapshot\":{}}\n",
-        r#"{"op":"rename_symbol","anchor":{"kind":"symbol","file":"pkg/src/lib.rs","path":"a"},"name":"b","group":"shapes"}"#,
-        "\n"
-    );
-
-    /// A run that is inside the group `shapes`, one member in, with `pkg/src/lib.rs` already rewritten.
-    struct AnOpenGroup {
-        root: tempfile::TempDir,
-        paths: StatePaths,
-        journal: Journal,
-        slot: Option<GroupRun>,
-    }
-
-    impl AnOpenGroup {
-        /// `pkg/src/lib.rs` held "before" when the member began and holds "after" now; `manifest` is
-        /// the text of the `pkg/Cargo.toml` owning it.
-        fn with_manifest(manifest: &[u8]) -> Self {
-            let root = tempfile::tempdir().unwrap();
-            std::fs::create_dir_all(root.path().join("pkg/src")).unwrap();
-            std::fs::write(root.path().join("pkg/Cargo.toml"), manifest).unwrap();
-            std::fs::write(root.path().join("pkg/src/lib.rs"), "before\n").unwrap();
-            let plan = Plan::parse(THE_MEMBER).unwrap();
-            let paths = StatePaths::under(root.path());
-            let mut journal = Journal::default();
-            let mut slot =
-                GroupRun::begin(&tddy_fs_testing::DiskFs, &plan, 0, &paths, &mut journal).unwrap();
-            let edit = WorkspaceEdit {
-                changes: vec![FileEdit::Change {
-                    path: "pkg/src/lib.rs".to_string(),
-                    edits: vec![TextEdit {
-                        range: Range {
-                            start: Position { line: 1, col: 1 },
-                            end: Position { line: 1, col: 7 },
-                        },
-                        new_text: "after".to_string(),
-                    }],
-                }],
-            };
-            let resolved = Resolution::of(edit.clone());
-            slot.as_mut()
-                .unwrap()
-                .pre_image(
-                    &tddy_fs_testing::DiskFs,
-                    0,
-                    None,
-                    &resolved,
-                    root.path(),
-                    &paths,
-                    &mut journal,
-                )
-                .unwrap();
-            std::fs::write(root.path().join("pkg/src/lib.rs"), "after\n").unwrap();
-            journal
-                .append_on(
-                    &tddy_fs_testing::DiskFs,
-                    &paths.journal,
-                    JournalRecord::completed(
-                        0,
-                        None,
-                        edit,
-                        Default::default(),
-                        Default::default(),
-                        Vec::new(),
-                        Vec::new(),
-                    ),
-                )
-                .unwrap();
-            slot.as_mut().unwrap().applied(0, resolved);
-            Self {
-                root,
-                paths,
-                journal,
-                slot,
-            }
-        }
-    }
-
-    fn the_library(root: &tempfile::TempDir) -> String {
-        std::fs::read_to_string(root.path().join("pkg/src/lib.rs")).unwrap()
-    }
-
-    fn last_status(journal: &Journal) -> Option<OpStatus> {
-        journal.records.last().map(|record| record.status)
-    }
-
-    #[test]
-    fn a_failure_inside_an_open_group_rolls_it_back_and_is_returned_as_it_was() {
-        // Given a group one member in
-        let AnOpenGroup {
-            root,
-            paths,
-            mut journal,
-            mut slot,
-        } = AnOpenGroup::with_manifest(b"[package]\nname = \"pkg\"\n");
-        let cancel = CancellationToken::new();
-        let gate = GroupGate {
-            root: root.path(),
-            paths: &paths,
-            cancel: &cancel,
-            options: &Options::new(
-                Arc::new(tddy_fs_testing::DiskFs),
-                tddy_workspace_bins::git_stub::git_program(),
-            ),
-        };
-
-        // When the next member fails to resolve
-        let outcome = GroupRun::roll_back_on_failure(
-            &mut slot,
-            Err::<(), _>(RestructureError::MalformedPlan("no such symbol".into())),
-            &gate,
-            &mut journal,
-        );
-
-        // Then the failure is the member's own, the file is as it was and the group is closed
-        assert_eq!(
-            (
-                outcome.map_err(|error| error.to_string()),
-                the_library(&root),
-                slot.is_none(),
-                last_status(&journal),
-            ),
-            (
-                Err("plan is malformed: no such symbol".to_string()),
-                "before\n".to_string(),
-                true,
-                Some(OpStatus::GroupRolledBack),
-            )
-        );
-    }
-
-    #[test]
-    fn a_cancellation_leaves_the_open_group_for_a_resume_to_roll_back() {
-        // Given a group one member in
-        let AnOpenGroup {
-            root,
-            paths,
-            mut journal,
-            mut slot,
-        } = AnOpenGroup::with_manifest(b"[package]\nname = \"pkg\"\n");
-        let cancel = CancellationToken::new();
-        let gate = GroupGate {
-            root: root.path(),
-            paths: &paths,
-            cancel: &cancel,
-            options: &Options::new(
-                Arc::new(tddy_fs_testing::DiskFs),
-                tddy_workspace_bins::git_stub::git_program(),
-            ),
-        };
-
-        // When the caller stops waiting
-        let outcome = GroupRun::roll_back_on_failure(
-            &mut slot,
-            Err::<(), _>(RestructureError::CallerStopped),
-            &gate,
-            &mut journal,
-        );
-
-        // Then the group is still open, in the run and in the journal, and the file is as the
-        // member left it
-        assert_eq!(
-            (
-                outcome.map_err(|error| error.to_string()),
-                the_library(&root),
-                slot.is_some(),
-                journal.open_group().map(|open| open.group),
-            ),
-            (
-                Err("the caller stopped waiting, so the request was abandoned".to_string()),
-                "after\n".to_string(),
-                true,
-                Some("shapes".to_string()),
-            )
-        );
-    }
-
-    #[test]
-    fn a_check_that_cannot_run_rolls_the_group_back_and_returns_its_own_error() {
-        // Given a group whose package manifest cannot be read as text, so the end gate cannot say
-        // which packages to check
-        let AnOpenGroup {
-            root,
-            paths,
-            mut journal,
-            slot,
-        } = AnOpenGroup::with_manifest(&[0xff, 0xfe]);
-        let open = slot.expect("the member opened the group");
-
-        // When the group is judged at its end
-        let cancel = CancellationToken::new();
-        let gate = GroupGate {
-            root: root.path(),
-            paths: &paths,
-            cancel: &cancel,
-            options: &Options::new(
-                Arc::new(tddy_fs_testing::DiskFs),
-                tddy_workspace_bins::git_stub::git_program(),
-            ),
-        };
-        let outcome = open.finish(&gate, &mut journal, &SpawnRecorder::discard());
-
-        // Then the failure is the unreadable manifest's, not "does not compile", and the group is
-        // undone
-        assert_eq!(
-            (
-                matches!(outcome, Err(RestructureError::Io(_))),
-                the_library(&root),
-                last_status(&journal),
-            ),
-            (
-                true,
-                "before\n".to_string(),
-                Some(OpStatus::GroupRolledBack)
-            )
-        );
-    }
 }

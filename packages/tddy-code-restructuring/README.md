@@ -33,10 +33,10 @@ Every writing `apply` is bracketed by a compile gate over the packages it touche
 `check --all-targets` in a cargo workspace, a `bazel build` of them in a Bazel workspace
 ([docs/bazel-workspaces.md](docs/bazel-workspaces.md)). A
 tree that did not compile before the plan is refused with nothing written; a tree the plan's
-accepted operations left uncompilable fails the run, with the compiler's errors, the edits left on
-disk and the way to roll them back. `check --deep` does not run the compiler, so a clean deep check
+accepted operations left uncompilable fails the run with the compiler's errors. A run that fails, for
+any reason, puts back everything it wrote. `check --deep` does not run the compiler, so a clean deep check
 is not a promise that the applied tree builds. Operations a plan gives the same `"group"` are gated at the
-group's end and rolled back exactly when it does not compile. See
+group's end, so they need not compile one by one. See
 [docs/readiness-and-gates.md](docs/readiness-and-gates.md).
 
 A plan anchors an operation by **item**: a crate-rooted path such as `tddy_core::workflow::Stack::new`

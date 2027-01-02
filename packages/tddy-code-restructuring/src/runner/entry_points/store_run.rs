@@ -12,9 +12,10 @@ use crate::{
     plan_store::PlanStore,
     registry::Workspace,
     runner::{
+        ending,
         entry_points::anchor_entry_points,
         group_gate::{GroupGate, GroupRun, Settled},
-        restore_ledger, resume, AppliedRun, StatePaths,
+        restore_ledger, resume, AppliedRun, RunUndo, StatePaths,
     },
     BackendRegistry, Journal, Resolution,
 };
@@ -68,7 +69,8 @@ use std::path::Path;
 /// # Errors
 ///
 /// [`RestructureError::PlanChangedOnDisk`] when the plan's file changed since it was loaded, at the
-/// first write. The operations committed before it stay on disk and in the journal.
+/// first write. Whatever ends the run, every file it wrote is put back first ([`RunUndo`]); an error
+/// that could not be undone is [`RestructureError::NotRestored`].
 pub fn apply_from_store(
     root: &Path,
     store: &mut PlanStore,
@@ -81,14 +83,7 @@ pub fn apply_from_store(
         RestructureError::MalformedPlan("apply requires a rust-analyzer LSP session".into())
     })?;
     refuse_a_stale_pending_op(store, key, &options)?;
-    let summary = apply_held_plan(root, store, key, &options, client, &cancel)?;
-    // A run that refused or failed writes nothing here: the operations it did commit wrote the plan
-    // as they landed ([`record_applied_op`]), and one that never started must leave the plan file
-    // as it found it — "nothing was written" is what its refusal says.
-    if !options.dry_run {
-        store.flush(key)?;
-    }
-    Ok(summary)
+    apply_held_plan(root, store, key, &options, client, &cancel)
 }
 
 /// A run that has been opened: its journal, the plan it executes, and where in it to start.
@@ -305,9 +300,9 @@ fn apply_held_plan(
         cancel,
         options,
     };
-    // Any failure inside the loop ends the group it is in, whole: see
-    // [`GroupRun::roll_back_on_failure`].
-    let ran = (|| -> Result<()> {
+    let mut undo = RunUndo::begin(options, &paths)?;
+    // All or nothing: whatever ends this, what the run wrote is put back before it is returned.
+    let ended = ending(|| {
         for (index, op) in plan.ops.iter().enumerate().skip(start) {
             // Honouring `--stop-after` is the run doing what it was told, so it ends the loop rather
             // than raising. Reporting it as a malformed plan — with a usage dump — described a
@@ -369,6 +364,7 @@ fn apply_held_plan(
             (options.progress)(&format!(
                 "op {index} of {total}: applying {files} file(s) to disk"
             ));
+            undo.before_commit(options, root, &resolved.edit)?;
             GroupRun::enter(
                 &mut held.group,
                 &plan,
@@ -410,6 +406,7 @@ fn apply_held_plan(
                 continue;
             };
             if !legacy {
+                undo.before_refresh(store, key)?;
                 refresh_plan(store, key, &ready, &mut registry, &mut journal, &paths)?;
             }
             // Reported *after* the commit, so a line in the account means the edit is on disk and in
@@ -417,22 +414,22 @@ fn apply_held_plan(
             // for the group's end, so an edit a failed gate rolls back is never reported as applied.
             report_settled(&options.account, &plan, &ready, held.done);
         }
-        Ok(())
-    })();
-    GroupRun::roll_back_on_failure(&mut held.group, ran, &gate, &mut journal)?;
-
-    let run = AppliedRun {
-        journal: &journal,
-        paths: &paths,
-        applied: held.done,
-        total,
-    };
-    refuse_a_broken_result(root, options, run, cancel)?;
-    Ok(RunSummary {
-        applied: held.done,
-        total: plan.ops.len(),
-        stopped_early: held.stopped_early,
-    })
+        let run = AppliedRun {
+            journal: &journal,
+            applied: held.done,
+            total,
+        };
+        refuse_a_broken_result(root, options, run, cancel)?;
+        if !options.dry_run {
+            store.flush(key)?;
+        }
+        Ok(RunSummary {
+            applied: held.done,
+            total,
+            stopped_early: held.stopped_early,
+        })
+    });
+    undo.settle(ended, options, root, |before| store.put_back(before))
 }
 
 mod applied_op_record;

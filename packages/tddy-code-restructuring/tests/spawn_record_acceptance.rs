@@ -217,6 +217,36 @@ fn a_program_that_cannot_be_started_is_recorded_as_a_failed_spawn() {
     );
 }
 
+#[test]
+fn killing_a_group_ends_what_the_child_started_too() {
+    // Given a launcher that starts the real program and waits for it, both writing to one pipe
+    let mut launcher = Command::new("sh");
+    launcher
+        .args(["-c", "sleep 600 & echo started; wait"])
+        .stdout(std::process::Stdio::piped());
+    let mut child = SpawnRecorder::discard()
+        .spawn_group("t", &mut launcher)
+        .expect("the launcher starts");
+    let mut said = std::io::BufReader::new(child.take_stdout().expect("its stdout is piped"));
+    let mut line = String::new();
+    std::io::BufRead::read_line(&mut said, &mut line).expect("the launcher speaks");
+
+    // When its group is killed
+    child.kill_group().expect("the group is killed");
+    child.wait().expect("the launcher ends");
+
+    // Then the pipe closes, which takes every process that held it
+    let (closed, closing) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let mut rest = String::new();
+        let _ = closed.send(std::io::Read::read_to_string(&mut said, &mut rest));
+    });
+    assert!(
+        closing.recv_timeout(Duration::from_secs(20)).is_ok(),
+        "a process the launcher started outlived its group"
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_cancelled_compile_gate_records_the_cargo_it_killed_as_signalled() {
     // Given a workspace whose origin crate has a build script that never finishes

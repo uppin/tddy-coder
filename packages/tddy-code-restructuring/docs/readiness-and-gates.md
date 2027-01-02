@@ -23,7 +23,8 @@ explicit failure, with its class and the reason, instead of a run that reports s
 | Restricted child reached from outside | `crate_move/carried.rs` (`restricted_children_reached`), called by `cluster/gathering.rs` (`member_changes`) | `MalformedPlan`, at resolve time: `check --deep` and `apply` |
 | Inferred-placeholder post-condition | `backends/rust.rs` (`refuse_inferred_placeholder`) | `ServerDefect` |
 | Compile gate | `runner/compile_gate.rs` (`baseline_packages` for the baseline's set) | `BaselineDoesNotCompile`, `AppliedTreeDoesNotCompile` |
-| Group gate | `runner/group_gate.rs` | `GroupDoesNotCompile` (the group is rolled back) |
+| Group gate | `runner/group_gate.rs` | `GroupDoesNotCompile` |
+| Undo of a failed run | `runner/run_undo.rs` (`RunUndo`), `plan_store/before.rs` (`PlansBefore`) | the failure itself, or `NotRestored` when a file could not be put back |
 
 There is **no opt-out flag** for any of them.
 
@@ -396,8 +397,7 @@ workspace every compile this document names is a `bazel build` instead
   a run continuing a journal (`--resume`, `--from`), whose tree already holds the earlier run's edits.
 - **Result, after the last operation.** `refuse_a_broken_result` checks the packages owning every
   file the journal records a completed edit to, this run's and an earlier run's on resume. A failure
-  is `AppliedTreeDoesNotCompile`, carrying the compiler's error lines, the touched paths and the
-  plan's journal directory. The daemon judges before it emits its outcome event, so a stream never
+  is `AppliedTreeDoesNotCompile`, carrying the compiler's error lines. The daemon judges before it emits its outcome event, so a stream never
   ends with "applied N of N" over a broken tree.
 
 **`--all-targets`**, because moves re-point imports that test targets use and a moved test binary is
@@ -407,16 +407,12 @@ a test target; a lib-only check passes exactly the breakage these operations cau
 (`declared_package_name`), because a file a rename moved away no longer exists for `cargo metadata`
 to place.
 
-**Nothing is rolled back** for an ungrouped operation (a [transactional group](#transactional-groups) is rolled back). The edits stay on disk and in the journal for inspection, and no rollback
-command exists. The message says how: restore the touched paths from git (`git checkout HEAD --` what
-HEAD holds, delete what the run created, `git reset` what it staged) and remove the journal so the
-plan can run again.
+**A failed check undoes the run**, like every other failure; see [All or nothing](#all-or-nothing).
 
-**Cancellable.** The check is spawned, its stderr drained on a thread, and `try_wait` polled against
-the run's `CancellationToken`. On cancel the child is killed and the run returns `CallerStopped`
-(the daemon's `Status::cancelled`); a cancel during the result check first tells the progress sink
-that the applied edits are on disk and unchecked. Cargo's own `rustc` children are not killed; they
-finish the unit they are building into `target/`.
+**Cancellable.** The check is started in a process group of its own (`SpawnRecorder::spawn_group`), its
+stderr drained on a thread, and `try_wait` polled against the run's `CancellationToken`. On cancel the
+whole group is killed (`RecordedChild::kill_group`) — the launcher, the build it started and that build's
+compilers — and the run returns `CallerStopped` (the daemon's `Status::cancelled`).
 
 **The tidy did not run.** A failed result check skips the tidy, so the message says so: the first line
 of `AppliedTreeDoesNotCompile`'s `errors` is "the tidy did not run, so the written files were neither
@@ -453,8 +449,8 @@ and the next run refused the journal as indeterminate. The preflight refuses it 
   apply loops (`store_run.rs` for the CLI, `tddy-index-daemon/src/apply.rs` for the daemon), right
   after resolution and before the dry-run branch. A refusal leaves the operation's files and the
   journal as the previous operation left them, so after `git add` the same plan applies with no
-  `--resume` and no clean-up. Operations of the run that already committed stay committed; a group is
-  rolled back whole, as for any member failure.
+  `--resume` and no clean-up. The operations of the run that had committed are undone, as for any
+  failure.
 - **What is tracked.** `apply::untracked_move_sources` runs one `git ls-files --error-unmatch -z --
   <paths…>` per edit that renames, then one per path when that fails, to name each untracked one
   (`LS_FILES_UNMATCHED`, exit status 1, means "not tracked"; any other failure is `MalformedPlan`, as a
@@ -476,13 +472,35 @@ and the next run refused the journal as indeterminate. The preflight refuses it 
   would be a fallback the author did not ask for.
 
 
+## All or nothing
+
+Both apply loops (`store_run.rs` for the CLI, `tddy-index-daemon/src/apply.rs` for the daemon) run inside
+`runner::ending`, which turns a failure or a panic into a value, and hand it to `RunUndo::settle`.
+
+- **What is remembered.** `RunUndo::before_commit` reads, before an operation writes, the bytes of every
+  file its edit touches that no earlier operation of the run has, and of the root `Cargo.lock`.
+  `RunUndo::begin` does the same for the journal and the ledger, and `before_refresh` keeps each plan the
+  store is about to rewrite (`PlansBefore`).
+- **What `settle` does.** A run that finished passes through. Otherwise it reverses the run's
+  registrations in the git index (`git add -N`, `git mv`), writes every remembered file back or removes it
+  where there was none, removes the directories that leaves empty, puts the plans back, says
+  `api::RUN_UNDONE` in the run's account, and returns the original failure. A panic is raised again
+  afterwards.
+- **`NotRestored { failure, restoring }`** is returned when a file could not be put back; it carries both
+  errors, and the rest is put back all the same.
+- **A plan file edited meanwhile** is kept: `PlanStore::put_back` writes only over what the run itself wrote.
+- **In memory only.** A process that is killed outright undoes nothing. Its journal is on disk, and
+  `--resume` continues it.
+- **`RUN_UNDONE`** is the contract with a reader that relays a run: the plan dialog
+  (`tddy-daemon-rpc`, `code_navigation/plan.rs`) marks the applied operations as rolled back only after it.
+
 ## Transactional groups
 
 Some refactors only compile once several operations have landed. A plan gives such operations the
 same `"group"` (`RefactorOp.group`); the members must be **consecutive**, or `Plan::parse` refuses the
 plan as malformed. `RefactorOp` refuses any field it does not define (`deny_unknown_fields`), so a
-misspelt `group` is an error rather than a plan that runs ungrouped. Ungrouped operations keep the
-end-of-run compile gate above and its leave-on-disk contract.
+misspelt `group` is an error rather than a plan that runs ungrouped. Ungrouped operations are judged by
+the end-of-run compile gate above.
 
 **Journal.** A group writes, in this order: `group_started` (the group's id and the plan index of every
 member), then for each member `pre_imaged` — the text, before the group first touched it, of every file
@@ -500,24 +518,22 @@ members journalled an edit to, under the run's `CancellationToken`. On a pass it
 together; members are not refreshed while the group is open. A group-less operation is `Settled::Ready`
 at once.
 
-**The rollback.** `roll_back_group` restores the pre-images in reverse order (contents rewritten, created
-files removed, renamed files moved back), puts the ledger checkpoint back to the last operation before
-the group, and only then journals `group_rolled_back`: a checkpoint behind the journal is the lag a resume
-accepts, one ahead of it is refused, so a crash between the two stays resumable. An empty directory a
-created file lived in is left behind.
+**A failed group** rolls nothing back by itself: the error (`GroupDoesNotCompile { group, errors }` from
+the gate, the original one from a member that cannot be resolved or committed) ends the run, and the run is
+undone as a whole.
 
-**What rolls back.** Any failure while a group is open: a failed gate (`GroupDoesNotCompile { group,
-errors }`, the compiler's error lines), a member that cannot be resolved or committed, a check that cannot
-run. The original error is returned; only the gate's names the group. `CallerStopped` is the exception: the
-group stays open in the journal, and the daemon, which sees a cancelled token between members, rolls it
-back immediately.
+**The rollback** is a resume's, for a process that died inside a group. `roll_back_group` restores the
+pre-images in reverse order (contents rewritten, created files removed, renamed files moved back), puts the
+ledger checkpoint back to the last operation before the group, and only then journals `group_rolled_back`: a
+checkpoint behind the journal is the lag a resume accepts, one ahead of it is refused, so a crash between the
+two stays resumable. An empty directory a created file lived in is left behind.
 
 **Resume.** `roll_back_an_open_group` runs before a continued run (`--resume`, `--from`) reads a single
 anchor, so the gate judges members one run applied: the partial group is undone and applied again whole.
 
 **Reporting.** A group's members are reported as applied only after the group is kept: the command line
 as the members' visibility lines and "applied" lines each followed by `console::group` (`   group: <name>`),
-the daemon as `OperationApplied` events with `group` set. A rolled-back group reports none of its members.
+the daemon as `OperationApplied` events with `group` set. A group that fails reports none of its members.
 
 **Elsewhere.** `check --deep` merges the findings of a group's members into one naming the group
 (`one_finding_per_refused_group`, `check_entry_points.rs`). `stop_after` is judged where a group would

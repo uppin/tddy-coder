@@ -22,6 +22,7 @@ mod options;
 mod outcome;
 mod rehearsal;
 mod resume;
+mod run_undo;
 mod tidy;
 
 pub use budget::production_lines_of_file;
@@ -36,6 +37,8 @@ pub use entry_points::{
 pub use installed_servers::{installed_launches_for, names_a_built_in_file, InstalledServers};
 pub use options::{command_of, parse_options, Command, Options};
 pub use outcome::{FileLines, Finding, Outcome, PlanProgress, RunSummary, SnapshotRewrite};
+pub(crate) use run_undo::{bytes_of, write_or_remove};
+pub use run_undo::{ending, Ended, RunUndo};
 
 use crate::apply::{
     apply_workspace_edit_on, ensure_git_worktree, hash_touched_files_on, untracked_move_sources,
@@ -487,6 +490,11 @@ impl StatePaths {
             journal: dir.join(JOURNAL_FILE),
             ledger: dir.join(LEDGER_FILE),
         }
+    }
+
+    /// Where the run's journal is, for the plan store to keep beside a plan it may have to put back.
+    pub(crate) fn journal_file(self) -> PathBuf {
+        self.journal
     }
 
     fn ensure_self_ignoring_on(&self, fs: &dyn tddy_fs_contract::Fs) -> Result<()> {

@@ -83,6 +83,7 @@
 //!   for a search it cancelled. Every other search is answered as an unknown request is.
 //! - `--dies-on-symbol-search` — write [`FAKE_LAST_WORDS`] to stderr and exit with the request for
 //!   `workspace/symbol` unanswered.
+//! - `--dies-on-outline` — the same, for `textDocument/documentSymbol`.
 //! - `--exits-instead-of-finishing-its-load` — with `--loads-crate-graph-on-signal`, creating the
 //!   signal file ends the process the same way, with its load unfinished.
 //! - `--removes-the-document-it-outlines` — delete the file from disk before answering
@@ -229,6 +230,10 @@ fn main() {
     );
     DIES_ON_SYMBOL_SEARCH.store(
         args.iter().any(|a| a == "--dies-on-symbol-search"),
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    DIES_ON_OUTLINE.store(
+        args.iter().any(|a| a == "--dies-on-outline"),
         std::sync::atomic::Ordering::SeqCst,
     );
     EXITS_INSTEAD_OF_FINISHING_ITS_LOAD.store(
@@ -388,6 +393,9 @@ fn has_not_loaded_the_file_yet() -> bool {
 /// Set by `--dies-on-symbol-search`.
 static DIES_ON_SYMBOL_SEARCH: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
+
+/// Set by `--dies-on-outline`.
+static DIES_ON_OUTLINE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Set by `--exits-instead-of-finishing-its-load`.
 static EXITS_INSTEAD_OF_FINISHING_ITS_LOAD: std::sync::atomic::AtomicBool =
@@ -1323,6 +1331,11 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
             } else {
                 reply(id, hover_result())
             }
+        }
+        "textDocument/documentSymbol"
+            if DIES_ON_OUTLINE.load(std::sync::atomic::Ordering::SeqCst) =>
+        {
+            die()
         }
         "textDocument/documentSymbol"
             if OUTLINE_NEVER_ANSWERS.load(std::sync::atomic::Ordering::SeqCst) =>

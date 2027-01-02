@@ -40,6 +40,7 @@ use crate::plan_flush::shared_plan_store;
 use crate::plan_flush::PlanStores;
 use crate::plan_flush::SharedPlanStore;
 use crate::readiness::Readiness;
+use crate::runs::Runs;
 use crate::tree_changes::{FileChange, TreeSnapshot};
 use crate::watch_root::RootSignals;
 use tddy_code_restructuring::verify::VerifiedLanguages;
@@ -104,6 +105,8 @@ pub struct WorkspaceIndex {
     flusher: Arc<std::sync::Once>,
     /// What followers of a root hear besides its server's progress ([`crate::watch_root`]).
     signals: RootSignals,
+    /// The runs under way, for a process that is stopping to end.
+    runs: Runs,
     /// The languages beyond Rust this host routes a file to by the support that claims it — an
     /// installed extension's (`#reshape` extension-outline, R8; its server, extension-language-server
     /// R7). Empty unless [`WorkspaceIndex::with_supports`] says otherwise: Rust only, as before
@@ -136,6 +139,7 @@ impl WorkspaceIndex {
             plans: Arc::new(std::sync::Mutex::new(BTreeMap::new())),
             flusher: Arc::new(std::sync::Once::new()),
             signals: RootSignals::default(),
+            runs: Runs::default(),
             supports: Arc::new(SupportRegistry::new()),
             verified_languages: None,
             fs,
@@ -197,6 +201,11 @@ impl WorkspaceIndex {
     #[must_use]
     pub fn wait_heartbeat(&self) -> std::time::Duration {
         self.wait_heartbeat
+    }
+
+    /// The runs under way, which each take their cancellation from it.
+    pub(crate) fn runs(&self) -> &Runs {
+        &self.runs
     }
 
     /// The plans `root` has loaded, creating its store on first use.

@@ -22,9 +22,9 @@ use std::sync::Arc;
 use tddy_code_restructuring::backends::rust::ProgressSink;
 use tddy_code_restructuring::plan_store::PlanKey;
 use tddy_code_restructuring::registry::Workspace;
-use tddy_code_restructuring::runner::group_gate::{self, GroupGate, GroupRun, Settled};
-use tddy_code_restructuring::runner::{self, Options, PlanRun};
-use tddy_code_restructuring::{Overlay, Resolution, Result};
+use tddy_code_restructuring::runner::group_gate::{GroupGate, GroupRun, Settled};
+use tddy_code_restructuring::runner::{self, Options, PlanRun, RunUndo};
+use tddy_code_restructuring::{Overlay, Resolution, RestructureError, Result};
 use tddy_lsp::client::LspClient;
 use tddy_rpc::Status;
 use tokio::sync::OwnedMutexGuard;
@@ -33,7 +33,7 @@ use tokio_util::sync::CancellationToken;
 use crate::index::routing::Route;
 use crate::index::WorkspaceIndex;
 
-use crate::operations::{note_event, EventSender};
+use crate::operations::{note_event, say_to_caller, EventSender};
 use crate::plan_flush::SharedPlanStore;
 use tddy_index_daemon_interface::proto::code_index::{
     restructure_event, OperationApplied, RestructureEvent, RunOutcome,
@@ -210,29 +210,20 @@ fn apply_held_plan(
         cancel,
         options,
     };
-    // Any failure inside the loop ends the group it is in, whole: see
-    // [`GroupRun::roll_back_on_failure`].
-    let ran = (|| -> Result<()> {
+    let mut undo = RunUndo::begin(options, &paths)?;
+    // All or nothing: whatever ends this, what the run wrote is put back before it is returned.
+    let ended = runner::ending(|| {
         for (index, op) in plan.ops.iter().enumerate().skip(start) {
             // Checked before the operation rather than only inside the index waits: the client that
             // asked for this run has gone, and writing the rest of its plan into the tree anyway is
-            // the opposite of what its disconnect asked for. The journal makes the remainder resumable.
+            // the opposite of what its disconnect asked for. Nobody is left to finish the plan either,
+            // so the operations it did apply are put back.
             if cancel.is_cancelled() {
                 log::info!(
                     target: "tddy_index_daemon::apply",
                     "stopping after {done} operation(s): nobody is waiting for this run any more"
                 );
-                // A group is never left half applied: nobody is left to judge it, so it is undone.
-                if let Some(open) = group.take() {
-                    group_gate::roll_back_group(
-                        &*options.fs,
-                        root,
-                        open.name(),
-                        &paths,
-                        &mut journal,
-                    )?;
-                }
-                break;
+                return Err(RestructureError::CallerStopped);
             }
             // Honouring `stop_after` is the run doing what it was told, so it ends the loop rather
             // than raising: a successful partial run is not a defective one. Never inside a group,
@@ -273,6 +264,7 @@ fn apply_held_plan(
                 overlay.record(&*options.fs, root, &resolved.edit)?;
                 unreported.push((index, resolved));
             } else {
+                undo.before_commit(options, root, &resolved.edit)?;
                 GroupRun::enter(&mut group, &plan, index, id, &resolved, &gate, &mut journal)?;
                 runner::commit_operation(
                     &*options.fs,
@@ -302,6 +294,7 @@ fn apply_held_plan(
                     continue;
                 };
                 if !legacy {
+                    held.with_store(|store| undo.before_refresh(store, &held.key))?;
                     refresh_held_plan(held, &ready, &mut registry, &mut journal, &paths)?;
                 }
                 unreported.extend(ready);
@@ -319,28 +312,26 @@ fn apply_held_plan(
                 options.dry_run,
             );
         }
-        Ok(())
-    })();
-    GroupRun::roll_back_on_failure(&mut group, ran, &gate, &mut journal)?;
 
-    // Judged before the outcome is sent, so a tree that does not compile ends the stream with the
-    // refusal and never with "applied N of N" — the same gate, from the same library, as the cold
-    // path's `runner::apply`.
-    let run = runner::AppliedRun {
-        journal: &journal,
-        paths: &paths,
-        applied: done,
-        total: plan.ops.len(),
-    };
-    runner::refuse_a_broken_result(root, options, run, cancel)?;
-    // Before the outcome, so a plan that could not be written back ends the stream with that and
-    // never with "applied N of N". A run that failed earlier writes nothing here: the operations it
-    // committed wrote the plan as they landed, and one refused before its first leaves the file as
-    // it was.
-    if !options.dry_run {
-        held.with_store(|store| store.flush(&held.key))?;
-    }
-    emit(
+        // Judged before the outcome is sent, so a tree that does not compile ends the stream with
+        // the refusal and never with "applied N of N" — the same gate, from the same library, as
+        // the cold path's `runner::apply`.
+        let run = runner::AppliedRun {
+            journal: &journal,
+            applied: done,
+            total: plan.ops.len(),
+        };
+        runner::refuse_a_broken_result(root, options, run, cancel)?;
+        // Before the outcome too, so a plan that could not be written back ends the stream with that.
+        if !options.dry_run {
+            held.with_store(|store| store.flush(&held.key))?;
+        }
+        Ok(())
+    });
+    undo.settle(ended, options, root, |before| {
+        held.with_store(|store| store.put_back(before))
+    })?;
+    say_to_caller(
         events,
         cancel,
         outcome_event(done, plan.ops.len(), stopped_early),
@@ -369,10 +360,10 @@ fn report_applied(
             &resolution,
             dry_run,
         );
-        emit(events, cancel, event);
+        say_to_caller(events, cancel, event);
         for note in &resolution.notes {
             let note = tddy_code_restructuring::console::note(note);
-            emit(events, cancel, note_event(&note));
+            say_to_caller(events, cancel, note_event(&note));
         }
     }
 }
@@ -421,20 +412,5 @@ fn outcome_event(applied: usize, total: usize, stopped_early: bool) -> Restructu
             total: total as u32,
             stopped_early,
         })),
-    }
-}
-
-/// Send one event to the caller who asked for this run, and cancel the run if they have gone.
-///
-/// `blocking_send` because this is a blocking thread by construction, so waiting for a slow
-/// consumer is the backpressure that keeps the account of a run complete. A failed send means
-/// every receiver has been dropped, which is the only disconnect signal a handler gets.
-fn emit(
-    events: &EventSender<RestructureEvent>,
-    cancel: &CancellationToken,
-    event: RestructureEvent,
-) {
-    if events.blocking_send(Ok(event)).is_err() {
-        cancel.cancel();
     }
 }

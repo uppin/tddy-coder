@@ -204,24 +204,42 @@ operations that must compile only together by giving them the same `"group"`:
 - **Judged at its end.** `cargo check --all-targets` runs over the packages owning every file the
   group's members edited, once, after the last member. A group that compiles is kept; its members then
   reach the plan store together, in plan order (they are not refreshed while the group is open).
-- **Rolled back exactly.** A group that does not compile is undone byte for byte — edited files
-  rewritten, files the group created removed along with any directory that leaves empty, renames reversed — from the contents the journal holds,
-  and the run stops with ``group `<name>` does not compile at its end, so it was rolled back:`` followed
-  by the compiler's errors. Everything before the group stays applied. **Any** failure inside a group
-  (a member that cannot be resolved or committed, a check that cannot run) rolls the whole group back
-  and reports that failure unchanged. A run that is cancelled leaves the group open instead, for a
-  resume to roll back.
-- **Resume inside a group.** `--resume` finds a group the journal started and never closed, rolls it
-  back, and applies it again from its first member.
+- **A group that fails ends the run.** The run stops with ``group `<name>` does not compile at its end,
+  so it was rolled back with the rest of the run:`` followed by the compiler's errors, and is
+  [undone](#all-or-nothing), the operations before the group included. Any other failure inside a group
+  (a member that cannot be resolved or committed, a check that cannot run) is reported unchanged.
+- **Resume inside a group.** A process killed inside a group undoes nothing. `--resume` finds the group
+  the journal started and never closed, restores it from the contents the journal holds, and applies it
+  again from its first member.
 - **Reported once kept.** A group's members are reported as applied only after the group compiled, each
-  followed by a `   group: <name>` line. A rolled-back group reports none of its members.
+  followed by a `   group: <name>` line. A group that fails reports none of its members.
 - **`check --deep`.** A group with a refused member is one finding naming the group and listing each
   refused member's reason; the rehearsal does not advance past a refused group.
 - **`stop_after`** is judged where a group would begin, and every member of a group counts toward it.
-- **Ungrouped operations are unchanged.** They are gated once at the end of the run, and a run that
-  fails there leaves its edits on disk.
+- **Ungrouped operations** are gated once, at the end of the run.
 
 How the crate delivers this: [readiness-and-gates.md](../../../packages/tddy-code-restructuring/docs/readiness-and-gates.md#transactional-groups).
+
+## All or nothing
+
+An apply that does not finish leaves nothing behind.
+
+- **What counts as failing.** A refused operation, a tree or group that does not compile, a lost
+  rust-analyzer, a caller that stopped waiting, `^C`, and SIGTERM to the command line or to the index
+  daemon. A daemon asked to stop ends the build of a compile gate in progress, undoes the apply, and
+  then exits.
+- **What is put back.** Every file the run wrote, byte for byte; files and directories it created are
+  removed and the ones it moved return, in the git index too. The plan file, every other plan the daemon
+  holds and the root `Cargo.lock` go back as well, and no journal is left, so the same plan can be
+  applied again. A plan file somebody edited while the run was under way keeps their edit.
+- **What is said.** The failure itself, unchanged, and a last line that every file is back. A file that
+  could not be put back is named, with the original failure.
+- **A resumed run** goes back to the state it resumed from, not to the one before the first run.
+- **`--stop-after`** ends a run where it was told to. That is not a failure, and nothing is undone.
+- **A process killed outright** (`SIGKILL`, a lost host) can undo nothing. Its edits and its journal
+  stay, and `--resume` continues from them.
+
+There is no option that keeps the edits of a failed run.
 
 ## Signature and call-site operations
 
@@ -250,7 +268,7 @@ and its callers one unit that must compile only at its end:
   hops are inserted after the receiver of every call of a method (the *bulk* form, an item anchor
   with no range). The arguments stay byte for byte; an argument changes through `add_call_arg` and
   its siblings. See [`repoint_call`](#repoint_call).
-- **A group missing a caller is rolled back**, and the refusal carries the compiler's error for the
+- **A group missing a caller fails the run**, and the refusal carries the compiler's error for the
   caller left out.
 - **A parameter is renamed with `rename_symbol`** and a range anchor on its name; no symbol anchor
   names a parameter.
@@ -459,7 +477,7 @@ read is refused naming the file and line.
 **Directories.** `apply` removes each directory a `git mv` leaves empty, walking up from the moved
 file and stopping at the first directory that still holds anything, or at the workspace root. A
 directory the move did not empty, one holding a file no `mod` declaration reaches, and an empty
-directory no move vacated are left alone. A group's rollback removes the directories its restored
+directory no move vacated are left alone. Undoing a run removes the directories its restored
 files vacated in the same way, and recreates the directory of a file it puts back.
 
 **Imports.** The source module's top-level `use` items travel to the destination (a head written from the
@@ -1028,8 +1046,8 @@ something about it. Read the class before the text.
 | `operation N moves <paths>, which git does not track …` (`UntrackedMoveSource`) | A move's source file is not in git's index, and a move goes through `git mv`. Refused before the operation writes anything or journals it | `git add` the file and apply the same plan again — no `--resume`, no clean-up | `FailedPrecondition` |
 | snapshot / journal / anchor mismatches, `the item … changed since the plan was written` | The tree is not in the state the plan was written against, or an anchored item's text is no longer the text its fingerprint names | Repair the tree, re-snapshot, or re-anchor the item with `restructure anchors` | `FailedPrecondition` |
 | `the tree does not compile before the plan runs …` | `apply`'s baseline `cargo check` — over the packages owning the plan's files and the destination package of every cross-crate move — failed; nothing was written | Make the tree compile, then apply again | `FailedPrecondition` |
-| `N of M operation(s) were applied, and the tree no longer compiles …` | Every operation was accepted and the compiler rejects the result. The edits are left on disk and in the journal | Fix the compiler-named errors by hand, or roll back as the message says (restore the touched paths from git, remove the journal) | `Internal` |
-| ``group `<name>` does not compile at its end, so it was rolled back: …`` | A transactional group's members were accepted and the compiler rejects the tree they leave together. The group was undone exactly; earlier operations stay applied | Fix the plan so the group compiles at its end, or the code it depends on | `FailedPrecondition` |
+| `N of M operation(s) were applied, and the tree no longer compiles …` | Every operation was accepted and the compiler rejects the result. The run was undone | Fix the plan, or the code it depends on, so the compiler-named errors do not arise, then apply the same plan again | `Internal` |
+| ``group `<name>` does not compile at its end, so it was rolled back with the rest of the run: …`` | A transactional group's members were accepted and the compiler rejects the tree they leave together. The run was undone, the operations before the group included | Fix the plan so the group compiles at its end, or the code it depends on | `FailedPrecondition` |
 
 The distinction is not cosmetic. These were one class until a live extraction was refused twice with
 `plan is malformed` over a plan that was correct both times, sending its author to edit the one thing
@@ -1501,9 +1519,9 @@ How the crate delivers this: [path-survey.md](../../../packages/tddy-code-restru
 - **A foreign edit overlapping an operation the plan already ran** marks that operation stale in
   `ListPlans`; `apply` ignores it, since it refuses only operations at or after its start. The
   applied plan's own v2 `files` hints are not rewritten by its own apply.
-- **An apply consumes its plan file.** A run rewrites the plan as it goes, so a plan whose apply
-  failed and was rolled back is stale. Re-running it is refused, and the refusal says a run of the
-  plan wrote it; regenerate the plan. `check`'s stale finding and the `ItemChanged` refusal raised
+- **A successful apply consumes its plan file.** A run rewrites the plan as it goes, so a plan that
+  was applied is stale. Re-running it is refused, and the refusal says a run of the
+  plan wrote it; regenerate the plan. A run that fails puts the plan file back. `check`'s stale finding and the `ItemChanged` refusal raised
   while lowering anchors do not say so, and no copy of the plan as it was before the run is kept.
 - **`--from <id>` does not reach the daemon.** `ApplyRequest` carries no field for it, so the daemon path
   refuses it, naming the workaround. Journal records and `OperationApplied` events carry `op_id`.
@@ -1685,7 +1703,7 @@ How the crate delivers this: [path-survey.md](../../../packages/tddy-code-restru
 - **`move_item` widens the members of a split type only where the source file shows them.** A private
   member used through an `impl` of the moved type that sits in **another file** is not surveyed, and a
   tuple-struct field is widened only if the outline lists it. The edit is applied, the compile gate
-  stops the run at the `E0616`/`E0624` site, and the edit stays on disk to roll back.
+  fails the run at the `E0616`/`E0624` site, and the run is undone.
 - **`move_item` copies the source module's whole `use` header.** A trait import has no name in the moved
   text, so no reading of it can say which imports to leave out. A complete run's tidy removes the unused
   ones on the compiler's evidence; a run stopped early with `--stop-after` leaves `unused_imports`

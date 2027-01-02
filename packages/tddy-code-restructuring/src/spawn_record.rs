@@ -135,6 +135,21 @@ impl SpawnRecorder {
         })
     }
 
+    /// [`SpawnRecorder::spawn`], with the child the leader of a process group of its own, which
+    /// [`RecordedChild::kill_group`] then ends whole.
+    pub fn spawn_group(
+        &self,
+        purpose: &'static str,
+        command: &mut Command,
+    ) -> io::Result<RecordedChild> {
+        #[cfg(unix)]
+        {
+            use std::os::unix::process::CommandExt;
+            command.process_group(0);
+        }
+        self.spawn(purpose, command)
+    }
+
     /// Start `command` and hand back a child whose end is reported when it is waited on,
     /// reporting its start as `purpose`.
     ///
@@ -254,8 +269,19 @@ impl RecordedChild {
         Ok(status)
     }
 
-    /// Kill the child. Its end is reported by the `wait` that follows.
-    pub fn kill(&mut self) -> io::Result<()> {
+    /// Kill a child started by [`SpawnRecorder::spawn_group`] and everything it started in its
+    /// group. Its end is reported by the `wait` that follows.
+    pub fn kill_group(&mut self) -> io::Result<()> {
+        #[cfg(unix)]
+        {
+            // SAFETY: `killpg` takes a process-group id and a signal and touches no memory. The child
+            // leads its group and has not been waited on, so the id is still its own.
+            if unsafe { libc::killpg(self.child.id() as libc::pid_t, libc::SIGKILL) } == 0 {
+                return Ok(());
+            }
+            Err(io::Error::last_os_error())
+        }
+        #[cfg(not(unix))]
         self.child.kill()
     }
 

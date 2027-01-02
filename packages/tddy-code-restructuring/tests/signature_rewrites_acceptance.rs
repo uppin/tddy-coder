@@ -226,7 +226,8 @@ async fn a_group_missing_one_call_site_is_rolled_back_naming_its_error() {
 
     // Then the group is rolled back, and the refusal carries the unrepaired caller's error
     assert!(
-        refusal.starts_with("group `retype` does not compile at its end, so it was rolled back:"),
+        refusal
+            .starts_with("group `retype` does not compile at its end, so it was rolled back with"),
         "the refusal does not name the group that was rolled back:\n{refusal}"
     );
     // rustc's own wording, quoted from the check: the mismatch, in the file holding the caller.

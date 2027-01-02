@@ -36,6 +36,7 @@ pub(crate) async fn reresolve_loaded_plans(
     root: &Path,
     client: &Arc<LspClient>,
     changes: &[(PathBuf, FileChange)],
+    cancel: CancellationToken,
 ) -> Result<(), Status> {
     let files = rust_files_to_reresolve(root, changes);
     if files.is_empty() {
@@ -44,7 +45,6 @@ pub(crate) async fn reresolve_loaded_plans(
 
     let client = Arc::clone(client);
     let root = root.to_path_buf();
-    let cancel = CancellationToken::new();
     let _stop_when_dropped = cancel.clone().drop_guard();
     tokio::task::spawn_blocking(move || {
         let mut store = store.lock().expect("a root's plan store");

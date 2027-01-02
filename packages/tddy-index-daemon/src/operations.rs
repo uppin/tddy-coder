@@ -22,6 +22,7 @@ use std::time::Instant;
 
 use tddy_code_restructuring::plan_store::OpStaleness;
 use tddy_code_restructuring::runner::{self, Command, Options};
+use tddy_code_restructuring::RestructureError;
 use tddy_rpc::Status;
 use tokio::sync::{mpsc, OwnedMutexGuard};
 use tokio_stream::wrappers::ReceiverStream;
@@ -94,7 +95,7 @@ pub(crate) async fn serve_check(
             None
         };
 
-        let cancel = CancellationToken::new();
+        let cancel = index.runs().cancellation();
         let options = Options {
             command: Command::Check,
             target: Some(plan),
@@ -221,20 +222,32 @@ pub(crate) async fn serve_apply(
                 }
             };
 
-        let cancel = CancellationToken::new();
+        let cancel = index.runs().cancellation();
         let progress = progress_into(events.clone(), cancel.clone());
+        // The run's own sinks too, not only its index waits': a compile gate takes minutes, and what
+        // it says meanwhile is both the caller's account of it and how the run learns they have gone.
+        let options = Options {
+            progress: progress.clone(),
+            account: note_into(events.clone(), cancel.clone()),
+            ..options
+        };
         let applied = {
             let events = events.clone();
             let cancel = cancel.clone();
+            let writing = index.runs().applying();
             tokio::task::spawn_blocking(move || {
+                let _writing = writing;
                 apply_plan(&root, &held, &options, client, cancel, progress, &events)
             })
             .await
         };
-        // The same disconnect rule as a check, and it matters more here: an apply stopped by its
-        // caller leaving has written part of a plan into the tree, and the log is where that is on
-        // the record.
-        if cancel.is_cancelled() {
+        // The same disconnect rule as a check: nobody is left to answer. When this process is what
+        // stopped the run its caller is still there, and is told like any other whose run failed.
+        if cancel.is_cancelled() && !index.runs().are_stopping() {
+            // A tree that could not be put back is on the record whoever is listening.
+            if let Ok(Err(failure @ RestructureError::NotRestored { .. })) = &applied {
+                log::error!(target: "tddy_index_daemon::operations", "{failure}");
+            }
             activity.cancelled();
             return;
         }
@@ -292,7 +305,7 @@ async fn held_copy(
 /// out of the queue when a send fails, which is the only signal this host gets that the caller has
 /// hung up.
 ///
-/// The send is `events.send(..).await`, not the `blocking_send` [`progress_into`] uses: this runs
+/// The send is `events.send(..).await`, not the blocking one [`progress_into`] uses: this runs
 /// on the async runtime, where `blocking_send` would panic. A caller who has gone is noticed within
 /// one heartbeat, and the pending lock is dropped with the future — the gate is neither held nor
 /// taken, so the next request on the root proceeds.
@@ -355,25 +368,47 @@ async fn reported<T>(
 /// A progress sink that streams each line to the caller who asked for the work, and cancels that
 /// work when the caller is no longer there to hear it.
 ///
-/// Sent with `blocking_send` rather than `try_send`: the sink is only ever called from inside
-/// [`tokio::task::spawn_blocking`] — every caller of it is the synchronous restructuring engine —
-/// so blocking this thread is exactly the backpressure that keeps a fast producer from outrunning
-/// a slow consumer, and no line is dropped. A failed send means every receiver is gone, which is
-/// the one disconnect signal a handler gets, so the work stops.
+/// Sent by [`say_to_caller`], whose failed send is the one disconnect signal a handler gets.
 pub(crate) fn progress_into(
     events: EventSender<RestructureEvent>,
     cancel: CancellationToken,
 ) -> tddy_code_restructuring::backends::rust::ProgressSink {
     std::sync::Arc::new(move |line: &str| {
-        let event = indexing_event(line);
-        if events.blocking_send(Ok(event)).is_err() {
-            log::debug!(
-                target: "tddy_index_daemon::operations",
-                "nobody is listening to this run any more; cancelling it"
-            );
-            cancel.cancel();
-        }
+        say_to_caller(&events, &cancel, indexing_event(line));
     })
+}
+
+/// Send one event of a run to its caller, cancelling the run when nobody is there to hear it.
+///
+/// Waits while the caller's buffer is full rather than dropping the event: every caller of this is
+/// the synchronous restructuring engine inside [`tokio::task::spawn_blocking`], so blocking this
+/// thread is exactly the backpressure that keeps a fast producer from outrunning a slow consumer. A
+/// run that has been cancelled waits for nobody: what it has left to do is put its files back, and a
+/// caller that stopped reading must not hold that up.
+pub(crate) fn say_to_caller(
+    events: &EventSender<RestructureEvent>,
+    cancel: &CancellationToken,
+    event: RestructureEvent,
+) {
+    if cancel.is_cancelled() {
+        // Full or closed are the same here: the line is lost, and the run ends either way.
+        let _ = events.try_send(Ok(event));
+        return;
+    }
+    let heard = tokio::runtime::Handle::current().block_on(async {
+        tokio::select! {
+            biased;
+            sent = events.send(Ok(event)) => sent.is_ok(),
+            () = cancel.cancelled() => true,
+        }
+    });
+    if !heard {
+        log::debug!(
+            target: "tddy_index_daemon::operations",
+            "nobody is listening to this run any more; cancelling it"
+        );
+        cancel.cancel();
+    }
 }
 
 /// A sink that streams each line as a note to the caller who asked for the work, cancelling that
@@ -387,13 +422,7 @@ pub(crate) fn note_into(
     cancel: CancellationToken,
 ) -> tddy_code_restructuring::backends::rust::ProgressSink {
     std::sync::Arc::new(move |line: &str| {
-        if events.blocking_send(Ok(note_event(line))).is_err() {
-            log::debug!(
-                target: "tddy_index_daemon::operations",
-                "nobody is listening to this run any more; cancelling it"
-            );
-            cancel.cancel();
-        }
+        say_to_caller(&events, &cancel, note_event(line));
     })
 }
 

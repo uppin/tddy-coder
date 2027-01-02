@@ -44,7 +44,7 @@ pub(crate) async fn serve_coverage(
         let _queued = index.hold(&root).await;
         // A capture reports per test, so the failed send below *is* the disconnect signal and this
         // needs no watcher of its own — unlike the detection, which reports nothing while it runs.
-        let cancel = CancellationToken::new();
+        let cancel = index.runs().cancellation();
         let captured = {
             let events = events.clone();
             let stopped = cancel;
@@ -142,7 +142,7 @@ pub(crate) async fn serve_duplicate_tests(
         // And because it sends nothing, a dropped receiver cannot be learned from a failed send
         // the way a capture learns it. `Sender::closed` is the same fact asked for directly, so a
         // ~22-minute detection stops on a disconnect rather than at the end of one.
-        let cancel = CancellationToken::new();
+        let cancel = index.runs().cancellation();
         let watching = tokio::spawn(cancel_when_nobody_is_listening(
             events.clone(),
             cancel.clone(),

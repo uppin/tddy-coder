@@ -480,8 +480,10 @@ fn normalised(path: &Path) -> PathBuf {
     folded
 }
 
+mod before;
 mod live;
 mod refresh;
+pub use before::PlansBefore;
 pub use refresh::rebase_plan_file;
 
 #[cfg(test)]
