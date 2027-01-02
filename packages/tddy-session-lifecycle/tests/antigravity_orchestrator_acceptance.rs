@@ -23,6 +23,8 @@ type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 const TEST_PROJECT_ID: &str = "proj-agy-home";
 
+include!("session_tools/fixture.rs");
+
 fn current_os_user() -> String {
     tddy_testing_commons::os_user::this_os_user().name
 }
@@ -175,7 +177,8 @@ async fn antigravity_orchestrator_starts_and_resumes_with_settings_mcp_prompt_an
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))
         .with_session_tokens(this_daemons_session_tokens().clone())
-        .with_host_git(tddy_git_testing::repo_git()),
+        .with_host_git(tddy_git_testing::repo_git())
+        .with_session_tools(suite_session_tools()),
     );
     service.install_sandbox_rpc_bridge();
 

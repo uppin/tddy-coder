@@ -6,9 +6,11 @@ publish = false
 description = "Wiring tests of tddy-session-lifecycle that need the tddy-tools binary, tddy-coder or tddy-session-sync: no product code"
 
 [features]
-# The suites' hosts run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
-default = ["real-git"]
+# The suites' hosts run `tddy-git` and the tool engine, as the daemon does (`tests/host_git/fixture.rs`,
+# `tests/session_tools/fixture.rs`).
+default = ["real-git", "real-tools"]
 real-git = []
+real-tools = []
 
 [dependencies]
 

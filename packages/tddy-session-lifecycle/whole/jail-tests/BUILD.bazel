@@ -7,10 +7,12 @@ tddy_rust_crate(
     name = "tddy-session-lifecycle-whole-jail-tests",
     testonly = True,
     lib = False,
-    # The hosts these suites build run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
+    # The hosts these suites build run `tddy-git` and the tool engine, as the daemon does (`tests/host_git/fixture.rs`,
+    # `tests/session_tools/fixture.rs`).
     crate_features = [
         "default",
         "real-git",
+        "real-tools",
     ],
     dev_deps = [
         "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",

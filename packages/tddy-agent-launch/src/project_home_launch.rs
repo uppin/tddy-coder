@@ -29,6 +29,8 @@ pub(crate) struct ProjectHomeLaunch<'a> {
     pub(crate) agent_session_token: &'a str,
     /// The toolchain's `tddy-tools`, absolute.
     pub(crate) tddy_tools_path: &'a Path,
+    /// The tools the main is pre-approved to call, as the host's exec tools list them.
+    pub(crate) allowed_tools: Vec<String>,
 }
 
 /// What a session's role adds to its agent's launch: a main's [`MainAgentFlags`] (none for any other
@@ -60,13 +62,10 @@ pub(crate) struct MainAgentFlags {
     prompt_file: PathBuf,
     session_dir: PathBuf,
     tddy_tools_path: PathBuf,
+    allowed_tools: Vec<String>,
 }
 
 impl MainAgentFlags {
-    fn allowed_tools() -> Vec<String> {
-        tddy_tool_engine::read_only::project_home_allowed_tools()
-    }
-
     fn denied_tools() -> Vec<String> {
         tddy_session_split::split_session::NATIVE_FILESYSTEM_TOOLS
             .iter()
@@ -97,7 +96,7 @@ impl MainAgentFlags {
                 server,
                 dir: self.session_dir.clone(),
             }),
-            allowed_tools: Self::allowed_tools(),
+            allowed_tools: self.allowed_tools.clone(),
             denied_tools: Self::denied_tools(),
         };
         (self.prompt_args(), toolset)
@@ -169,6 +168,7 @@ pub(crate) struct MainLaunchPlan<'a> {
     session_dir: PathBuf,
     session_id: &'a str,
     agent_session_token: String,
+    allowed_tools: Vec<String>,
 }
 
 impl MainLaunchPlan<'_> {
@@ -189,6 +189,7 @@ impl MainLaunchPlan<'_> {
                         fs,
                         &tddy_spawn::toolchain::toolchain(self.config),
                     )?,
+                allowed_tools: self.allowed_tools,
             },
         )
     }
@@ -207,6 +208,7 @@ pub(crate) fn project_home_wiring_on(
         session_id,
         agent_session_token,
         tddy_tools_path,
+        allowed_tools,
     } = launch;
     let prompt_file = session_dir.join(PROJECT_HOME_PROMPT_BASENAME);
     fs.write(&prompt_file, project_home_prompt(role).as_bytes())
@@ -237,6 +239,7 @@ pub(crate) fn project_home_wiring_on(
             prompt_file,
             session_dir: session_dir.to_path_buf(),
             tddy_tools_path: tddy_tools_path.to_path_buf(),
+            allowed_tools,
         }),
         env,
     })
@@ -325,15 +328,22 @@ impl LaunchSessions {
         let Some(role) = role.filter(|role| is_orchestrator_role(role)) else {
             return Ok(None);
         };
+        let agent_session_token = self
+            .split_sessions
+            .agent_session_token_for(session_token, session_id)?;
+        // Read after the token, so a start refused for its token is refused for that first.
+        let allowed_tools = self
+            .session_tools_to("launch a project's main")?
+            .offered
+            .project_home_allowed_tools();
         Ok(Some(MainLaunchPlan {
             role,
             config: &self.config,
             agent_tool_socket: agent_tool_socket.to_path_buf(),
             session_dir,
             session_id,
-            agent_session_token: self
-                .split_sessions
-                .agent_session_token_for(session_token, session_id)?,
+            agent_session_token,
+            allowed_tools,
         }))
     }
 }

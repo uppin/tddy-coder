@@ -3,6 +3,8 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 tddy_rust_api(
     crate_name = "tddy_tool_engine",
     crates = [
+        "anyhow",
+        "futures-util",
         "serde",
         "serde_json",
     ],
@@ -10,6 +12,7 @@ tddy_rust_api(
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-remote-shell/contract:tddy-remote-shell-contract",
+        "//packages/tddy-rpc",
         "//packages/tddy-task/api",
         "//packages/tddy-changeset/format:tddy-changeset-format",
         "//packages/tddy-service-interface",

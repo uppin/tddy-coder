@@ -33,6 +33,10 @@ impl OfferedTools for EngineOfferedTools {
             None => Ok(with_work_tools_offered_to(catalogue, None)),
         }
     }
+
+    fn project_home_allowed_tools(&self) -> Vec<String> {
+        crate::read_only::project_home_allowed_tools()
+    }
 }
 
 #[cfg(test)]
@@ -69,6 +73,15 @@ mod tests {
             .into_iter()
             .map(|tool| tool.name)
             .collect()
+    }
+
+    #[test]
+    fn a_main_is_pre_approved_the_tool_names_the_engine_lists_for_a_project_home() {
+        // When the names are read through the port
+        let names = EngineOfferedTools.project_home_allowed_tools();
+
+        // Then they are the engine's list
+        assert_eq!(names, crate::read_only::project_home_allowed_tools());
     }
 
     #[test]

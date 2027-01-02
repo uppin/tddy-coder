@@ -6,9 +6,11 @@ publish = false
 description = "Tests of tddy-session-lifecycle over the real worktree operations: no product code"
 
 [features]
-# The suites' hosts run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
-default = ["real-git"]
+# The suites' hosts run `tddy-git` and the tool engine, as the daemon does (`tests/host_git/fixture.rs`,
+# `tests/session_tools/fixture.rs`).
+default = ["real-git", "real-tools"]
 real-git = []
+real-tools = []
 
 [dependencies]
 
@@ -18,6 +20,7 @@ tddy-pty-testing = { path = "../../../tddy-pty/testing" }
 tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
 tddy-session-lifecycle-contract = { path = "../../contract" }
 tddy-session-lifecycle-testing = { path = "../../testing" }
+tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 async-trait = "0.1"
 bytes = "1"
 futures-util = "0.3"

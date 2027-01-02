@@ -17,9 +17,9 @@ use tddy_service_interface::proto::session::{
     start_session_event::Event, StartSessionEvent, StartSessionResponse, StartTaskStarted,
     StartWorktreeReady,
 };
-use tddy_tool_engine::start_ledger::{
-    begin_recorded_start_with, StartLedger, StartLedgerRecord, StartState, StartedSessionDetails,
-    StartedSessionListing,
+use tddy_tool_engine::start_ledger::{begin_recorded_start_with, StartLedger};
+use tddy_tool_engine_api::api::start_ledger::{
+    StartLedgerRecord, StartState, StartedSessionDetails, StartedSessionListing,
 };
 
 const BRANCH: &str = "test/orchestrator-coder-hooks-probe";

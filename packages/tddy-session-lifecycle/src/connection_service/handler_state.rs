@@ -448,6 +448,7 @@ impl DaemonSessionHost {
             vaults: self.installs.credential_vaults.clone(),
             vault_gate: self.installs.vault_gate.clone(),
             session_vault_settle: self.installs.session_vault_settle.clone(),
+            session_tools: self.installs.session_tools.clone(),
         }
     }
 }

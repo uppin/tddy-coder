@@ -412,9 +412,11 @@ fn minimal_service_with_manager(
     ))
     .with_session_tokens(this_daemons_session_tokens().clone())
     .with_host_git(suite_host_git())
+    .with_session_tools(suite_session_tools())
 }
 
 include!("../host_git/fixture.rs");
+include!("../session_tools/fixture.rs");
 
 /// The stub `claude`'s last line. A test that reads what the stub echoed waits for this one: a
 /// capture that shows any earlier line may still lack the lines after it.

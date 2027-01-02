@@ -1,55 +1,9 @@
 //! The start's log of what it ran on its target (`#coder-start` 8/10): the record's
 //! `remote_calls`, folded from the start's `remote_call` events.
 
-use serde::{Deserialize, Serialize};
 use tddy_service_interface::proto::session::start_remote_call::Outcome as StartCallOutcome;
 use tddy_service_interface::proto::session::StartRemoteCall;
-
-/// The most remote calls one start's record keeps; past it the oldest are dropped.
-pub const MAX_REMOTE_CALLS: usize = 50;
-
-/// How a remote call of a start ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum RemoteCallOutcome {
-    /// The command ran and exited; `exit_code` says with what.
-    Exited,
-    /// The command was still running at its deadline and was stopped.
-    TimedOut,
-    /// The transport could not reach the target; nothing ran.
-    Unreachable,
-    /// The agent launch call: its command started and keeps running (`#start-tab` 2/8).
-    Attached,
-}
-
-/// One command a start ran on its target, as `GetSessionStart` lists it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RemoteCallRecord {
-    /// The target, as its transport names it.
-    pub host: String,
-    /// The caller's command, truncated; never a credential.
-    pub command: String,
-    pub duration_ms: u64,
-    pub outcome: RemoteCallOutcome,
-    /// Only for [`RemoteCallOutcome::Exited`].
-    pub exit_code: Option<i32>,
-    /// The tail of the command's stderr for a call that failed; empty otherwise.
-    pub stderr_tail: String,
-}
-
-/// A remote call the start began and has not yet ended, as `GetSessionStart` lists it: what a start
-/// that dies mid-call names as the thing it was waiting on.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct InFlightRemoteCall {
-    /// The id its `remote_call_activity` events and its ending `remote_call` carry.
-    pub call_id: u64,
-    /// The target, as its transport names it.
-    pub host: String,
-    /// The caller's command, truncated; never a credential.
-    pub command: String,
-    /// The last stderr line the call wrote, scrubbed; empty until it writes one.
-    pub last_stderr: String,
-}
+use tddy_tool_engine_api::api::start_ledger::{RemoteCallOutcome, RemoteCallRecord};
 
 /// A reported call as the record keeps it. The reporter already scrubbed it; this scrubs again, so a
 /// start relayed from a daemon that did not still leaves no credential on record.

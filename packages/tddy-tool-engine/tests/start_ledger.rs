@@ -15,9 +15,10 @@ use tddy_service_interface::proto::session::{
     StartRemoteCallStarted, StartSessionEvent, StartSessionResponse, StartTaskStarted,
     StartWorktreeReady,
 };
-use tddy_tool_engine::start_ledger::{
-    begin_recorded_start, InFlightRemoteCall, RemoteCallOutcome, StartLedger, StartLedgerRecord,
-    StartState, StartStep, MAX_REMOTE_CALLS,
+use tddy_tool_engine::start_ledger::{begin_recorded_start, StartLedger};
+use tddy_tool_engine_api::api::start_ledger::{
+    InFlightRemoteCall, RemoteCallOutcome, StartLedgerRecord, StartState, StartStep,
+    MAX_REMOTE_CALLS,
 };
 use tokio::sync::mpsc;
 

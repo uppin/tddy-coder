@@ -39,4 +39,7 @@ pub trait OfferedTools: Send + Sync {
     /// The tools of `query`'s session.
     fn offered_to(&self, query: OfferedToolsQuery<'_>)
         -> Result<Vec<ToolDef>, OfferedToolsUnknown>;
+
+    /// The tools a project's main is pre-approved to call, by the names its agent knows them by.
+    fn project_home_allowed_tools(&self) -> Vec<String>;
 }

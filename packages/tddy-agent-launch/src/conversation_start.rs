@@ -11,9 +11,8 @@ use tddy_service_interface::proto::session::{
     ListSessionsRequest, ListSessionsResponse, SessionEntry, StartSessionRequest,
 };
 use tddy_service_interface::proto::tasks::CancelTaskRequest;
-use tddy_tool_engine::start_ledger::{
-    begin_recorded_start_with, StartHandle, StartLedger, StartState, StartedSessionDetails,
-    StartedSessionListing,
+use tddy_tool_engine_api::api::start_ledger::{
+    SessionStartLedger, StartHandle, StartState, StartedSessionDetails, StartedSessionListing,
 };
 
 use crate::launch_ports::LaunchSessions;
@@ -47,7 +46,7 @@ impl LaunchSessions {
         &self,
         request: StartSessionRequest,
         os_user: &str,
-        ledger: StartLedger,
+        ledger: std::sync::Arc<dyn SessionStartLedger>,
     ) -> anyhow::Result<StartHandle> {
         let session_token = request.session_token.clone();
         let conflict = self
@@ -74,7 +73,8 @@ impl LaunchSessions {
                 launch: self.clone(),
                 session_token,
             });
-        begin_recorded_start_with(ledger, events, Some(details))
+        ledger
+            .begin(Box::pin(events), Some(details))
             .await
             .map_err(anyhow::Error::msg)
     }
@@ -84,7 +84,7 @@ impl LaunchSessions {
     /// ended.
     pub async fn cancel_recorded_start(
         &self,
-        ledger: &StartLedger,
+        ledger: &dyn SessionStartLedger,
         start_id: &str,
         session_token: &str,
     ) -> anyhow::Result<()> {

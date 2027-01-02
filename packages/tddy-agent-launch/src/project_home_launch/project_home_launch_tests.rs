@@ -23,6 +23,11 @@ use crate::spec_launch::{launch_host_pty, HostCodingAgents, HostPtySession};
 const A_MAIN: &str = "01a16dc6-ab4c-7dc3-844e-baca4514f86e";
 /// What the stub `claude` prints once it has recorded its argv.
 const LAUNCHED: &str = "STUB LAUNCHED";
+/// The tools the main is given as pre-approved.
+const A_MAINS_TOOLS: [&str; 2] = [
+    "mcp__tddy-tools__ListProjectSessions",
+    "mcp__tddy-tools__Read",
+];
 
 fn an_executable(path: &Path, script: &str) {
     use std::os::unix::fs::PermissionsExt;
@@ -83,6 +88,7 @@ async fn a_main_launched_from_the_claude_spec_gets_its_tool_flags_and_mcp_file_f
             session_id: A_MAIN,
             agent_session_token: "minted-for-the-agent",
             tddy_tools_path: &tddy_tools,
+            allowed_tools: strings(&A_MAINS_TOOLS),
         },
     )
     .expect("a main's wiring is built");
@@ -146,8 +152,8 @@ async fn a_main_launched_from_the_claude_spec_gets_its_tool_flags_and_mcp_file_f
         "--permission-mode",
         "auto",
     ]);
-    for tool in tddy_tool_engine::read_only::project_home_allowed_tools() {
-        expected.extend(["--allowedTools".to_string(), tool]);
+    for tool in A_MAINS_TOOLS {
+        expected.extend(["--allowedTools".to_string(), tool.to_string()]);
     }
     for tool in tddy_session_split::split_session::NATIVE_FILESYSTEM_TOOLS {
         expected.extend(["--disallowedTools".to_string(), (*tool).to_string()]);
@@ -196,6 +202,7 @@ fn main_agent_flags_spec_launch_for_routes_antigravity_via_system_prompt_file_an
         prompt_file: std::path::PathBuf::from("/tmp/sess/project-home-prompt.md"),
         session_dir: std::path::PathBuf::from("/tmp/sess"),
         tddy_tools_path: std::path::PathBuf::from("/usr/bin/tddy-tools"),
+        allowed_tools: strings(&A_MAINS_TOOLS),
     };
     let claude_spec =
         tddy_coding_agent_specs::embedded_spec("claude").expect("claude spec is built in");
@@ -216,10 +223,7 @@ fn main_agent_flags_spec_launch_for_routes_antigravity_via_system_prompt_file_an
         ]
     );
     assert_eq!(claude_prompt_file, None);
-    assert_eq!(
-        claude_toolset.allowed_tools,
-        MainAgentFlags::allowed_tools()
-    );
+    assert_eq!(claude_toolset.allowed_tools, strings(&A_MAINS_TOOLS));
     assert_eq!(claude_toolset.denied_tools, MainAgentFlags::denied_tools());
 
     // And Antigravity routes the role prompt via `system_prompt_file` and uses agy tool patterns

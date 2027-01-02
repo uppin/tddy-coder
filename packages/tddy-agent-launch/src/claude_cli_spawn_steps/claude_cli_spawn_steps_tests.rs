@@ -208,6 +208,11 @@ fn on_a_server_host_the_tool_use_hook_reports_over_its_users_agent_tool_socket()
 
 const A_MAIN: &str = "01a16dc6-ab4c-7dc3-844e-baca4514f86e";
 const A_MINTED_TOKEN: &str = "minted-for-the-agent";
+/// The tools the main is given as pre-approved.
+const A_MAINS_TOOLS: [&str; 2] = [
+    "mcp__tddy-tools__ListProjectSessions",
+    "mcp__tddy-tools__Read",
+];
 
 /// The flags and environment a main's launch gives its agent, as the `claude` spec's slots render
 /// them.
@@ -235,6 +240,7 @@ impl AMainLaunch {
                 session_id: A_MAIN,
                 agent_session_token: A_MINTED_TOKEN,
                 tddy_tools_path: Path::new("/opt/tddy/bin/tddy-tools"),
+                allowed_tools: A_MAINS_TOOLS.map(str::to_string).to_vec(),
             },
         )
         .expect("a main's launch is built");
@@ -410,13 +416,7 @@ fn a_main_is_pre_approved_its_tool_set_and_denied_every_native_filesystem_tool()
     let main = AMainLaunch::on(&host.config, &host.socket_path());
 
     // Then it is pre-approved exactly the project-home tool set
-    assert_eq!(
-        main.values_of("--allowedTools"),
-        tddy_tool_engine::read_only::project_home_allowed_tools()
-            .iter()
-            .map(String::as_str)
-            .collect::<Vec<_>>()
-    );
+    assert_eq!(main.values_of("--allowedTools"), A_MAINS_TOOLS.to_vec());
     // And every native filesystem and shell tool is withdrawn outright
     assert_eq!(
         main.values_of("--disallowedTools"),
