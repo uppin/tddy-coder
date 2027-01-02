@@ -40,6 +40,7 @@ struct ARecordingDaemon {
     session_dir: PathBuf,
     work_dir: tempfile::TempDir,
     manager: CliSessionManager,
+    forwarder: JoinHandle<()>,
 }
 
 /// A temporary sessions base holding `SESSION`'s directory, last updated at [`AN_OLD_TIME`].
@@ -66,7 +67,7 @@ fn a_recording_daemon() -> ARecordingDaemon {
     let (base, session_dir) = a_sessions_base();
     let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let base_path = base.path().to_path_buf();
-    record_agent_runs(
+    let forwarder = record_agent_runs(
         manager.agent_starts(),
         manager.agent_ends(),
         tddy_fs_testing::disk_fs(),
@@ -78,6 +79,7 @@ fn a_recording_daemon() -> ARecordingDaemon {
         session_dir,
         work_dir: tempfile::tempdir().unwrap(),
         manager,
+        forwarder,
     }
 }
 
@@ -106,10 +108,21 @@ impl ARecordingDaemon {
         agent_run_on(&tddy_fs_testing::DiskFs, &self.session_dir)
     }
 
-    fn updated_at(&self) -> String {
-        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir)
+    /// Stop the manager announcing, let the recorder write everything announced so far, and read
+    /// what it left: the run and the session's `updated_at`. An end can overtake its run's start
+    /// (they travel on two channels), so the record and its stamp are not written in one step;
+    /// the recorder's stop is the event after which both are final.
+    async fn finishes(self) -> (Option<AgentRun>, String) {
+        drop(self.manager);
+        tokio::time::timeout(OBSERVE, self.forwarder)
+            .await
+            .expect("the recorder stopped once the manager's announcements closed")
+            .expect("the recorder stopped cleanly");
+        let updated_at = read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir)
             .unwrap()
-            .updated_at
+            .updated_at;
+        let run = agent_run_on(&tddy_fs_testing::DiskFs, &self.session_dir);
+        (run, updated_at)
     }
 
     async fn the_record_reads(&self, what: &str, wanted: impl Fn(&Option<AgentRun>) -> bool) {
@@ -146,22 +159,27 @@ async fn a_started_session_records_its_agent_running() {
 async fn an_exited_agent_records_ended_with_its_outcome_and_stamps_updated_at() {
     // Given a daemon recording agent runs
     let daemon = a_recording_daemon();
+    let mut ends = daemon.manager.agent_ends();
 
-    // When a session's main agent runs and exits with code 3
+    // When a session's main agent runs and exits with code 3, and its end is announced
     daemon.runs_an_agent("exit 3").await;
+    tokio::time::timeout(OBSERVE, ends.recv())
+        .await
+        .expect("the agent's end was announced")
+        .expect("the announcement channel is open");
+    let session_dir = daemon.session_dir.clone();
+    let (run, updated_at) = daemon.finishes().await;
 
     // Then the record reads ended with that outcome, and the record's stop time is stamped
-    daemon
-        .the_record_reads(
-            "the run to be recorded ended with exit code 3",
-            |run| matches!(run, Some(AgentRun::Ended { outcome, .. }) if outcome == "exit code 3"),
-        )
-        .await;
+    assert!(
+        matches!(&run, Some(AgentRun::Ended { outcome, .. }) if outcome == "exit code 3"),
+        "the record reads {run:?}"
+    );
     assert_ne!(
-        daemon.updated_at(),
+        updated_at,
         AN_OLD_TIME,
         "the end stamps {}'s .session.yaml",
-        daemon.session_dir.display()
+        session_dir.display()
     );
 }
 

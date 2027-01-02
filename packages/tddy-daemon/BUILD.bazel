@@ -37,6 +37,7 @@ tddy_rust_crate(
         "//packages/tddy-core",
         "//packages/tddy-session-worktree",
         "//packages/tddy-credential-sync",
+        "//packages/tddy-changeset/api:api",
         "//packages/tddy-credentials",
         "//packages/tddy-credentials/api:api",
         "//packages/tddy-daemon-auth",

@@ -42,6 +42,7 @@ pub use tddy_cli_sessions::{cli_session_manager, session_toolcall};
 pub use tddy_daemon_kernel::config;
 pub mod connection_service;
 pub mod passphrase_notices;
+pub mod queue_state_sync;
 pub use tddy_agent_launch::cursor_cli_spawn;
 pub use tddy_daemon_kernel::*;
 pub mod worktree_tonic_adapter {

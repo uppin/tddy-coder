@@ -49,6 +49,11 @@ export interface WorkItem {
   labels: string[];
   /** Keyed markers with a short text and a tone (`#workqueue` 7/14). */
   badges: WorkItemBadge[];
+  /**
+   * `#queue-truth` 1/12: the signals tddy set on this item. Optional so fixtures written before
+   * signals stay valid; `parseWorkQueue` always sets it.
+   */
+  signals?: WorkItemSignal[];
   /** The files this item carries (`#workqueue` work item files); every session spawned for the item receives them. */
   files: WorkItemFile[];
   /**
@@ -86,6 +91,19 @@ export interface WorkItemBadge {
   tone: BadgeTone;
 }
 
+/**
+ * `#queue-truth` 1/12: state tddy itself keeps on an item (its session's lifecycle, later its PR,
+ * limits, worktree, trunk and reports) — apart from the agent's badges, and never set by an agent.
+ */
+export interface WorkItemSignal {
+  key: string;
+  text: string;
+  tone: BadgeTone;
+  /** The daemon source that set it (`session-lifecycle`, …). */
+  source: string;
+  sinceUnixMs: number;
+}
+
 export interface AssignedPr {
   number: number;
   url: string;
@@ -120,6 +138,7 @@ interface WireStackNode {
   linked_sessions?: { session_id: string; daemon_instance_id?: string }[];
   labels?: string[];
   badges?: WorkItemBadge[];
+  signals?: { key: string; text: string; tone: BadgeTone; source: string; since_unix_ms: number }[];
   files?: { basename: string; size_bytes: number }[];
   /** A group's members as the wire carries them — both legs optional. */
   group?: { stacks?: { number?: number | null; members?: string[] }[]; free?: string[] } | null;
@@ -174,6 +193,13 @@ export function parseWorkQueue(workQueueJson: string | undefined | null): Stack 
     })),
     labels: n.labels ?? [],
     badges: n.badges ?? [],
+    signals: (n.signals ?? []).map((signal) => ({
+      key: signal.key,
+      text: signal.text,
+      tone: signal.tone,
+      source: signal.source,
+      sinceUnixMs: signal.since_unix_ms,
+    })),
     files: (n.files ?? []).map((file) => ({
       basename: file.basename,
       sizeBytes: file.size_bytes,

@@ -285,6 +285,37 @@ operations are RPCs on `work_queue.WorkQueueService` (`SetWorkItemLabels`, `SetW
 tone or an over-limit call *invalid argument*). An expanded row edits its labels (comma-separated, saved
 as the whole set) and clears a badge by key. A change to an annotation records no activity.
 
+### Item signals and the change log *(added 2027-01-01, `#queue-truth` 1/12)*
+
+A work item carries, besides the agent's and the user's badges, **signals**: what tddy itself knows about
+it, set and cleared by the daemon and by nothing else. A signal is `ItemSignal { key, text, tone, source,
+since_unix_ms }` (`WorkItem.signals`), one per key, keyed by what it describes (`session.lifecycle` first;
+later sources add `pr.*`, `limits.*`, `worktree.*`, `trunk.*`, `report.*`), with the same tones as a badge
+and the source that set it named as text. The badge tools act on `badges` only: an agent has no way to
+set or clear a signal, and the 8-badge limit and `work_item_clear_badge` never govern one.
+
+- **One write path.** Every daemon source writes through `QueueStateSync::apply` (`tddy-work-queue`,
+  its door `StoreStateSync`), which applies the batch inside the queue record's lock. A write that leaves a
+  signal as it was (same text and tone) changes nothing — not even `since_unix_ms` — writes nothing and
+  announces nothing, so the queue's `revision`, and with it `WatchWorkQueue` and the queue view, moves
+  only on a real change. A text over 80 characters, an empty key or an unknown item refuses the whole
+  batch; nothing is truncated.
+- **The change log.** `WorkQueue.changes` keeps the newest 200 changes, oldest first, each `QueueChange
+  { revision, at_unix_ms, item_id, key, before, after, source }` — a clear is a change to `None` — written
+  in the same write as the signal it describes.
+- **One activity per change.** After the write returns (never inside the lock), the door announces each
+  change to the queue's owner as a `work_queue` activity: `ATTENTION_REQUIRED` when the signal now stands in
+  a `warning` or `danger` tone, `ACTIVITY` otherwise. The text names the item, what the signal became and
+  the queue revision; the structured change is read from `WorkQueue.changes`.
+- **The first source: a session's lifecycle.** The daemon records the lifecycle of an item's own session —
+  `waiting on a permission prompt` and `waiting on a question` (warning), `idle after its turn` and
+  `running` (info), `ended (<outcome>)` (danger when the agent failed, else info) — under
+  `session.lifecycle`, from the notifications the bus already carries for sessions on the queue's own host.
+  A session's item is found through its changeset (the orchestrator that started it) and that queue's
+  item linking the session; a session of no item, or whose queue is on another host, changes nothing.
+- **The queue view** shows the signals on a row beside the agent's badges, each marked as set by tddy
+  (`data-set-by="tddy"`); a newer watched copy that clears one removes it from the row.
+
 ### A queue's lineage: line edges and dependency edges *(added 2026-11-23)*
 
 A queue's structure has **two kinds of edge**, never conflated:

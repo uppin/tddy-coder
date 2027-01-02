@@ -32,6 +32,7 @@ function item(itemId: string, title: string, overrides: Partial<WorkItem> = {}):
     linkedSessions: [],
     labels: [],
     badges: [],
+    signals: [],
     files: [],
     ...overrides,
   };
@@ -39,7 +40,22 @@ function item(itemId: string, title: string, overrides: Partial<WorkItem> = {}):
 
 const NODES: WorkItem[] = [
   item("n1", "Token store", { branch: "feat/token-store", displayOrder: 0 }),
-  item("n2", "Auth middleware", { branch: "feat/middleware", parents: ["n1"], displayOrder: 1 }),
+  item("n2", "Auth middleware", {
+    branch: "feat/middleware",
+    parents: ["n1"],
+    displayOrder: 1,
+    badges: [{ key: "qa", text: "passed", tone: "success" }],
+    // What tddy set on the item (`#queue-truth` 1/12), beside the agent's badge.
+    signals: [
+      {
+        key: "session.lifecycle",
+        text: "waiting on a permission prompt",
+        tone: "warning",
+        source: "session-lifecycle",
+        sinceUnixMs: 1_798_800_000_000,
+      },
+    ],
+  }),
   item("n3", "Free task — drag me", { displayOrder: 2 }),
   item("n4", "Logout", { branch: "feat/logout", parents: ["n2"], displayOrder: 3 }),
 ];
