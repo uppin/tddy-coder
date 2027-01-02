@@ -20,7 +20,6 @@ pub mod changeset;
 pub use tddy_session_activity_rules::hook_status as session_activity;
 pub mod session_dir;
 pub mod session_display_name;
-pub mod session_github_source;
 pub mod session_lifecycle;
 pub mod session_metadata;
 pub mod session_provider_account;
@@ -59,10 +58,6 @@ pub use session_activity::{
 };
 pub use session_agent::{
     AgentId, AgentIdError, AgentKindRecord, AgentPlacementRecord, SessionAgentRecord,
-};
-pub use session_github_source::{
-    read_session_github_source_on, write_session_github_source_on, SessionGithubSource,
-    SESSION_GITHUB_SOURCE_FILENAME,
 };
 pub use session_lifecycle::{
     materialize_unified_session_directory, resolve_effective_session_id, unified_session_dir_path,

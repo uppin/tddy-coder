@@ -26,8 +26,10 @@ use tddy_accounts_records::{
     acting_identity, acting_token, git_identity_of, records_of, stamp_account_identity,
     AccountsError, ActingIdentity, ActingToken, IdentityError, LinkedIdentity, PROVIDER_GITHUB,
 };
+use tddy_changeset_api::api::session_github_source::{
+    read_session_github_source_on, SessionGithubSource,
+};
 use tddy_core::toolcall::local_gh_source_value;
-use tddy_core::{read_session_github_source_on, SessionGithubSource};
 use tddy_credentials_api::api::{AccountId, CredentialRecord, CredentialVaults, ProviderId};
 use tddy_host_service::GithubCli;
 use tddy_projects::project_storage::{AccountAssignment, ProjectData};

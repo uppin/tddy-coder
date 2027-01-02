@@ -129,11 +129,16 @@ impl WorkQueueRpcHandler {
             })?;
             // The session's own source (its sidecar), else this host's row of its project.
             let local_gh =
-                match tddy_core::read_session_github_source_on(self.fs.as_ref(), &session_dir)
-                    .map_err(|e| {
-                        format!("the orchestrator's GitHub source could not be read: {e}")
-                    })? {
-                    Some(source) => source == tddy_core::SessionGithubSource::LocalGh,
+                match tddy_changeset_api::api::session_github_source::read_session_github_source_on(
+                    self.fs.as_ref(),
+                    &session_dir,
+                )
+                .map_err(|e| format!("the orchestrator's GitHub source could not be read: {e}"))?
+                {
+                    Some(source) => {
+                        source
+                            == tddy_changeset_api::api::session_github_source::SessionGithubSource::LocalGh
+                    }
                     None => project.local_gh,
                 };
             if local_gh {

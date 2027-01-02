@@ -17,10 +17,12 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tddy_changeset_api::api::session_github_source::{
+    write_session_github_source_on, SessionGithubSource,
+};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::testing::a_session_metadata;
 use tddy_core::testing::write_session_yaml;
-use tddy_core::{write_session_github_source_on, SessionGithubSource};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_host_service::GithubCli;
 use tddy_rpc::Request;

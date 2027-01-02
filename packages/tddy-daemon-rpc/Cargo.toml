@@ -71,6 +71,8 @@ tddy-projects = { path = "../tddy-projects" }
 tddy-work-queue = { path = "../tddy-work-queue" }
 # The queue's decisions over its record, and the record's own types.
 tddy-work-queue-rules = { path = "../tddy-work-queue/rules" }
+# Bazel wires the interface (`//packages/tddy-changeset/api`) alone; a Cargo manifest names no interface.
+tddy-changeset = { path = "../tddy-changeset" }
 tddy-changeset-format = { path = "../tddy-changeset/format" }
 # The generated `work_queue` messages `WorkQueueServiceImpl` serves.
 tddy-service-interface = { path = "../tddy-service-interface" }
