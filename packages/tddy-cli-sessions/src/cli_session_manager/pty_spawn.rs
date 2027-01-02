@@ -284,7 +284,7 @@ impl CliSessionManager {
         let pid = spawned.pid;
         let waiter = Arc::clone(terminals);
         let stopper = Arc::clone(terminals);
-        let adopted = tddy_pty::AdoptedPtySpec {
+        let adopted = tddy_pty::adopted_spec::AdoptedPtySpec {
             session_id: spec.session_id.clone(),
             terminal_id: spec.terminal_id.clone(),
             kind: spec.kind.clone(),

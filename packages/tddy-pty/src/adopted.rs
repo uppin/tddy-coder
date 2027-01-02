@@ -3,13 +3,10 @@
 
 #![cfg(unix)]
 
-use std::future::Future;
 use std::io::{Read, Write};
 use std::os::fd::{AsRawFd, OwnedFd, RawFd};
-use std::pin::Pin;
 
 use portable_pty::{MasterPty, PtySize};
-use tddy_task_api::api::TaskStatus;
 
 /// A PTY master descriptor adopted from an external broker (such as `tddy-supervisor::SpawnPty`),
 /// implementing [`portable_pty::MasterPty`] via `TIOCSWINSZ`/`TIOCGWINSZ` and duplicated file
@@ -96,19 +93,4 @@ impl MasterPty for AdoptedPtyMaster {
     fn tty_name(&self) -> Option<std::path::PathBuf> {
         None
     }
-}
-
-/// Everything [`crate::PtyRuntime::adopt_with_exit_hook`] needs to register and pump an
-/// externally-spawned PTY process.
-pub struct AdoptedPtySpec {
-    pub session_id: String,
-    pub terminal_id: String,
-    pub kind: String,
-    pub pid: u32,
-    pub master_fd: OwnedFd,
-    pub initial_size: PtySize,
-    /// Resolves with the child's terminal [`TaskStatus`] once the child exits.
-    pub exit_future: Pin<Box<dyn Future<Output = TaskStatus> + Send>>,
-    /// Invoked when the task is cancelled (e.g. calls `SupervisorClient::stop_session(pid)`).
-    pub stop_hook: Box<dyn FnOnce() -> Pin<Box<dyn Future<Output = ()> + Send>> + Send>,
 }
