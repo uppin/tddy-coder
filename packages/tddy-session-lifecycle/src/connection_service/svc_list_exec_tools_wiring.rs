@@ -249,7 +249,7 @@ mod tests {
         // When the jail asks which tools its session is offered
         let names = names_answered(&bound, "child").expect("answered");
 
-        // Then its stack tools are the two reads alone
+        // Then its stack tools are the reads and its own item's report
         let work_queue_tools: Vec<&str> = names
             .iter()
             .map(String::as_str)
@@ -261,7 +261,8 @@ mod tests {
                 "work_queue_status",
                 "work_pr_read",
                 "work_item_list_files",
-                "work_group_status"
+                "work_group_status",
+                "work_item_report"
             ]
         );
     }

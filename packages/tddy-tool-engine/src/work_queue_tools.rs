@@ -116,7 +116,8 @@ pub fn is_stack_tool_offered_to(access: WorkQueueAccess, tool_name: &str) -> boo
             WorkQueueAccess::Owner => true,
             WorkQueueAccess::Addressed => {
                 is_stack_read_tool(tool_name)
-                    || crate::work_item_report_tools::WORK_ITEM_REPORT_TOOL_NAMES.contains(&tool_name)
+                    || crate::work_item_report_tools::WORK_ITEM_REPORT_TOOL_NAMES
+                        .contains(&tool_name)
             }
         }
 }

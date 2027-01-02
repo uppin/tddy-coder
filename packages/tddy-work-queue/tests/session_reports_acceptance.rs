@@ -30,8 +30,14 @@ const WORKER: &str = "worker";
 const ITEM: &str = "n11";
 const NOW: u64 = 1_798_800_000_000;
 
-#[derive(Default)]
 struct Recorded<T>(Mutex<Vec<T>>);
+
+// By hand: `#[derive(Default)]` would ask `T: Default`, which none of the recorded types is.
+impl<T> Default for Recorded<T> {
+    fn default() -> Self {
+        Self(Mutex::new(Vec::new()))
+    }
+}
 
 #[async_trait]
 impl QueueActivitySink for Recorded<QueueActivity> {

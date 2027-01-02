@@ -881,6 +881,7 @@ async fn a_stack_node_session_is_offered_only_status_and_read_for_its_own_stack(
             "work_pr_read",
             "work_item_list_files",
             "work_group_status",
+            "work_item_report",
         ])
     );
     assert_eq!(
@@ -1054,6 +1055,7 @@ async fn a_stack_node_session_in_a_jail_is_listed_its_two_reads_as_the_daemon_li
             "work_pr_read",
             "work_item_list_files",
             "work_group_status",
+            "work_item_report",
         ])
     );
     assert_eq!(in_the_jail, a.work_queue_tools_offered_to(&child).await);

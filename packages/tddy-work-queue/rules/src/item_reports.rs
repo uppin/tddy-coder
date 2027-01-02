@@ -78,7 +78,7 @@ pub fn report_writes(report: &ItemReport) -> Result<Vec<SignalWrite>, ReportRefu
         writes.push(if text.is_empty() {
             SignalWrite { key, value: None }
         } else {
-            set(&key, text, badge.tone.clone())?
+            set(&key, text, badge.tone)?
         });
     }
     if writes.is_empty() {
@@ -125,7 +125,10 @@ mod tests {
 
     #[test]
     fn a_report_with_nothing_in_it_is_refused() {
-        assert_eq!(report_writes(&ItemReport::default()), Err(ReportRefusal::Empty));
+        assert_eq!(
+            report_writes(&ItemReport::default()),
+            Err(ReportRefusal::Empty)
+        );
         assert_eq!(report_writes(&status("   ")), Err(ReportRefusal::Empty));
     }
 
