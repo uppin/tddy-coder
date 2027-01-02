@@ -19,7 +19,7 @@ Neither depends on `tddy-core`, so none can close a cycle.
 
 | Module | Owns |
 |---|---|
-| `api` | the crate's interface, built as the `tddy_session_store_api` crate (`api/` beside `src/`): the error types (`BackendError`, `ParseError`, `WorkflowError`), the on-disk session-directory layout (`SESSIONS_SUBDIR`, `slugify_directory_name`, `plan_artifacts_root`, `default_tddy_data_dir(_for)`) and the session-action value types (`ActionManifest`, `ActionSummary`, `ActionListResult`, `DiscoveryQuery`, `TestSummary`, `SessionActionsError`, `classify_session_actions_exit_code`) and ports (`ActionSummaryLister`, `SessionActionEngine`) |
+| `api` | the crate's interface, built as the `tddy_session_store_api` crate (`api/` beside `src/`): the error types (`BackendError`, `ParseError`, `WorkflowError`), the on-disk session-directory layout (`SESSIONS_SUBDIR`, `slugify_directory_name`, `plan_artifacts_root`, `default_tddy_data_dir(_for)`) and the session-action value types (`ActionManifest`, `ActionSummary`, `ActionListResult`, `DiscoveryQuery`, `ListActionsResponse`, `TestSummary`, `SessionActionsError`, `classify_session_actions_exit_code`), ports (`ActionSummaryLister`, `SessionActionEngine`, `SessionDirActions`) and the host's claim to serve the session-action tools (`session_action_tools_enabled`) |
 | `error` | re-export of the interface's error types, at the old path |
 | `output` | session file reads and writes and cross-reference injection through the port; the path layout it names is the interface's, and the session-directory creators live in [`tddy-changeset`](../tddy-changeset/README.md) now |
 
