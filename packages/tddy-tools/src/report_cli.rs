@@ -8,7 +8,7 @@
 //! ```
 //!
 //! It calls `work_item_report` through the session and transport every session tool call uses
-//! ([`crate::session_tool_client::dispatch_session_tool`]) and prints the daemon's answer as one JSON
+//! ([`crate::session_ports::session_tool_client`]) and prints the daemon's answer as one JSON
 //! line. The daemon answers once the queue's host has the report, so a success means the item shows
 //! it. `tddy-tools send` stays for conversation.
 //!
@@ -66,7 +66,8 @@ pub async fn run_report(args: ReportArgs) -> i32 {
 /// Send the report, printing the daemon's answer as one JSON line on stdout.
 async fn report(args: ReportArgs) -> Result<(), String> {
     let call = the_call_of(&args)?;
-    let dispatched = crate::session_tool_client::dispatch_session_tool("work_item_report", call);
+    let client = crate::session_ports::session_tool_client();
+    let dispatched = client.dispatch_session_tool("work_item_report", call);
     let answer = tokio::time::timeout(REPORT_TIMEOUT, dispatched)
         .await
         .map_err(|_| {
