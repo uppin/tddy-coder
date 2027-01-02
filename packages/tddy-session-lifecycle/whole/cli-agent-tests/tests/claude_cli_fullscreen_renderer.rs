@@ -201,7 +201,7 @@ fn a_session_host_serving(
         user_resolver,
         None,
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
+        tddy_host_service_api::api::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
         tddy_agent_launch::host_coding_agents::no_coding_agents(std::sync::Arc::new(
