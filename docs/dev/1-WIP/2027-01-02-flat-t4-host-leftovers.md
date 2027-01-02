@@ -194,7 +194,7 @@ impl AgentSocketResolver for InstalledAgentSockets { /* Err("no ssh-agent lookup
 |---|---|---|---|
 | 24c | P19 `tddy-agent-launch` | this PR; then whichever of it and #1687 lands second rebases | Planned in full on `feature/flat-t4/agent-launch-host`. It needs the Coder and `gh` ports, and a new wiring part |
 | 24d | P295 `tddy-session-lifecycle` | this PR, 24c, #1686 | #1686 rewrites the same builders and about 200 test files. `lib.rs:57-65` re-exports 14 host modules; about 115 files in 6 crates reach through them and get path edits |
-| 24e | P138 `tddy-daemon-rpc` | this PR, 24c, 24d, #1713 | #1713 and five open queue-truth PRs edit the same files. It also needs a port for listing and resolving derived hosts, in place of `OnceLock<Arc<HostServiceImpl>>` |
+| 24e | P138 `tddy-daemon-rpc` | this PR, 24c, 24d, #1713, #1717 | #1713, #1717 and four open queue-truth PRs (#1699, #1702, #1703, #1705) edit the same crate. It also needs a port for listing and resolving derived hosts, in place of `OnceLock<Arc<HostServiceImpl>>` |
 
 Outline of 24d: `installs.askpass` becomes the two asker traits; `HostAssembly` cannot hold interface-typed fields, so the `gh` port goes through the
 builders; `wait_until_peer_discovered` (`src/test_util.rs:606-650`) moves to `tddy-daemon/tests/support`, where its five suites are;
@@ -206,7 +206,7 @@ go behind the `real-worktrees` feature its wiring parts turn on already, and the
 
 ## Decisions
 
-- **Four PRs, not one.** The five rows share the interface of step 1 and little else. P295 and P138 wait for #1686 and #1713; P237 and P326 do not. One PR
+- **Four PRs, not one.** The five rows share the interface of step 1 and little else. P295 waits for #1686, P138 for #1713 and #1717; P237 and P326 do not. One PR
   would touch more than 150 files and wait for both.
 - **`PeerForwarding` moves into the interface. This is the point to challenge.** #1589 kept it out because it encodes and decodes. It opens no connection:
   `CommonRoom`, in the kernel's interface, carries the call, and `PeerRouting`, its only implementor, is here already. All four crates with a row use it.
@@ -223,7 +223,7 @@ go behind the `real-worktrees` feature its wiring parts turn on already, and the
 - **The host service keeps showing the moved names**, as #1589 decided. They are its own public surface, not a shim in a caller.
 - **Hand moves (operator, engine under investigation):** the eight sources in the table of step 1, and the suite of step 3. All under 15 files. No
   test is lost or renamed.
-- **Contract self-review:** two rows, two edges; every name in the table of uses has an end in the plan. The signatures are copied from the code and were
+- **Contract self-review:** the guard was run: 1 of its 65 tests fails, on these two edges alone. Every name in the table of uses has an end in the plan. The signatures are copied from the code and were
   not compiled.
 
 ## TODO
