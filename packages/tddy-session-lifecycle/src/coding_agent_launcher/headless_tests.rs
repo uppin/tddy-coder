@@ -220,6 +220,7 @@ fn a_headless_launcher(data_dir: &Path, route: Option<HarnessRoute>) -> DaemonCo
     .with_headless_wiring(
         a_daemon_config(),
         data_dir.to_path_buf(),
+        tddy_workspace_bins::git_stub::git_resolver(),
         Arc::new(ClaimedDirectories),
     )
 }
@@ -488,8 +489,7 @@ async fn cursor_is_rendered_from_its_spec_with_no_permission_prompt_tool() {
 /// A git checkout to run a conversation's CLI in, as a clone-placed conversation's worktree is.
 fn a_git_worktree() -> tempfile::TempDir {
     let worktree = tempfile::tempdir().expect("worktree");
-    let status = tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    let status = tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(worktree.path())
         .args(["init", "-q", "-b", "main"])
@@ -501,8 +501,7 @@ fn a_git_worktree() -> tempfile::TempDir {
 
 /// Whether git ignores `path` (relative to `worktree`).
 fn git_ignores(worktree: &Path, path: &str) -> bool {
-    tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    tddy_workspace_bins::git_stub::command()
         .arg("-C")
         .arg(worktree)
         .args(["check-ignore", "-q", path])

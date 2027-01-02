@@ -16,6 +16,8 @@ tddy_rust_crate(
         "session-stores",
     ],
     dev_deps = [
+        "//packages/tddy-session-lifecycle/contract:tddy-session-lifecycle-contract",
+        "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
         "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
         "//packages/tddy-coding-subagent/api:api",
         "//packages/tddy-agent-backend",

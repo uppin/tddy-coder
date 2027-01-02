@@ -201,7 +201,7 @@ async fn a_workspace_session_is_created_under_the_session_id_the_caller_chose() 
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
     let chosen = "019d105b-ac0f-78d3-9a89-409731145aaa";
@@ -237,7 +237,7 @@ async fn a_caller_chosen_session_id_that_is_already_taken_is_refused() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
     let chosen = "019d105b-ac0f-78d3-9a89-409731145abb";
@@ -283,7 +283,7 @@ async fn a_caller_chosen_session_id_is_refused_for_a_session_type_that_does_not_
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
 
@@ -323,7 +323,7 @@ async fn a_caller_chosen_session_id_that_is_not_a_safe_path_segment_is_refused()
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
 
@@ -360,7 +360,7 @@ async fn a_workspace_session_asking_for_a_new_branch_without_a_name_is_refused()
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
 
@@ -399,7 +399,7 @@ async fn a_workspace_session_with_an_unrecognized_branch_intent_is_refused() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
 
@@ -438,7 +438,7 @@ async fn a_workspace_session_with_no_branch_intent_still_gets_a_generated_branch
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
 
@@ -471,7 +471,7 @@ async fn a_workspace_session_cuts_its_new_branch_from_the_projects_configured_de
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
     let release_head = git_stdout(repo.path(), &["rev-parse", "release"]);
@@ -510,7 +510,7 @@ async fn a_workspace_session_records_the_agent_session_it_holds_the_worktree_for
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
     let agent = an_agent_on_another_daemon();
@@ -543,7 +543,7 @@ async fn a_workspace_session_nobody_named_an_agent_for_is_paired_with_none() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
 
@@ -572,7 +572,7 @@ async fn a_split_agent_placement_is_refused_for_a_session_type_that_does_not_sup
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
 
@@ -612,7 +612,7 @@ async fn a_split_agent_placement_naming_a_daemon_but_no_session_is_refused() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
 
@@ -660,7 +660,7 @@ async fn a_workspace_start_that_fails_after_seeding_leaves_no_agent_on_the_roste
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
     let chosen = "019d105b-ac0f-78d3-9a89-409731145abc";

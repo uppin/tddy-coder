@@ -65,7 +65,7 @@ tddy_rust_crate(
         "//packages/tddy-tauri-rpc",
     ],
     dev_deps = [
-        "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
+        "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
         "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-testing-commons",
     ],

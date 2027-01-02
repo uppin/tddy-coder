@@ -273,7 +273,7 @@ pub fn session_host(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_session_files(std::sync::Arc::new(
         tddy_session_lifecycle::test_util::NoContextDocuments,

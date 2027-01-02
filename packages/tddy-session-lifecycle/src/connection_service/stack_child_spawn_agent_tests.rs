@@ -132,7 +132,7 @@ fn an_orchestrator_of(session_type: &str, recipe: &str, agents: HostAgents) -> A
         tddy_agent_launch::host_coding_agents::no_coding_agents(std::sync::Arc::new(
             tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
         )),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
@@ -298,8 +298,7 @@ fn the_tddy_tools_binary() -> PathBuf {
 
 fn create_repo_with_origin(dir: &Path) {
     let run = |args: &[&str]| {
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

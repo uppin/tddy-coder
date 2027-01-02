@@ -388,7 +388,7 @@ fn session_host(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
         agents,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_session_files(std::sync::Arc::new(
         tddy_session_lifecycle::test_util::NoContextDocuments,

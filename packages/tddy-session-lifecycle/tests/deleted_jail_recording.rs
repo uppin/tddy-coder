@@ -48,7 +48,7 @@ async fn sandboxes_holding_the_session(dir: &Path) -> Arc<SandboxSessionManager>
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_jailed_session_stopped_for_its_delete_does_not_write_its_directory_back() {
-    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
+    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
     // Given a jailed session whose terminal is recorded in its session's directory
     let unused = tempfile::tempdir().unwrap();
     let sessions = tempfile::tempdir().unwrap();

@@ -378,7 +378,7 @@ async fn a_workspace_on_a_signing_daemon() -> ASigningWorld {
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         &current_os_user(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
     let host = host.with_coding_agents(
         tddy_session_lifecycle::test_util::coding_agents_with_binaries(
@@ -600,7 +600,7 @@ async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         &current_os_user(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         &tddy_fs_testing::disk_fs(),

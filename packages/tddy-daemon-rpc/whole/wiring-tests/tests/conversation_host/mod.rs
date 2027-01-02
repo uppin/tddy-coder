@@ -18,9 +18,9 @@ use tddy_subagent_worktree::GitConversationWorktrees;
 pub fn test_service(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
-    a_daemon_over(test_host(fs, sessions_base, sandbox_ports))
+    a_daemon_over(test_host(fs, sessions_base, assembly))
 }
 
 /// [`test_service`] with `launcher` starting every coding-agent subagent.
@@ -28,7 +28,7 @@ pub fn test_service_with_coding_agent_launcher(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     launcher: Arc<dyn CodingAgentLauncher>,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
     let sessions = Arc::new(DrivenCodingAgentSessions::new(Arc::new(
         LocalConversationDrivers::new(tddy_fs_testing::disk_fs()),
@@ -39,7 +39,7 @@ pub fn test_service_with_coding_agent_launcher(
         ),
     );
     a_daemon_over(
-        test_host(fs, sessions_base, sandbox_ports).with_coding_agent_launcher(
+        test_host(fs, sessions_base, assembly).with_coding_agent_launcher(
             launcher,
             sessions,
             headless_files,

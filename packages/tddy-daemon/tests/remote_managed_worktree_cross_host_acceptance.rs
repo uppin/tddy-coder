@@ -318,7 +318,10 @@ async fn a_daemon(
         ),
         // The real context walk: these suites assert that a repository's links travel to the
         // agent's context dir, which the fixture ports do not answer.
-        std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+        tddy_session_lifecycle_contract::HostAssembly {
+            sandbox: std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+            ..tddy_session_lifecycle_testing::a_host_assembly()
+        },
     )
     .with_session_files(Arc::new(
         tddy_session_files::host_session_files::SessionFilesOnHost {

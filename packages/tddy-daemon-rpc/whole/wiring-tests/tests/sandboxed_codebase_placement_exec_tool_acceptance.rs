@@ -241,7 +241,7 @@ fn a_daemon(sessions_base: PathBuf, discovery: Option<LiveKitDiscoveryHandles>) 
                 tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
                 &[("claude", Path::new("/bin/cat"))],
             ),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

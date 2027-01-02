@@ -41,7 +41,7 @@ fn a_host_without_recipe_ports(sessions_base: PathBuf) -> DaemonSessionHost {
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git())
 }
@@ -164,7 +164,7 @@ fn a_managed_host_without_recipes() -> AManagedHostWithoutRecipes {
             tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[("claude", claude.as_path())],
         ),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git())
     .with_harness_profiles(Arc::new(

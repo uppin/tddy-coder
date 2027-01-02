@@ -179,7 +179,7 @@ async fn two_daemons() -> TwoDaemons {
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_session_files(Arc::new(
         tddy_session_files::host_session_files::SessionFilesOnHost {
@@ -252,7 +252,7 @@ async fn two_daemons() -> TwoDaemons {
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_session_files(Arc::new(
         tddy_session_files::host_session_files::SessionFilesOnHost {

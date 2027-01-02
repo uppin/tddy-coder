@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-31 | 494 → 536 | first record; the reads go through the worktree port, with the refusal of a host given none. Split not done: the node adds only injection |
+| 2027-01-02 | 536 → 538 | **worse** by 2 (`#flat-t4` 39b): the git resolver is passed on. Split not done: the node adds only injection |
 
 ## What would close it
 

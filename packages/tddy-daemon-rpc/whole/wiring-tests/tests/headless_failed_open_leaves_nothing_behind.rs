@@ -174,7 +174,7 @@ fn a_session_offering_a_headless_claude() -> AHeadlessSession {
         test_host(
             tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_approval_routes(routes.clone())
         .with_conversation_worktrees(Arc::new(tddy_subagent_worktree::GitConversationWorktrees))

@@ -148,7 +148,10 @@ allowed_tools:
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_contract::HostAssembly {
+            framing: tddy_stdio::framing(),
+            ..tddy_session_lifecycle_testing::a_host_assembly()
+        },
     )
     .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(

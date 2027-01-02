@@ -155,6 +155,8 @@ members = [
     "packages/tddy-session-agents/whole/wiring-tests",
     "packages/tddy-session-activity",
     "packages/tddy-session-lifecycle",
+    "packages/tddy-session-lifecycle/contract",
+    "packages/tddy-session-lifecycle/testing",
     "packages/tddy-session-lifecycle/whole/jail-tests",
     "packages/tddy-session-lifecycle/whole/tools-cli-tests",
     "packages/tddy-session-lifecycle/whole/wiring-tests",

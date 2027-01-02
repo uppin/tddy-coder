@@ -115,7 +115,7 @@ fn start_local_socket_server(
     let connection = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .as_arc();

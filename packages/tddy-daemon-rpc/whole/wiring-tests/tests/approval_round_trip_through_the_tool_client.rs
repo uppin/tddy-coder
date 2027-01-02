@@ -121,7 +121,10 @@ fn a_daemon_owning_the_conversation(
     let host = test_host(
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
-        std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+        tddy_session_lifecycle_contract::HostAssembly {
+            sandbox: std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+            ..tddy_session_lifecycle_testing::a_host_assembly()
+        },
     )
     .with_approval_routes(routes);
     (

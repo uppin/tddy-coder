@@ -56,7 +56,7 @@ fn a_daemon_hosting_tddy_coder() -> ADaemon {
     let (host, credentials) = signing_test_host(
         tddy_fs_testing::disk_fs(),
         data_dir.clone(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
     let tools = the_app_debug_tools_of(&host, &data_dir, audit.path());
     let daemon = TestDaemon::from_host(host);
@@ -412,7 +412,7 @@ async fn a_daemon_restart_leaves_no_session_granted() {
     let (host, credentials) = signing_test_host(
         tddy_fs_testing::disk_fs(),
         before.data_dir.clone(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
     let audit = tempfile::tempdir().expect("no temp dir");
     let tools = the_app_debug_tools_of(&host, &before.data_dir, audit.path());

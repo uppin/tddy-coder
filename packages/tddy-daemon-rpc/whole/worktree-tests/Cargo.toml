@@ -13,6 +13,8 @@ real-worktrees = []
 [dependencies]
 
 [dev-dependencies]
+tddy-session-lifecycle-contract = { path = "../../../tddy-session-lifecycle/contract" }
+tddy-session-lifecycle-testing = { path = "../../../tddy-session-lifecycle/testing" }
 tddy-accounts = { path = "../../../tddy-accounts" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-actions-tools = { path = "../../../tddy-actions/tools" }
@@ -54,7 +56,6 @@ tddy-remote-shell-testing = { path = "../../../tddy-remote-shell/testing" }
 tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-sandbox = { path = "../../../tddy-sandbox" }
 tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
-tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-service = { path = "../../../tddy-service" }
 tddy-service-acp = { path = "../../../tddy-service/acp" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }

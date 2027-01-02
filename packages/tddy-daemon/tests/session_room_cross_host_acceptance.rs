@@ -348,7 +348,7 @@ async fn a_daemon(
             tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", Path::new(claude_binary))],
         ),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(

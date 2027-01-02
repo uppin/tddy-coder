@@ -62,7 +62,10 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-metrics = { path = "../tddy-metrics" }
 # The freeze watchdog's capture (`connection_service/svc_freeze_watchdog`, `#hard-stop` 4/5).
 tddy-process-capture = { path = "../tddy-process-capture" }
-tddy-stdio = { path = "../tddy-stdio" }
+# The framing port a host is handed (`HostAssembly::framing`).
+tddy-stdio-contract = { path = "../tddy-stdio/contract" }
+# What a program assembles a host over (`HostAssembly`).
+tddy-session-lifecycle-contract = { path = "contract" }
 # `ExecuteToolResponse`, from the crate that owns it.
 tddy-service-interface = { path = "../tddy-service-interface" }
 # `#fs-port`: socket dirs, conversation listings and session-dir scans go through the port.
@@ -152,7 +155,6 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # `test_util::coding_agents_with_binaries` hosts the fixture binaries behind a `ToolHost` (`#agent-tools 19/19`);
 # the `claude_cli_from_spec_acceptance.rs` suite resolves against one too.
 tddy-actions-contract = { path = "../tddy-actions/contract" }
-tddy-git-exec = { path = "../tddy-git-exec" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -170,7 +172,6 @@ tddy-service-acp = { path = "../tddy-service/acp" }
 tddy-service-replay = { path = "../tddy-service/replay" }
 tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-sandbox-contract = { path = "../tddy-sandbox/contract" }
-tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # The suites' `ToolHost` fixture (`a_tool_host`), and the factory `test_util::coding_agents_with_binaries` is handed.
@@ -201,3 +202,6 @@ pretty_assertions = { workspace = true }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }
 scopeguard = "1"
 tddy-credentials-testing = { path = "../tddy-credentials/testing" }
+# `a_host_assembly`, and this machine as a target's shell.
+tddy-session-lifecycle-testing = { path = "testing" }
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }

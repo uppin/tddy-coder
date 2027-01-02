@@ -102,7 +102,7 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
             tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[("claude", &stub)],
         ),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
@@ -248,8 +248,7 @@ impl Orchestrator {
 
 fn create_repo_with_origin(dir: &Path) {
     let run = |args: &[&str]| {
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

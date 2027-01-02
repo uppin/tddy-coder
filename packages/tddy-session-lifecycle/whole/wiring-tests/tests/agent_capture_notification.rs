@@ -50,7 +50,7 @@ async fn a_captured_agent_raises_an_attention_notification_naming_the_capture() 
             tddy_fs_testing::disk_fs(),
             sessions_base,
             config,
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_session_notification_bus(Arc::new(bus))
         .with_agent_capturer(Arc::new(OsCapturer {

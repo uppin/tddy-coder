@@ -23,6 +23,7 @@ exists beside it; move the remaining builders there or into per-suite helpers)
 | 2026-12-30 | 621 → 625 | **worse** by 4 in #1605 (`#flat-t4` 37): the test hosts install a manifest source and it is declared here; the source itself is in `test_util/no_known_recipes.rs`. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-recipe-port-injection-grew-oversized-files.md) |
 | 2026-12-31 | 638 → 648 | **worse** by 10 in #1635 (`#flat-t4` 23b): `TestDaemon::with_host_worktrees`. Split not done: the node adds only injection |
 | 2026-12-31 | 648 → 651 | **worse** by 3 in #1656 (`#flat-t4` 53): `NoCachedLaunchScripts` and its install on the test host. Split not done: the node adds only injection |
+| 2027-01-02 | 689 → 685 | **better** by 4 (`#flat-t4` 39b): the test hosts take one `HostAssembly`. Still over budget |
 
 ## What the tool found
 

@@ -100,6 +100,11 @@ pub struct DaemonSessionHost {
     /// The sandbox's host effects: the materialiser, probe and context-dir builder every jail
     /// this host spawns is built and spawned with. Injected by the composition root.
     sandbox_ports: tddy_sandbox_api::api::SandboxPorts,
+    /// The git this host runs, resolved each time one is needed. Injected by the composition root.
+    git: tddy_git_exec_contract::GitResolver,
+    /// The framing of every socket and pipe this host serves RPC over. Injected by the
+    /// composition root.
+    framing: tddy_stdio_contract::Framing,
     /// Registry for Tasks created by tool invocations (every ExecuteTool call).
     task_registry: Arc<dyn Tasks>,
     /// Cadence at which a `StreamSessionAgents` subscription re-sends an unchanged roster
@@ -263,7 +268,6 @@ mod svc_activity_ports;
 /// wire-identical messages.
 pub use family_proto_bridge::wire_same;
 mod handler_state;
-pub use handler_state::git_resolver;
 /// The host state `tddy-daemon-rpc`'s family handlers are built from.
 /// The host's constant field groups, regrouped out of the struct above.
 mod svc_host_groups;

@@ -77,7 +77,7 @@ async fn removes_inactive_session_directory() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // When
@@ -141,7 +141,7 @@ async fn terminates_active_session_then_removes_directory() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // When

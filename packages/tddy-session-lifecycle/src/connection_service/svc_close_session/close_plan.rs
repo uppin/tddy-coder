@@ -147,6 +147,7 @@ impl DaemonSessionHost {
                         host_worktrees,
                         self.installs.conversation_worktrees.as_deref(),
                         &self.fs,
+                        &self.git(),
                         path,
                         &ctx.session_id,
                         &ctx.os_user,
@@ -211,6 +212,7 @@ impl DaemonSessionHost {
                 read_host_worktree_for_user(
                     &host_worktrees,
                     &self.fs,
+                    &self.git(),
                     &path,
                     base.as_deref(),
                     &ctx.session_dir,
@@ -316,7 +318,7 @@ impl DaemonSessionHost {
     pub(super) fn target_shell_of(
         &self,
         ctx: &CloseContext,
-    ) -> Result<std::sync::Arc<dyn tddy_remote_shell::RemoteShell>, String> {
+    ) -> Result<std::sync::Arc<dyn tddy_remote_shell_api::api::RemoteShell>, String> {
         let subject = ctx
             .subject
             .as_deref()

@@ -10,7 +10,7 @@
 
 use std::sync::Arc;
 
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_api::api::RemoteShell;
 use tddy_spawn::os_user_shell::OsUserShell;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 

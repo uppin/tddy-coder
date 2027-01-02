@@ -318,6 +318,12 @@ impl DaemonRuntime {
     }
 }
 
+/// The git this daemon runs, resolved each time one is needed: the one resolver the session host,
+/// the coding-agent launcher and the code pane are handed.
+fn git_resolver() -> tddy_git_exec_contract::GitResolver {
+    Arc::new(|| tddy_git_exec::resolved_git_program().map_err(Into::into))
+}
+
 use crate::runtime::build_context::BuildContext;
 use crate::runtime::env::apply_env_overrides;
 use crate::runtime::env::tddy_data_dir_for;

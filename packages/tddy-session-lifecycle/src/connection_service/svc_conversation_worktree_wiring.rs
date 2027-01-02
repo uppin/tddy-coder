@@ -43,8 +43,7 @@ impl DaemonSessionHost {
                 &*self.fs,
                 &bound.session_dir,
             )?;
-        let git =
-            tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?;
+        let git = (self.git())().map_err(|e| Status::internal(e.to_string()))?;
         let source = self
             .installs
             .conversation_worktrees

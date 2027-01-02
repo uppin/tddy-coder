@@ -111,7 +111,7 @@ async fn listed_sessions(sessions_base: std::path::PathBuf) -> Vec<ProtoSessionE
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(tddy_git_testing::repo_git());
     service

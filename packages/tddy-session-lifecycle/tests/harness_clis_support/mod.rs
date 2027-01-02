@@ -612,7 +612,7 @@ fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost
         tddy_agent_launch::host_coding_agents::no_coding_agents(std::sync::Arc::new(
             tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
         )),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

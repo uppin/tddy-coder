@@ -230,7 +230,7 @@ fn a_rostered_session(
         service: test_service(
             tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         ),
         session_id,
         sessions,

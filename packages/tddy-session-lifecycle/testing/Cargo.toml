@@ -1,0 +1,15 @@
+[package]
+name = "tddy-session-lifecycle-testing"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Test-only support for crates that build a session host: a_host_assembly, and a remote shell of this machine."
+
+[dependencies]
+async-trait = "0.1"
+tddy-remote-shell-contract = { path = "../../tddy-remote-shell/contract" }
+tddy-sandbox-testing = { path = "../../tddy-sandbox/testing" }
+tddy-session-lifecycle-contract = { path = "../contract" }
+tddy-stdio-testing = { path = "../../tddy-stdio-testing" }
+tddy-workspace-bins = { path = "../../tddy-workspace-bins" }
+tokio = { version = "1", features = ["io-util", "process", "time", "macros"] }

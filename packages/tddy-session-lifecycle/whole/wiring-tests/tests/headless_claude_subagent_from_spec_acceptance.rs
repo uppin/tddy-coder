@@ -172,6 +172,7 @@ fn a_launcher_with_coding_agents(data_dir: &Path, stub: &AStubClaude) -> DaemonC
     .with_headless_wiring(
         a_daemon_config(),
         data_dir.join("headless"),
+        tddy_workspace_bins::git_stub::git_resolver(),
         Arc::new(
             tddy_coding_subagent_headless_files::FsHeadlessConversationFiles::new(
                 tddy_fs_testing::disk_fs(),

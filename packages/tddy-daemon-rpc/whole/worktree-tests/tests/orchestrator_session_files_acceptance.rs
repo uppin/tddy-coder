@@ -27,10 +27,10 @@ const PROJECT_ID: &str = "019d105b-ac0f-78d3-9a89-409731145a3a";
 fn test_service(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
     let daemon = TestDaemon::from_host(
-        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, assembly)
             .with_host_git(tddy_git_testing::repo_git())
             .with_session_files(Arc::new(
                 tddy_session_files::host_session_files::SessionFilesOnHost {
@@ -100,7 +100,7 @@ impl Project {
         let service = test_service(
             tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         );
         let orchestrator = start_workspace(&service).await;
         let worker = start_workspace(&service).await;

@@ -133,7 +133,7 @@ mod tests {
     use tddy_daemon_kernel_api::api::session_notification::{
         SessionNotificationKind, SessionNotificationSource,
     };
-    use tddy_remote_shell::LocalShell;
+    use tddy_session_lifecycle_testing::AShellOfThisMachine;
     use tddy_work_queue_api::api::state_sync::StateSyncError;
     use tokio::sync::mpsc;
     use tokio::time::Instant;
@@ -178,7 +178,7 @@ mod tests {
         let feeds: FollowedFeeds = Arc::new(move |session: &str| {
             (session == "s1" && is_followed.load(Ordering::SeqCst)).then(|| {
                 HookFeed::new(
-                    Arc::new(LocalShell::new()),
+                    Arc::new(AShellOfThisMachine),
                     "/work".into(),
                     tddy_agent_launch::remote_hook_follower::FollowOffset::in_memory(),
                 )
@@ -304,7 +304,7 @@ mod tests {
         // Given — a reconciler factory that finds no item
         let feeds: FollowedFeeds = Arc::new(|_: &str| {
             Some(HookFeed::new(
-                Arc::new(LocalShell::new()),
+                Arc::new(AShellOfThisMachine),
                 "/work".into(),
                 tddy_agent_launch::remote_hook_follower::FollowOffset::in_memory(),
             ))

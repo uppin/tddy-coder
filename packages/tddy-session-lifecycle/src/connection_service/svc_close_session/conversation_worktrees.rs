@@ -5,6 +5,7 @@ use crate::connection_service::svc_close_session::worktree_reads::read_local_wor
 use crate::connection_service::svc_close_session::worktree_reads::unavailable;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_git_exec_contract::GitResolver;
 use tddy_service_interface::proto::session::{CloseSessionWorktree, CloseSessionWorktreeOwner};
 use tddy_session_split::service_util::supervised_shell_for_user;
 use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
@@ -23,6 +24,7 @@ pub(super) async fn conversation_worktrees_in(
     host: &Arc<dyn HostWorktrees>,
     source: Option<&dyn ConversationWorktreeSource>,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    git_resolver: &GitResolver,
     session_worktree: &Path,
     session_id: &str,
     os_user: &str,
@@ -46,7 +48,7 @@ pub(super) async fn conversation_worktrees_in(
             "this host has no conversation worktree source installed",
         )];
     };
-    let git = match tddy_git_exec::resolved_git_program() {
+    let git = match git_resolver() {
         Ok(git) => git,
         Err(error) => return vec![unlistable_conversations(&directory, &error.to_string())],
     };
@@ -55,6 +57,7 @@ pub(super) async fn conversation_worktrees_in(
     for name in names {
         plan_conversation_worktree(
             host,
+            git_resolver,
             session_worktree,
             worktrees.as_ref(),
             &mut planned,
@@ -69,6 +72,7 @@ pub(super) async fn conversation_worktrees_in(
 /// for what removing it would lose — or why it cannot be — and add it to `planned`.
 async fn plan_conversation_worktree(
     host: &Arc<dyn HostWorktrees>,
+    git_resolver: &GitResolver,
     session_worktree: &Path,
     worktrees: &dyn SessionConversations,
     planned: &mut Vec<PlannedWorktree>,
@@ -89,7 +93,7 @@ async fn plan_conversation_worktree(
         Ok(Some(found)) => (
             CloseSessionWorktree {
                 branch: found.branch().to_string(),
-                ..read_local_worktree(host, found.root(), Some(found.base())).await
+                ..read_local_worktree(host, git_resolver, found.root(), Some(found.base())).await
             },
             Removal::Conversation(found),
         ),
@@ -106,7 +110,10 @@ async fn plan_conversation_worktree(
             ),
             without_base(),
         ),
-        Ok(None) => (read_local_worktree(host, &root, None).await, without_base()),
+        Ok(None) => (
+            read_local_worktree(host, git_resolver, &root, None).await,
+            without_base(),
+        ),
         Err(error) => (
             unavailable(CloseSessionWorktree::default(), error.to_string()),
             without_base(),

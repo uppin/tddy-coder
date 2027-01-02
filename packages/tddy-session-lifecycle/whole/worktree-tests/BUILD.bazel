@@ -13,6 +13,9 @@ tddy_rust_crate(
         "real-git",
     ],
     dev_deps = [
+        "//packages/tddy-stdio-testing",
+        "//packages/tddy-session-lifecycle/contract:tddy-session-lifecycle-contract",
+        "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
         "//packages/tddy-accounts",
         "//packages/tddy-accounts/records:tddy-accounts-records",
         "//packages/tddy-actions/contract:tddy-actions-contract",
@@ -44,7 +47,6 @@ tddy_rust_crate(
         "//packages/tddy-rpc",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-sandbox/contract:tddy-sandbox-contract",
-        "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-service",
         "//packages/tddy-service-interface",
         "//packages/tddy-session-activity",

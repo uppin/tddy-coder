@@ -154,7 +154,7 @@ async fn a_project_home_world() -> World {
         tddy_session_lifecycle::test_util::test_host(
             tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
         .with_host_worktrees(std::sync::Arc::new(

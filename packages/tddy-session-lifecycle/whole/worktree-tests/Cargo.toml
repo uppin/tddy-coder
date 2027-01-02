@@ -13,6 +13,9 @@ real-git = []
 [dependencies]
 
 [dev-dependencies]
+tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
+tddy-session-lifecycle-contract = { path = "../../contract" }
+tddy-session-lifecycle-testing = { path = "../../testing" }
 async-trait = "0.1"
 bytes = "1"
 futures-util = "0.3"
@@ -53,7 +56,6 @@ tddy-projects = { path = "../../../tddy-projects" }
 tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
 tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
-tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-service = { path = "../../../tddy-service" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }

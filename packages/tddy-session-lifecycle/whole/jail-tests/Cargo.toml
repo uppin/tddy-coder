@@ -13,6 +13,7 @@ real-git = []
 [dependencies]
 
 [dev-dependencies]
+tddy-session-lifecycle-testing = { path = "../../testing" }
 tddy-git = { path = "../../../tddy-git" }
 async-trait = "0.1"
 bytes = "1"

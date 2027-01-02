@@ -51,6 +51,7 @@ use tddy_core::{AcpAgentCommand, HeadlessCommand, McpServerSpec};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config;
 use tddy_discovery_api::api::subagent::SubagentError;
+use tddy_git_exec_contract::GitResolver;
 
 use crate::coding_agent_as_user::{run_as_session_user, AsUserRefusal, DropContext};
 use crate::coding_agent_relay::{start_relayed, RelayEndpoint};
@@ -89,6 +90,8 @@ pub struct DaemonLauncherDeps {
     pub agent_tool_sockets: Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets>,
     /// The filesystem port every program lookup and headless-file write of a launch runs through.
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The git a headless conversation's written files are ignored with.
+    pub git: GitResolver,
     /// Where a headless conversation keeps its files.
     pub headless_files: Arc<dyn HeadlessConversationFiles>,
     /// The daemon's one coding-agent registry, which every launch is planned from.
@@ -105,6 +108,8 @@ struct HeadlessWiring {
     owner: String,
     /// What claims a conversation's directory and records what is written outside it.
     files: Arc<dyn HeadlessConversationFiles>,
+    /// What a file written into a worktree is ignored with.
+    git: GitResolver,
 }
 
 /// Starts the harness a launch names, as the session's OS user, on the session's worktree.
@@ -160,12 +165,13 @@ impl DaemonCodingAgentLauncher {
 
     /// With the daemon's config and data directory, a headless coding agent can be opened through
     /// this launcher: a conversation keeps its MCP config under `data_dir`, tagged with the
-    /// instance id `config` names, through `files`.
+    /// instance id `config` names, through `files`. `git` ignores what it writes into a worktree.
     #[must_use]
     pub fn with_headless_wiring(
         mut self,
         config: DaemonConfig,
         data_dir: PathBuf,
+        git: GitResolver,
         files: Arc<dyn HeadlessConversationFiles>,
     ) -> Self {
         let owner = local_base_instance_id_for_config(&config);
@@ -173,6 +179,7 @@ impl DaemonCodingAgentLauncher {
             data_dir,
             owner,
             files,
+            git,
         });
         self
     }
@@ -199,6 +206,7 @@ impl DaemonCodingAgentLauncher {
             tokens,
             agent_tool_sockets,
             fs,
+            git,
             headless_files,
             coding_agents,
         } = deps;
@@ -246,7 +254,7 @@ impl DaemonCodingAgentLauncher {
             tool_server,
             coding_agents,
         )
-        .with_headless_wiring(headless_config, headless_dir, headless_files);
+        .with_headless_wiring(headless_config, headless_dir, git, headless_files);
         match supervisor_socket {
             Some(socket_path) => launcher.with_supervisor_relay(RelayEndpoint {
                 spawner: Arc::new(crate::coding_agent_relay::SupervisorRelay { socket_path }),

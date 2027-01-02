@@ -17,6 +17,8 @@ use tddy_daemon_sandbox::api::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner,
 };
 use tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry;
+use tddy_git_exec_contract::GitResolver;
+use tddy_remote_shell_api::api::SshShells;
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
@@ -35,6 +37,19 @@ const NO_WORKTREE_SOURCE: &str = "this host has no conversation worktree source 
 const NO_SESSION_WORKTREE_FALLBACK: &str =
     "refusing to run the call in the session worktree instead";
 
+/// What [`LocalExecTools`] is built over; each field is the one of the same name there.
+pub(crate) struct LocalExecToolsPorts {
+    pub(crate) task_registry: Arc<dyn Tasks>,
+    pub(crate) workspace_sandboxes: Arc<WorkspaceSandboxRegistry>,
+    pub(crate) workspace_sandbox_provisioner: Arc<dyn WorkspaceSandboxProvisioner>,
+    pub(crate) jail_relaunch: Arc<JailRelaunch>,
+    pub(crate) hosted_agent_clones: Arc<HostedAgentClones>,
+    pub(crate) user_shells: Arc<dyn UserToolShells>,
+    pub(crate) ssh_shells: Option<Arc<dyn SshShells>>,
+    pub(crate) git: GitResolver,
+    pub(crate) fs: Arc<dyn tddy_fs_contract::Fs>,
+}
+
 /// The three places this daemon runs a tool, and the registry every run is recorded in.
 ///
 /// Shared, not copied: `Clone` hands out the same task registry, jails and hosted clones, so a
@@ -52,6 +67,10 @@ pub struct LocalExecTools {
     /// Resolves a cross-user `RemoteShell` when the host is supervised and tools must not run
     /// inside the daemon's own account.
     user_shells: Arc<dyn UserToolShells>,
+    /// Opens the shell of a session on an ssh host. `None` refuses every call of such a session.
+    ssh_shells: Option<Arc<dyn SshShells>>,
+    /// The git a conversation's worktree is prepared with.
+    git: GitResolver,
     /// The filesystem port every session-directory read and jail provisioning runs through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// What keeps a conversation's calls in a worktree of its own. `None` refuses every call that
@@ -77,15 +96,18 @@ impl LocalExecTools {
     }
 
     #[must_use]
-    pub(crate) fn new(
-        task_registry: Arc<dyn Tasks>,
-        workspace_sandboxes: Arc<WorkspaceSandboxRegistry>,
-        workspace_sandbox_provisioner: Arc<dyn WorkspaceSandboxProvisioner>,
-        jail_relaunch: Arc<JailRelaunch>,
-        hosted_agent_clones: Arc<HostedAgentClones>,
-        user_shells: Arc<dyn UserToolShells>,
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    ) -> Self {
+    pub(crate) fn new(ports: LocalExecToolsPorts) -> Self {
+        let LocalExecToolsPorts {
+            task_registry,
+            workspace_sandboxes,
+            workspace_sandbox_provisioner,
+            jail_relaunch,
+            hosted_agent_clones,
+            user_shells,
+            ssh_shells,
+            git,
+            fs,
+        } = ports;
         Self {
             task_registry,
             workspace_sandboxes,
@@ -93,6 +115,8 @@ impl LocalExecTools {
             jail_relaunch,
             hosted_agent_clones,
             user_shells,
+            ssh_shells,
+            git,
             fs,
             conversation_worktrees: None,
         }
@@ -214,11 +238,18 @@ impl LocalExecTools {
                     .and_then(|m| m.ssh_config_host.as_deref())
                     .unwrap_or("");
                 let shell: Box<dyn tool_engine::Shell> = if !ssh_host.is_empty() {
+                    let Some(ssh_shells) = self.ssh_shells.as_deref() else {
+                        return refused(format!(
+                            "session {}: this host has no ssh shells installed, so a tool cannot \
+                             run on ssh host {ssh_host}",
+                            req.session_id
+                        ));
+                    };
                     tool_engine::session_shell(
                         std::sync::Arc::clone(&self.fs),
                         worktree_root.to_path_buf(),
                         ssh_host,
-                        &tddy_remote_shell::OpenSshShells,
+                        ssh_shells,
                     )
                 } else {
                     match self.user_shells.shell_for(os_user) {
@@ -226,12 +257,10 @@ impl LocalExecTools {
                             port,
                             worktree_root.to_string_lossy().into_owned(),
                         )),
-                        Ok(None) => tool_engine::session_shell(
-                            std::sync::Arc::clone(&self.fs),
+                        Ok(None) => Box::new(tool_engine::shell::LocalShell::with_fs(
                             worktree_root.to_path_buf(),
-                            "",
-                            &tddy_remote_shell::OpenSshShells,
-                        ),
+                            std::sync::Arc::clone(&self.fs),
+                        )),
                         Err(reason) => return refused(reason),
                     }
                 };
@@ -282,7 +311,7 @@ impl LocalExecTools {
             Ok(conversation) => conversation,
             Err(unsafe_id) => return refused(unsafe_id.to_string()),
         };
-        let git = match tddy_git_exec::resolved_git_program() {
+        let git = match (self.git)() {
             Ok(git) => git,
             Err(error) => return refused(error.to_string()),
         };

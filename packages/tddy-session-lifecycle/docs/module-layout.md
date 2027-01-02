@@ -29,6 +29,12 @@ Counting only to a file's first `#[cfg(test)]` gets this crate wrong: `connectio
 **The wiring definition:** no function in this crate does more than construct, delegate or implement a
 port. The exceptions are listed under [What stays, and why](#what-stays-and-why).
 
+## What the host is assembled over
+
+`DaemonSessionHost::new` takes a `HostAssembly` (the `contract/` part): the sandbox ports, the git resolver and the stdio framing. The
+OpenSSH shells are installed with `with_ssh_shells`; a host without them refuses a tool call of a session on an ssh host. The program
+that builds the host chooses every implementation, and a test takes `a_host_assembly()` from the `testing/` part.
+
 ## `connection_service`: the RPC host
 
 `connection_service.rs` holds `DaemonSessionHost` (every field private), its `mod` declarations, and the

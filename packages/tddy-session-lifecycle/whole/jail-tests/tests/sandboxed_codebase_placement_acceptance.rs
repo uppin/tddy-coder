@@ -257,7 +257,7 @@ fn a_daemon(sessions_base: PathBuf, discovery: Option<LiveKitDiscoveryHandles>) 
                 tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
                 &[("claude", Path::new("/bin/cat"))],
             ),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_conversation_worktrees(std::sync::Arc::new(
             tddy_subagent_worktree::GitConversationWorktrees,

@@ -13,7 +13,7 @@ async fn listing_projects_is_refused_by_name() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         home.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // When its projects are listed

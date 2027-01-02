@@ -204,7 +204,7 @@ async fn start_session_unknown_daemon_instance_id_returns_clear_error() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(std::sync::Arc::new(tddy_git::GitCli));
 
@@ -343,7 +343,7 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_session_files(Arc::new(
         tddy_session_files::host_session_files::SessionFilesOnHost {
@@ -411,7 +411,7 @@ async fn start_session_remote_daemon_instance_id_routes_to_peer() {
             ),
         ),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_session_files(Arc::new(
         tddy_session_files::host_session_files::SessionFilesOnHost {
@@ -500,7 +500,7 @@ async fn session_entry_includes_daemon_instance_id() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_host_git(std::sync::Arc::new(tddy_git::GitCli));
 
@@ -549,7 +549,7 @@ async fn cross_daemon_session_operation_rejected() {
     let service_b = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base_b,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // When — daemon B attempts to delete daemon A's session

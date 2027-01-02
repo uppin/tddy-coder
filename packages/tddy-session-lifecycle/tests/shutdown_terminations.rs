@@ -49,7 +49,7 @@ fn a_daemon_with_a_grace_of(
         tddy_fs_testing::disk_fs(),
         temp.path().to_path_buf(),
         config,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
     (temp, daemon)
 }

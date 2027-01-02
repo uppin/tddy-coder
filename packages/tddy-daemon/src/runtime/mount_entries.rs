@@ -135,7 +135,7 @@ impl BuildContext {
             tddy_daemon_rpc::code_navigation::build_code_navigation_entry(
                 tddy_daemon_rpc::code_navigation::CodeNavigationServiceImpl::new(
                     std::sync::Arc::new(tddy_fs::DiskFs),
-                    Arc::new(|| tddy_git_exec::resolved_git_program().map_err(Into::into)),
+                    crate::runtime::git_resolver(),
                     worktree_service_impl.clone(),
                     Arc::new(tddy_worktree_service::host_worktrees::GitHostWorktrees),
                     index_daemon_registry.clone().map(|registry| {
