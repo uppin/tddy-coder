@@ -10,79 +10,15 @@ use std::pin::Pin;
 use std::sync::Mutex;
 use std::task::{Context, Poll};
 
+use tddy_app_debug_api::api::admission::Caller;
+use tddy_app_debug_api::api::refusal::{Refusal, RefusalCode};
+use tddy_app_debug_api::api::window::{PageDescription, Target, WindowInfo};
 use tddy_rpc::{RequestTransport, Status};
 use tddy_service_interface::proto::app_debug::AppDebugFrame;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio_stream::Stream;
 
 use crate::audit::unix_ms_now;
-use crate::caller::Caller;
-use crate::refusal::{Refusal, RefusalCode};
-
-/// Where a window runs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Target {
-    /// A browser tab, attached over HTTP.
-    Browser,
-    /// The Tddy Desktop webview, attached over the in-process IPC bridge.
-    Desktop,
-}
-
-impl Target {
-    /// The target a stream arriving over `transport` is, or `None` for a transport that cannot
-    /// attach a window.
-    #[must_use]
-    pub fn attested_by(transport: RequestTransport) -> Option<Self> {
-        match transport {
-            RequestTransport::Http => Some(Self::Browser),
-            RequestTransport::InProcess => Some(Self::Desktop),
-            RequestTransport::LiveKit
-            | RequestTransport::UnixSocket
-            | RequestTransport::Pipe
-            | RequestTransport::Grpc
-            | RequestTransport::Direct => None,
-        }
-    }
-
-    /// The target as the proto spells it.
-    #[must_use]
-    pub fn to_wire(self) -> tddy_service_interface::proto::app_debug::WindowTarget {
-        use tddy_service_interface::proto::app_debug::WindowTarget;
-        match self {
-            Self::Browser => WindowTarget::Browser,
-            Self::Desktop => WindowTarget::Desktop,
-        }
-    }
-
-    /// The target as the audit record spells it.
-    #[must_use]
-    pub fn as_audit_str(self) -> &'static str {
-        match self {
-            Self::Browser => "browser",
-            Self::Desktop => "desktop",
-        }
-    }
-}
-
-/// What the page told the daemon about itself. Informational only.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct PageDescription {
-    pub user_agent: String,
-    pub page_path: String,
-    pub capabilities: Vec<String>,
-}
-
-/// One attached window.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WindowInfo {
-    /// Minted by the daemon at attach.
-    pub window_id: String,
-    pub owner_login: String,
-    pub owner_os_user: String,
-    pub target: Target,
-    pub page: PageDescription,
-    pub attached_at_unix_ms: i64,
-}
 
 /// The attach stream a page holds: `Availability` frames until it detaches or is detached.
 /// Dropping it detaches the window.
@@ -248,7 +184,7 @@ impl WindowRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::caller::Principal;
+    use tddy_app_debug_api::api::admission::Principal;
     use tokio_stream::StreamExt;
 
     fn the_operator() -> Caller {

@@ -15,7 +15,10 @@ use support::{
     a_daemon_hosting_tddy_coder, RecordedNativeEvals, OPERATOR_OS_USER, OPERATOR_TOKEN,
     TDDY_CODER_PROJECT, TDDY_CODER_SESSION,
 };
-use tddy_app_debug::{run_eval, Admitted, Caller, EvalCall, Grant, Principal, RefusalCode};
+use tddy_app_debug::api::admission::{Admitted, Caller, Grant, Principal};
+use tddy_app_debug::api::refusal::RefusalCode;
+use tddy_app_debug::api::window::EvalCall;
+use tddy_app_debug::run_eval;
 use tddy_rpc::{Request, RequestMetadata, RequestTransport, Status};
 use tddy_service_interface::proto::app_debug::{
     answer_request_request::Answer, app_debug_frame::Frame, eval_result::Outcome,

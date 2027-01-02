@@ -81,7 +81,7 @@ async fn a_daemon_with_an_attached_page(page: APage) -> ADaemon {
         audit: AuditLog::at(audit.path().to_path_buf()),
     }));
     let daemon = TestDaemon::from_host(host);
-    daemon.handlers().attach_app_debug(Arc::clone(&tools));
+    daemon.handlers().attach_app_debug(tools.clone());
     let service = tools.service();
     service
         .set_session_grant(Request::direct(SetSessionGrantRequest {

@@ -11,9 +11,11 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_app_debug::api::admission::{Caller, Principal};
+use tddy_app_debug::api::audit_outcome::AuditOutcome;
 use tddy_app_debug::{
-    AppDebug, AppDebugParts, AuditLog, AuditOutcome, AuditRecord, Caller, CallerResolver,
-    Principal, RegistryProjectSource, SessionsDirSource,
+    AppDebug, AppDebugParts, AuditLog, AuditRecord, CallerResolver, RegistryProjectSource,
+    SessionsDirSource,
 };
 use tddy_daemon::config::{AppDebugToolsConfig, DaemonConfig, LiveUsers, UserMapping};
 use tddy_daemon::daemon_config_service::{CommonRoomSupervisor, DaemonConfigServiceImpl};

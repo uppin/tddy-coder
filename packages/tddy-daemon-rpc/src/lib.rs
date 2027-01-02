@@ -15,6 +15,8 @@
 pub use tddy_daemon_rpc_api::api;
 
 pub mod catalog;
+pub mod catalog_entry;
+pub mod catalog_service;
 pub mod code_navigation;
 mod code_session;
 pub mod exec_tool;
@@ -24,6 +26,7 @@ pub mod test_util;
 pub mod work_queue;
 
 pub use catalog::CatalogRpcHandler;
+pub use catalog_service::CatalogServiceImpl;
 pub use exec_tool::ExecToolRpcHandler;
 pub use families::RpcHandlers;
 pub use project::{build_project_entry, ProjectRpcHandler, ProjectServiceImpl};

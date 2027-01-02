@@ -13542,6 +13542,7 @@ dependencies = [
  "tddy-actions-testing",
  "tddy-agent-backend",
  "tddy-agent-launch",
+ "tddy-app-debug",
  "tddy-automations",
  "tddy-changeset-fixtures",
  "tddy-coding-subagent",
@@ -13598,6 +13599,7 @@ dependencies = [
  "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
+ "tokio-stream",
 ]
 
 [[package]]
@@ -13620,7 +13622,6 @@ dependencies = [
  "tddy-actions-testing",
  "tddy-actions-tools",
  "tddy-agent-launch",
- "tddy-app-debug",
  "tddy-automations",
  "tddy-changeset-fixtures",
  "tddy-changeset-format",

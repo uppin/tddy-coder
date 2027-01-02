@@ -11,6 +11,23 @@ serves tool calls through it. It depends only on workspace crates (`tddy-service
 `tddy-daemon-kernel`, `tddy-daemon-auth-session-tokens`, `tddy-github`, the `tddy-projects` and `tddy-changeset` apis; plus `sha2`,
 `tokio-stream` and `async-trait`, already in the tree) and adds no new external dependency.
 
+## The interface (`api/`)
+
+`//packages/tddy-app-debug/api:api` (`tddy_app_debug_api`, re-exported by this crate as `api`) holds
+the port and the values that cross it, and no behaviour:
+
+| Module | Holds |
+|---|---|
+| `tools` | `AppDebugTools`, the port the exec-tool handler is given: `offers`, `decide`, `finish`, `windows_for`, `ask`, `session_name`, `run_eval` |
+| `admission` | `Principal`, `Caller`, `Grant`, `ToolCall`, `Admitted` |
+| `audit_outcome` | `AuditOutcome` |
+| `refusal` | `RefusalCode`, `Refusal` and its RPC status |
+| `window` | `Target`, `PageDescription`, `WindowInfo`, `WindowAnswer`, `Outgoing`, `EvalCall` |
+
+`src/tools.rs` implements the port for `AppDebug`, each method one call on the gate, the request
+pump, the session source or the eval. `tddy-daemon-rpc` depends on the interface alone. The moved
+names are not re-exported at the crate root: callers name `tddy_app_debug::api::…`.
+
 ## The one instance
 
 `AppDebug` assembles the pieces from `AppDebugParts` and is **shared three ways** by the

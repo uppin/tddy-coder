@@ -8,7 +8,9 @@ use support::{
     a_daemon_hosting_tddy_coder, agent_token_for, RunningTools, OPERATOR_TOKEN, OTHER_USERS_TOKEN,
     TDDY_CODER_PROJECT, TDDY_CODER_SESSION,
 };
-use tddy_app_debug::{AuditOutcome, Refusal, RefusalCode, ToolCall};
+use tddy_app_debug::api::admission::ToolCall;
+use tddy_app_debug::api::audit_outcome::AuditOutcome;
+use tddy_app_debug::api::refusal::{Refusal, RefusalCode};
 
 const THIS_DAEMON: &str = "daemon-local";
 

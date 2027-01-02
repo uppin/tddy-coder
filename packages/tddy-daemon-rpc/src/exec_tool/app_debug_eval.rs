@@ -5,7 +5,9 @@
 //! class as the RPC's own status, the way the gate's refusals already do — while a log tool is
 //! answered through the port's bare-reason surface.
 
-use tddy_app_debug::{run_eval, Admitted, AppDebug, EvalCall};
+use tddy_app_debug_api::api::admission::Admitted;
+use tddy_app_debug_api::api::tools::AppDebugTools;
+use tddy_app_debug_api::api::window::EvalCall;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_tool_engine::app_debug_tools::APP_DEBUG_EVAL;
@@ -25,22 +27,20 @@ pub(super) fn a_script_reason(args: &serde_json::Value) -> Result<String, String
 /// tool with the settled value — or the refusal as the RPC's own status, with the class the
 /// refusal carries. A script that settled to an error is the tool's error, not a refusal.
 pub(super) async fn run_the_eval(
-    tools: &AppDebug,
+    tools: &dyn AppDebugTools,
     admitted: &Admitted,
     window_id: String,
     script: String,
 ) -> Result<ExecuteToolResponse, Status> {
     let session_name = tools
-        .sessions()
-        .session(&admitted.caller.os_user, &admitted.grant.session_id)
-        .map(|facts| facts.name)
+        .session_name(admitted)
         .unwrap_or_else(|| admitted.grant.session_id.clone());
     let call = EvalCall {
         window_id,
         script,
         session_name,
     };
-    match run_eval(tools, admitted, call).await {
+    match tools.run_eval(admitted, call).await {
         Ok(Ok(result_json)) => Ok(ExecuteToolResponse {
             result_json,
             is_error: false,

@@ -15,12 +15,12 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use tddy_service_interface::proto::app_debug::{
-    answer_request_request, app_debug_frame, AppDebugFrame, WindowRequest,
-};
+use tddy_app_debug_api::api::audit_outcome::AuditOutcome;
+use tddy_app_debug_api::api::refusal::{Refusal, RefusalCode};
+use tddy_app_debug_api::api::window::{Outgoing, WindowAnswer};
+use tddy_service_interface::proto::app_debug::{app_debug_frame, AppDebugFrame, WindowRequest};
 
-use crate::audit::{AuditLog, AuditOutcome, AuditRecord};
-use crate::refusal::{Refusal, RefusalCode};
+use crate::audit::{AuditLog, AuditRecord};
 
 /// Where a window's frames go: its attach stream.
 pub trait FrameSink: Send + Sync {
@@ -46,20 +46,6 @@ impl Default for PumpLimits {
             max_requests_per_session_per_second: 10,
         }
     }
-}
-
-/// A window's answer, as the waiting call receives it.
-pub type WindowAnswer = answer_request_request::Answer;
-
-/// One request on its way to a window.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Outgoing {
-    /// The admitted call's audit id: a timeout is recorded under it.
-    pub audit_id: String,
-    pub session_id: String,
-    pub window_id: String,
-    /// The request's body; the pump mints its `request_id`.
-    pub request: WindowRequest,
 }
 
 /// One request a window has not answered yet. Its window lives in [`PumpState::by_request_id`],
@@ -493,8 +479,6 @@ mod tests {
     use tddy_service_interface::proto::app_debug::{
         app_debug_frame::Frame, window_request::Body, GetLogLevel, LogLevel,
     };
-
-    use crate::refusal::RefusalCode;
 
     #[derive(Default)]
     struct Recording(Mutex<Vec<AppDebugFrame>>);

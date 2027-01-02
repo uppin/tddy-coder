@@ -38,6 +38,8 @@ tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "net", "test-util"] }
 tddy-coding-subagent = { path = "../../../tddy-coding-subagent" }
 tddy-agent-launch = { path = "../../../tddy-agent-launch" }
+tddy-app-debug = { path = "../../../tddy-app-debug" }
+tokio-stream = "0.1"
 tddy-automations = { path = "../../../tddy-automations" }
 tddy-credentials = { path = "../../../tddy-credentials" }
 tddy-metrics = { path = "../../../tddy-metrics" }

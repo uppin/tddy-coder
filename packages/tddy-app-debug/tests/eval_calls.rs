@@ -7,7 +7,10 @@ mod support;
 use support::{
     a_daemon_hosting_tddy_coder, OPERATOR, OPERATOR_OS_USER, TDDY_CODER_PROJECT, TDDY_CODER_SESSION,
 };
-use tddy_app_debug::{run_eval, Admitted, Caller, EvalCall, Grant, Principal, RefusalCode};
+use tddy_app_debug::api::admission::{Admitted, Caller, Grant, Principal};
+use tddy_app_debug::api::refusal::RefusalCode;
+use tddy_app_debug::api::window::EvalCall;
+use tddy_app_debug::run_eval;
 
 fn an_admitted_agent_call() -> Admitted {
     Admitted {

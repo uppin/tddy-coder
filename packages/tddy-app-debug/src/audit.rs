@@ -14,29 +14,11 @@ use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-
-use crate::refusal::Refusal;
+use tddy_app_debug_api::api::audit_outcome::AuditOutcome;
+use tddy_app_debug_api::api::refusal::{Refusal, RefusalCode};
 
 /// The file every record is appended to, inside the audit directory.
 pub const AUDIT_FILE_NAME: &str = "app-debug.jsonl";
-
-/// How a call or settings change ended, or that it was requested.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum AuditOutcome {
-    Requested,
-    Completed,
-    Refused,
-    Denied,
-    TimedOut,
-    Failed,
-    /// The master switch changed.
-    Toggle,
-    /// The URL list changed.
-    UrlList,
-    Grant,
-    Revoke,
-}
 
 /// One line of the audit file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,25 +53,6 @@ pub struct AuditRecord {
     /// Why the call was refused; empty otherwise.
     #[serde(default)]
     pub reason: String,
-}
-
-impl AuditOutcome {
-    /// The outcome as the wire and the log spell it (the serde spelling).
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Requested => "requested",
-            Self::Completed => "completed",
-            Self::Refused => "refused",
-            Self::Denied => "denied",
-            Self::TimedOut => "timed_out",
-            Self::Failed => "failed",
-            Self::Toggle => "toggle",
-            Self::UrlList => "url_list",
-            Self::Grant => "grant",
-            Self::Revoke => "revoke",
-        }
-    }
 }
 
 impl AuditRecord {
@@ -187,7 +150,7 @@ impl AuditLog {
             .unwrap_or_else(std::sync::PoisonError::into_inner);
         let refusal = |e: String| {
             Refusal::new(
-                crate::RefusalCode::Unavailable,
+                RefusalCode::Unavailable,
                 format!(
                     "the app debug audit trail at {} could not be written: {e}",
                     self.dir.display()

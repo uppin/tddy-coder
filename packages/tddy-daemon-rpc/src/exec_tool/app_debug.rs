@@ -15,7 +15,10 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_app_debug::{Admitted, AppDebug, AuditOutcome, Outgoing, WindowInfo};
+use tddy_app_debug_api::api::admission::{Admitted, ToolCall};
+use tddy_app_debug_api::api::audit_outcome::AuditOutcome;
+use tddy_app_debug_api::api::tools::AppDebugTools;
+use tddy_app_debug_api::api::window::{Outgoing, WindowInfo};
 use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
@@ -62,11 +65,7 @@ impl ExecToolRpcHandler {
         if let Some(args) = &args {
             gate_call.window_id = Some(the_window_id(&req.tool_name, args)?);
         }
-        let admitted = tools
-            .gate()
-            .decide(&gate_call)
-            .await
-            .map_err(Status::from)?;
+        let admitted = tools.decide(&gate_call).await.map_err(Status::from)?;
         if req.tool_name == APP_DEBUG_SET_LOG_LEVEL {
             // A missing or non-string mask is the same class of malformed call as a missing
             // window_id, so it is refused here, before the port, as the RPC's own status.
@@ -74,10 +73,7 @@ impl ExecToolRpcHandler {
                 .and_then(|()| foreign_mask_reason(&req.args_json))
                 .err();
             if let Some(reason) = refused {
-                if let Err(e) = tools
-                    .gate()
-                    .finish(&admitted, AuditOutcome::Refused, &reason)
-                {
+                if let Err(e) = tools.finish(&admitted, AuditOutcome::Refused, &reason) {
                     log::error!(
                         "the app debug audit trail could not record the refusal ({}); the refusal \
                          returned to the caller is: {reason}",
@@ -94,10 +90,7 @@ impl ExecToolRpcHandler {
             // way the gate's refusals above already do.
             let args = args.expect("the eval names a window, so its arguments were parsed");
             let script = a_script_reason(&args).map_err(|reason| {
-                if let Err(e) = tools
-                    .gate()
-                    .finish(&admitted, AuditOutcome::Refused, &reason)
-                {
+                if let Err(e) = tools.finish(&admitted, AuditOutcome::Refused, &reason) {
                     log::error!(
                         "the app debug audit trail could not record the refusal ({}); the refusal \
                          returned to the caller is: {reason}",
@@ -107,7 +100,7 @@ impl ExecToolRpcHandler {
                 Status::invalid_argument(reason)
             })?;
             return run_the_eval(
-                &tools,
+                tools.as_ref(),
                 &admitted,
                 gate_call.window_id.expect("the eval names a window"),
                 script,
@@ -143,7 +136,7 @@ impl ExecToolRpcHandler {
             return Ok(());
         }
         let tools = self.attached_app_debug(&req.tool_name)?;
-        match tools.gate().decide(&self.app_debug_tool_call(req)).await {
+        match tools.decide(&self.app_debug_tool_call(req)).await {
             Err(refusal) => Err(Status::from(refusal)),
             // The gate admitted a call this daemon may not serve on a peer's behalf; the refusal
             // is this handler's own, and the gate's admission is discarded unused.
@@ -157,7 +150,7 @@ impl ExecToolRpcHandler {
     /// that attached none offers nothing and serves nothing — there is no bare gate to fall back
     /// to, because one built here would decide over a different switch, grant store and audit
     /// trail than the settings service and `AppDebugService` share.
-    fn attached_app_debug(&self, tool_name: &str) -> Result<Arc<AppDebug>, Status> {
+    fn attached_app_debug(&self, tool_name: &str) -> Result<Arc<dyn AppDebugTools>, Status> {
         self.project_home_host
             .app_debug
             .get()
@@ -172,8 +165,8 @@ impl ExecToolRpcHandler {
 
     /// The gate's view of `req`: one call, addressed as the request addresses it, and named as
     /// this handler's daemon addresses itself.
-    fn app_debug_tool_call(&self, req: &ExecuteToolRequest) -> tddy_app_debug::ToolCall {
-        tddy_app_debug::ToolCall {
+    fn app_debug_tool_call(&self, req: &ExecuteToolRequest) -> ToolCall {
+        ToolCall {
             session_token: req.session_token.clone(),
             session_id: req.session_id.clone(),
             tool: req.tool_name.clone(),
@@ -197,24 +190,23 @@ impl ExecToolRpcHandler {
 
 /// The daemon's app debug tools, serving one call the gate has already admitted.
 struct ServedAppDebug {
-    tools: Arc<AppDebug>,
+    tools: Arc<dyn AppDebugTools>,
     admitted: Admitted,
 }
 
 #[async_trait]
 impl AppDebugPort for ServedAppDebug {
     async fn offers(&self, session_token: &str, session_id: &str) -> bool {
-        self.tools.gate().offers(session_token, session_id).await
+        self.tools.offers(session_token, session_id).await
     }
 
     async fn call(&self, call: &AppDebugCall) -> Result<String, String> {
         // The gate decided before the port was handed the call; this is the answering half of
         // [`AppDebugPort`], recording the outcome under the admission's own audit id.
         if call.tool_name == APP_DEBUG_LIST_WINDOWS {
-            let windows = self.tools.gate().windows_for(&self.admitted);
+            let windows = self.tools.windows_for(&self.admitted);
             let result = the_windows_answer(&windows);
             self.tools
-                .gate()
                 .finish(&self.admitted, AuditOutcome::Completed, &result)
                 .map_err(|refusal| refusal.reason)?;
             return Ok(result);
@@ -245,7 +237,7 @@ impl ServedAppDebug {
             window_id: window_id.to_string(),
             request: the_window_request(call, &args)?,
         };
-        match self.tools.pump().send(outgoing).await {
+        match self.tools.ask(outgoing).await {
             Ok(Answer::LogLines(lines)) if !inspect => {
                 let result = serde_json::json!({
                     "lines": lines
@@ -263,7 +255,6 @@ impl ServedAppDebug {
                 })
                 .to_string();
                 self.tools
-                    .gate()
                     .finish(&self.admitted, AuditOutcome::Completed, &result)
                     .map_err(|refusal| refusal.reason)?;
                 Ok(result)
@@ -275,7 +266,6 @@ impl ServedAppDebug {
                 })
                 .to_string();
                 self.tools
-                    .gate()
                     .finish(&self.admitted, AuditOutcome::Completed, &result)
                     .map_err(|refusal| refusal.reason)?;
                 Ok(result)
@@ -288,14 +278,12 @@ impl ServedAppDebug {
                 let result =
                     the_result(&answer).expect("the arm matched only the three inspect answers");
                 self.tools
-                    .gate()
                     .finish(&self.admitted, AuditOutcome::Completed, &result)
                     .map_err(|refusal| refusal.reason)?;
                 Ok(result)
             }
             Ok(Answer::Error(reason)) => {
                 self.tools
-                    .gate()
                     .finish(&self.admitted, AuditOutcome::Refused, &reason)
                     .map_err(|refusal| refusal.reason)?;
                 Err(reason)
@@ -311,7 +299,6 @@ impl ServedAppDebug {
                     if inspect { "inspect" } else { "log" },
                 );
                 self.tools
-                    .gate()
                     .finish(&self.admitted, AuditOutcome::Refused, &reason)
                     .map_err(|refusal| refusal.reason)?;
                 Err(reason)

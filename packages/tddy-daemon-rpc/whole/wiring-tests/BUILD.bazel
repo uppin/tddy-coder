@@ -23,6 +23,7 @@ tddy_rust_crate(
         # What the shared fixtures of `tddy-daemon-rpc/tests/support` name, and the OS capturer,
         # process reader and SQLite store the suites on them install.
         "//packages/tddy-agent-launch",
+        "//packages/tddy-app-debug",
         "@crates//:anyhow",
         "//packages/tddy-automations",
         # The store's port, which the shared fixtures name.

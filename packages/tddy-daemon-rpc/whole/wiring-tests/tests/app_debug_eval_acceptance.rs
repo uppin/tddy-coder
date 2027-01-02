@@ -10,8 +10,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tddy_app_debug::api::audit_outcome::AuditOutcome;
 use tddy_app_debug::{
-    AppDebug, AppDebugParts, AppDebugServiceImpl, AuditLog, AuditOutcome, RegistryProjectSource,
+    AppDebug, AppDebugParts, AppDebugServiceImpl, AuditLog, RegistryProjectSource,
     SessionsDirSource, TokenCallerResolver,
 };
 use tddy_core::testing::a_session_metadata;
@@ -93,7 +94,7 @@ async fn a_daemon_with_an_attached_page(operator: TheOperator, runtime: ThePageR
         audit: AuditLog::at(audit.path().to_path_buf()),
     }));
     let daemon = TestDaemon::from_host(host);
-    daemon.handlers().attach_app_debug(Arc::clone(&tools));
+    daemon.handlers().attach_app_debug(tools.clone());
     let service = tools.service();
     service
         .set_session_grant(Request::direct(SetSessionGrantRequest {

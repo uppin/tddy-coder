@@ -10,15 +10,16 @@
 
 use std::time::Duration;
 
+use tddy_app_debug_api::api::admission::Admitted;
+use tddy_app_debug_api::api::audit_outcome::AuditOutcome;
+use tddy_app_debug_api::api::refusal::{Refusal, RefusalCode};
+use tddy_app_debug_api::api::window::{EvalCall, Outgoing};
 use tddy_service_interface::proto::app_debug::{
     answer_request_request::Answer, eval_result::Outcome, window_request::Body, ApproveEval,
     EvalApproval, EvalResult, RunApprovedEval, WindowRequest,
 };
 
-use crate::audit::AuditOutcome;
-use crate::gate::Admitted;
 use crate::native::{eval_site, EvalSite};
-use crate::refusal::{Refusal, RefusalCode};
 use crate::AppDebug;
 
 /// How long the operator has to click Run.
@@ -29,15 +30,6 @@ pub const RUN_DEADLINE: Duration = Duration::from_secs(10);
 pub const RESULT_CAP_BYTES: usize = 64 * 1024;
 /// The largest script an eval may carry, in bytes — what the tool schema types as `maxLength`.
 pub const SCRIPT_CAP_BYTES: usize = 16 * 1024;
-
-/// One eval an admitted call asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct EvalCall {
-    pub window_id: String,
-    pub script: String,
-    /// Shown in the prompt.
-    pub session_name: String,
-}
 
 /// Ask the operator in the window, then run the script there. `Ok` carries the settled value as
 /// JSON; a thrown or rejected script is `Err` with its message. A denial, a timeout, a framed
@@ -142,7 +134,7 @@ pub async fn run_eval(
             let evaluator = tools
                 .native_evaluator()
                 .expect("a native site is chosen only when the daemon holds an evaluator");
-            let outgoing = crate::pump::Outgoing {
+            let outgoing = Outgoing {
                 audit_id: admitted.audit_id.clone(),
                 session_id: admitted.grant.session_id.clone(),
                 window_id: call.window_id.clone(),
@@ -252,7 +244,7 @@ async fn send(
     request: WindowRequest,
     deadline: Duration,
 ) -> Result<(WindowRequest, Answer), Refusal> {
-    let outgoing = crate::pump::Outgoing {
+    let outgoing = Outgoing {
         audit_id: admitted.audit_id.clone(),
         session_id: admitted.grant.session_id.clone(),
         window_id: call.window_id.clone(),

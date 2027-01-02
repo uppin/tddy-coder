@@ -66,7 +66,7 @@ impl BuildContext {
             Some(evaluator) => app_debug.with_native_evaluator(evaluator),
             None => app_debug,
         });
-        hosted.rpc_handlers.attach_app_debug(Arc::clone(&tools));
+        hosted.rpc_handlers.attach_app_debug(tools.clone());
         self.app_debug = Some(tools);
     }
 

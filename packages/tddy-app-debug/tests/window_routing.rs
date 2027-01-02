@@ -8,7 +8,9 @@ use support::{
     a_daemon_hosting_tddy_coder, agent_token_for, OPERATOR, OPERATOR_TOKEN, OTHER_USERS_TOKEN,
     TDDY_CODER_SESSION,
 };
-use tddy_app_debug::{AppDebugServiceImpl, AuditOutcome, ToolCall};
+use tddy_app_debug::api::admission::ToolCall;
+use tddy_app_debug::api::audit_outcome::AuditOutcome;
+use tddy_app_debug::AppDebugServiceImpl;
 use tddy_rpc::{Code, Request, RequestMetadata, RequestTransport};
 use tddy_service_interface::proto::app_debug::{
     app_debug_frame::Frame, AppDebugService, AttachWindowRequest, Availability, WindowTarget,

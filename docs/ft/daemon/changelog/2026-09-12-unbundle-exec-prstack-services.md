@@ -23,6 +23,6 @@ In-jail tool execution and sandbox relays must target **`exec_tools.ExecToolServ
 (the allowlist operation set is unchanged).
 
 Technical reference: [connection-service.md](../../../packages/tddy-daemon/docs/connection-service.md),
-[catalog-service.md](../../../packages/tddy-discovery/docs/catalog-service.md),
+[catalog-service.md](../../../packages/tddy-daemon-rpc/docs/catalog-service.md),
 [pr-stack-service.md](../../../packages/tddy-daemon/docs/pr-stack-service.md),
 [tddy-tool-engine README](../../../packages/tddy-tool-engine/README.md).
