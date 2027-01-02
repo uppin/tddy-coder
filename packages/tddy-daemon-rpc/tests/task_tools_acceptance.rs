@@ -13,7 +13,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_core::{unified_session_dir_path, write_changeset_on, Changeset};
+use tddy_changeset_api::api::store::write_changeset_on;
+use tddy_changeset_format::changeset::Changeset;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_rpc::exec_tool::task_tools::{
     DaemonTaskTools, RosterHostIds, SessionTaskScope, TaskToolPeers,
 };

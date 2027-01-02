@@ -15,7 +15,7 @@ use tddy_work_queue_rules::schedule::ScheduleError;
 use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
 
 use super::project_stacks::store_status;
-use tddy_core::work_queue_store::WorkQueueStore;
+use tddy_changeset_format::work_queue_store::WorkQueueStore;
 
 mod evaluate;
 mod facts;
@@ -58,7 +58,7 @@ impl From<ScheduleError> for ScheduleOpError {
 }
 
 pub(super) fn store_failure(
-    error: tddy_core::work_queue_store::WorkQueueStoreError,
+    error: tddy_changeset_format::work_queue_store::WorkQueueStoreError,
 ) -> ScheduleOpError {
     let status = store_status(error);
     ScheduleOpError::Failed(status.message().to_string())

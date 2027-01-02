@@ -37,7 +37,8 @@ tddy-agent-launch = { path = "../tddy-agent-launch" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # The declared-tool vocabulary `orchestrator_reach` reads (`#agent-tools 12/12`).
 tddy-actions-tools = { path = "../tddy-actions/tools" }
-tddy-core = { path = "../tddy-core" }
+# The workflow error and the sessions layout: Bazel wires the interface (`api:api`), this stands in.
+tddy-session-store = { path = "../tddy-session-store" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # An orchestrator's own session files (`WriteSessionFile`, `#orchestra` 3/9).
@@ -163,8 +164,6 @@ tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The `ToolHost` factory `test_util::coding_agents_with_binaries` is handed.
 tddy-actions-testing = { path = "../tddy-actions/testing" }
-# The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
-tddy-core = { path = "../tddy-core", features = ["testing"] }
 # The roster-stream suite serves the daemon's `/rpc` mount on a loopback port: `connect_router`
 # mounts it and `axum` serves it, as the daemon does. Both are existing workspace crates.
 tddy-connectrpc = { path = "../tddy-connectrpc" }

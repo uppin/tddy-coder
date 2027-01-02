@@ -11,7 +11,7 @@ use std::sync::Arc;
 use super::activity::{
     Actor, SessionPublisher, WorkQueueActivities, WorkQueueChange, WorkQueueEvent,
 };
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset_format::changeset::WorkQueue;
 
 /// Who a move is published for: the queue, and the project and OS user its owner belongs to.
 pub(crate) struct MovedQueue<'a> {
@@ -145,7 +145,7 @@ pub(crate) async fn publish(
 mod tests {
     use super::*;
     use crate::work_queue::activity::test_publisher::RecordingPublisher;
-    use tddy_core::changeset::WorkItem;
+    use tddy_changeset_format::changeset::WorkItem;
     use tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind;
 
     const OWNER: &str = "sess-owner";

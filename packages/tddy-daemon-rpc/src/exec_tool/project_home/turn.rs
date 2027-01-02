@@ -6,8 +6,8 @@ use std::time::Duration;
 
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 use async_trait::async_trait;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_coding_agent_specs_api::api::TurnInputSlot;
-use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_service_interface::proto::session::ResumeSessionRequest;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_terminal_rpc_api::api::{TerminalSession, TerminalSessionStore, MAIN_TERMINAL_ID};
@@ -109,8 +109,11 @@ impl DaemonProjectHome {
         target: &SessionTarget,
     ) -> Result<TurnInputSlot, String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
-        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
-            .map_err(|e| format!("cannot read session {}'s record: {e}", target.session_id))?;
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .map_err(|e| format!("cannot read session {}'s record: {e}", target.session_id))?;
         let session_type = metadata.session_type.as_deref().unwrap_or_default();
         let agent = self
             .launch
@@ -136,14 +139,16 @@ impl DaemonProjectHome {
     /// an idle wait stopped being recorded) has nothing to answer and does not refuse.
     fn refuse_while_waiting_on_an_answer(&self, target: &SessionTarget) -> Result<(), String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
-        let pending =
-            tddy_core::pending_question::read_pending_question_on(self.fs.as_ref(), &session_dir)
-                .map_err(|e| {
-                format!(
-                    "cannot read session {}'s pending question: {e}",
-                    target.session_id
-                )
-            })?;
+        let pending = tddy_changeset_format::pending_question::read_pending_question_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .map_err(|e| {
+            format!(
+                "cannot read session {}'s pending question: {e}",
+                target.session_id
+            )
+        })?;
         match pending.filter(|pending| !pending.request_id.is_empty()) {
             None => Ok(()),
             Some(pending) => {

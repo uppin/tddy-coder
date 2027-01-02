@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use tddy_tool_engine_api::api::start_session_args::StartSessionArgs;
 
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 
 use tddy_worktree_service_rules::session_target::resolve_session_target;
 
@@ -30,13 +30,13 @@ impl DaemonStackGitTools {
         caller: &WorkQueueCaller,
         queue_id: &str,
         node_id: &str,
-        before: Option<tddy_core::work_queue_store::WorkQueueRecord>,
+        before: Option<tddy_changeset_format::work_queue_store::WorkQueueRecord>,
     ) {
         let Some(before) = before else { return };
         let Ok(after) = self.store.read(&caller.project_id, queue_id) else {
             return;
         };
-        let parents_of = |record: &tddy_core::work_queue_store::WorkQueueRecord| {
+        let parents_of = |record: &tddy_changeset_format::work_queue_store::WorkQueueRecord| {
             record
                 .stack
                 .node(node_id)
@@ -210,7 +210,11 @@ impl DaemonStackGitTools {
         // The caller's own type and model are the defaults; a caller held on another host has
         // no record here to read them from, so an unnamed model then stays the start's default.
         let caller_dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
-        let caller_meta = tddy_core::read_session_metadata_on(self.fs.as_ref(), &caller_dir).ok();
+        let caller_meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &caller_dir,
+        )
+        .ok();
         let session_type = session_type
             .or_else(|| {
                 caller_meta

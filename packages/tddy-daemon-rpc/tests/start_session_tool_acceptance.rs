@@ -99,16 +99,23 @@ impl World {
     }
 }
 
-fn changeset_of(sessions_base: &Path, session_id: &str) -> tddy_core::Changeset {
-    tddy_core::read_changeset_on(
+fn changeset_of(
+    sessions_base: &Path,
+    session_id: &str,
+) -> tddy_changeset_format::changeset::Changeset {
+    tddy_changeset_api::api::store::read_changeset_on(
         &tddy_fs_testing::DiskFs,
-        &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id),
+        &tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            sessions_base,
+            session_id,
+        ),
     )
     .expect("the started session has a changeset")
 }
 
 fn session_dir_exists(sessions_base: &Path, session_id: &str) -> bool {
-    tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id).exists()
+    tddy_changeset_format::session_lifecycle::unified_session_dir_path(sessions_base, session_id)
+        .exists()
 }
 
 #[tokio::test]

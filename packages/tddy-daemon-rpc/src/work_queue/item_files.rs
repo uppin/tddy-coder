@@ -13,7 +13,7 @@
 use super::links::{required, LinkCall};
 use super::WorkQueueRpcHandler;
 
-use tddy_core::changeset::WorkItemFile;
+use tddy_changeset_format::changeset::WorkItemFile;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::session_files::ReadHostDocumentRequest;
 use tddy_service_interface::proto::types::HostDocumentScope;

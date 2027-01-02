@@ -18,8 +18,8 @@ use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_actions_tools::HomeSection;
-use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::is_orchestrator_role;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_metadata::is_orchestrator_role;
 use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel_privilege::home_dir_for_user;
 use tddy_rpc::Status;
@@ -96,7 +96,7 @@ fn is_orchestrator_session(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
 ) -> bool {
-    tddy_core::read_session_metadata_on(fs.as_ref(), session_dir)
+    tddy_changeset_api::api::session_metadata::read_session_metadata_on(fs.as_ref(), session_dir)
         .ok()
         .and_then(|metadata| metadata.session_role)
         .as_deref()

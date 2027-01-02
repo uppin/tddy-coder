@@ -9,7 +9,7 @@
 
 use serde_json::{json, Value};
 use std::path::PathBuf;
-use tddy_core::changeset::WorkItemFile;
+use tddy_changeset_format::changeset::WorkItemFile;
 use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_git_exec_contract::GitProgram;
 use tddy_service_interface::proto::types::HostDocumentScope;
@@ -128,7 +128,10 @@ pub(super) async fn run(
     }
 }
 
-fn files_answer(stack: &tddy_core::changeset::WorkQueue, item_id: &str) -> Result<Value, String> {
+fn files_answer(
+    stack: &tddy_changeset_format::changeset::WorkQueue,
+    item_id: &str,
+) -> Result<Value, String> {
     let item = stack
         .node(item_id)
         .ok_or_else(|| format!("item '{item_id}' not found"))?;

@@ -95,15 +95,18 @@ async fn a_workspace_session() -> Workspace {
         .expect("workspace session must start")
         .into_inner();
 
-    let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+    let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
         sessions.path(),
         &started.session_id,
     );
     let worktree = std::path::PathBuf::from(
-        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
-            .expect("session metadata")
-            .repo_path
-            .expect("workspace worktree"),
+        tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &session_dir,
+        )
+        .expect("session metadata")
+        .repo_path
+        .expect("workspace worktree"),
     );
 
     Workspace {
@@ -117,15 +120,22 @@ async fn a_workspace_session() -> Workspace {
 
 /// Give the workspace session the project-home role, as `EnsureProjectHomeSession` records it.
 fn with_the_project_home_role(workspace: &Workspace) {
-    let dir = tddy_core::session_lifecycle::unified_session_dir_path(
+    let dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
         workspace._sessions.path(),
         &workspace.session_id,
     );
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
-        .expect("session metadata");
+    let mut meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &dir,
+    )
+    .expect("session metadata");
     meta.session_role = Some("project-home".to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
-        .expect("write metadata");
+    tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &dir,
+        &meta,
+    )
+    .expect("write metadata");
 }
 
 fn calling(workspace: &Workspace, tool: &str, args: serde_json::Value) -> ExecuteToolRequest {

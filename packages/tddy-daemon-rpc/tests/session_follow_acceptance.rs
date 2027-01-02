@@ -13,8 +13,8 @@ use std::sync::Arc;
 use support::{
     a_host, a_workspace_in, Host, InProcessPeers, HOST_A, HOST_B, OTHER_PROJECT, THIS_PROJECT,
 };
-use tddy_core::agent_activity::{append_agent_activity_on, AgentActivityRecord};
-use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
+use tddy_changeset_format::agent_activity::{append_agent_activity_on, AgentActivityRecord};
+use tddy_changeset_format::pending_question::{write_pending_question_on, PendingQuestion};
 use tddy_rpc::Request;
 use tddy_service_interface::proto::activity::{
     ActivityService as _, GetAcpReplayPageRequest, GetAcpToolCallDetailRequest,
@@ -54,7 +54,10 @@ async fn a_world() -> World {
 }
 
 fn session_dir(host: &Host, session_id: &str) -> PathBuf {
-    tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), session_id)
+    tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+        host.sessions.path(),
+        session_id,
+    )
 }
 
 fn a_call(seq: u64) -> AgentActivityRecord {
@@ -234,11 +237,19 @@ const CLAUDE_CLI_HOOK_TOKEN: &str = "tok-claude-cli-permission";
 /// `session_id` on `host` is a claude-cli session, whose hooks present [`CLAUDE_CLI_HOOK_TOKEN`].
 fn make_claude_cli(host: &Host, session_id: &str) {
     let dir = session_dir(host, session_id);
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
+    let mut meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &dir,
+    )
+    .unwrap();
     meta.session_type = Some("claude-cli".to_string());
     meta.hook_token = Some(CLAUDE_CLI_HOOK_TOKEN.to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
-        .unwrap();
+    tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &dir,
+        &meta,
+    )
+    .unwrap();
 }
 
 #[tokio::test]

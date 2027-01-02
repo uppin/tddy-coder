@@ -117,11 +117,14 @@ impl SessionNotificationSubscriber for AutomationTrigger {
             );
             return Ok(());
         };
-        let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+        let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
             &sessions_base,
             &notification.session_id,
         );
-        let project_id = match tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir) {
+        let project_id = match tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        ) {
             Ok(metadata) => metadata.project_id,
             Err(e) => {
                 log::debug!(
@@ -230,10 +233,15 @@ impl AutomationDelivery {
         session_id: &str,
     ) -> Result<String, String> {
         let sessions_base = self.sessions_base_of(scope)?;
-        let session_dir =
-            tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
-            .map_err(|e| format!("cannot read session {session_id}'s record: {e}"))?;
+        let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            &sessions_base,
+            session_id,
+        );
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .map_err(|e| format!("cannot read session {session_id}'s record: {e}"))?;
         let session_type = metadata.session_type.as_deref().unwrap_or_default();
         let agent = launch
             .coding_agents
@@ -276,9 +284,14 @@ impl AutomationPorts for AutomationDelivery {
                 return TargetState::Stopped;
             }
         };
-        let session_dir =
-            tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
-        let metadata = match tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir) {
+        let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            &sessions_base,
+            session_id,
+        );
+        let metadata = match tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        ) {
             Ok(metadata) => metadata,
             Err(e) => {
                 log::debug!(
@@ -296,7 +309,7 @@ impl AutomationPorts for AutomationDelivery {
             ActivityPhase::Active => TargetState::Busy,
             ActivityPhase::Gone => TargetState::Stopped,
             ActivityPhase::Idle => {
-                let waits = tddy_core::pending_question::read_pending_question_on(
+                let waits = tddy_changeset_format::pending_question::read_pending_question_on(
                     self.fs.as_ref(),
                     &session_dir,
                 )
@@ -368,8 +381,10 @@ impl AutomationPorts for AutomationDelivery {
     async fn stop_session(&self, automation: &Automation, session_id: &str) -> Result<(), String> {
         let launch = self.launch("stop")?;
         let sessions_base = self.sessions_base_of(&automation.scope)?;
-        let session_dir =
-            tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
+        let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            &sessions_base,
+            session_id,
+        );
         // As `TerminateSession` does: a `terminate_session` task, SIGTERM and the grace.
         launch
             .terminate_session_dir(

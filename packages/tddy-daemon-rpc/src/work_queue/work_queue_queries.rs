@@ -7,8 +7,10 @@ use crate::work_queue::project_stacks::work_queue_target;
 use crate::work_queue::project_stacks::WorkQueueTarget;
 use crate::work_queue::WorkQueueRpcHandler;
 use std::path::Path;
-use tddy_core::changeset::WorkItem;
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_changeset_format::changeset::WorkItem;
+use tddy_changeset_format::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
@@ -307,10 +309,12 @@ impl WorkQueueRpcHandler {
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
         require_a_stack(&self.fs, &session_dir)?;
 
-        let before =
-            tddy_core::changeset::read_session_stack(std::sync::Arc::clone(&self.fs), &session_dir)
-                .ok()
-                .flatten();
+        let before = tddy_changeset_api::api::store::read_session_stack(
+            std::sync::Arc::clone(&self.fs),
+            &session_dir,
+        )
+        .ok()
+        .flatten();
         let engine = self
             .work_queue_engine
             .get()
@@ -327,7 +331,10 @@ impl WorkQueueRpcHandler {
             .map_err(Status::invalid_argument)?;
         if let (Some(before), Ok(metadata)) = (
             before,
-            tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir),
+            tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+                self.fs.as_ref(),
+                &session_dir,
+            ),
         ) {
             super::move_activity::publish_reorder(
                 self.notification_bus.as_ref(),

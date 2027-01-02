@@ -8,8 +8,8 @@
 
 use super::links::{required, LinkCall};
 use super::WorkQueueRpcHandler;
+use tddy_changeset_format::changeset::BadgeTone;
 use tddy_changeset_format::changeset::WorkItemBadge;
-use tddy_core::changeset::BadgeTone;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
     ClearWorkItemBadgeRequest, SetWorkItemBadgeRequest, SetWorkItemLabelsRequest,

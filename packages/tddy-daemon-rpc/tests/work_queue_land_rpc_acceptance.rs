@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use support::{a_host, Host, InProcessPeers, HOST_A, THIS_PROJECT};
-use tddy_core::session_work_queue::SessionWorkQueues;
+use tddy_changeset_format::session_work_queue::SessionWorkQueues;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::work_queue::{
     LandWorkQueueRequest, PropagateWorkItemRequest, WorkQueueAddress, WorkQueueService,

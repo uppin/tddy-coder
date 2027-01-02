@@ -4,8 +4,8 @@
 //! GitHub is reached as the project's account through the daemon's own REST client. A refused
 //! propagation is an answer naming the state and the actions that fix it, not a failed call.
 
+use tddy_changeset_format::changeset::WorkQueue;
 use tddy_changeset_format::changeset::{MergeMethod, Schedule, ScheduleKind};
-use tddy_core::changeset::WorkQueue;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
     LandStepView, LandWorkQueueRequest, LandWorkQueueResponse, PropagateWorkItemRequest,
@@ -38,12 +38,18 @@ fn records_of(
         .iter()
         .filter_map(|item| {
             let session_id = item.session_id.clone()?;
-            let dir = tddy_core::unified_session_dir_path(sessions_base, &session_id);
-            let worktree = tddy_core::read_session_metadata_on(fs.as_ref(), &dir)
-                .ok()
-                .and_then(|meta| meta.repo_path)
-                .filter(|path| !path.is_empty())
-                .map(std::path::PathBuf::from);
+            let dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+                sessions_base,
+                &session_id,
+            );
+            let worktree = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+                fs.as_ref(),
+                &dir,
+            )
+            .ok()
+            .and_then(|meta| meta.repo_path)
+            .filter(|path| !path.is_empty())
+            .map(std::path::PathBuf::from);
             Some(TargetRecord {
                 is_active: live.contains(&session_id),
                 project_id: String::new(),
@@ -112,7 +118,7 @@ pub(crate) struct GitEnvSource {
 impl GitEnvSource {
     pub(crate) async fn env_of(
         &self,
-        store: tddy_core::work_queue_store::WorkQueueStore,
+        store: tddy_changeset_format::work_queue_store::WorkQueueStore,
         sessions_base: &std::path::Path,
         os_user: &str,
         address: &tddy_service_interface::proto::work_queue::WorkQueueAddress,
@@ -191,7 +197,7 @@ pub(crate) trait FireAction: Send + Sync {
 /// The engines, over this host's git and GitHub.
 pub(crate) struct EngineAction {
     pub(crate) source: GitEnvSource,
-    pub(crate) store: tddy_core::work_queue_store::WorkQueueStore,
+    pub(crate) store: tddy_changeset_format::work_queue_store::WorkQueueStore,
     pub(crate) sessions_base: std::path::PathBuf,
     pub(crate) os_user: String,
     pub(crate) address: tddy_service_interface::proto::work_queue::WorkQueueAddress,
@@ -232,7 +238,7 @@ impl FireAction for EngineAction {
 /// firing of the same arming finds it gone and does nothing; then the queue's owner is told it fired
 /// (`#workqueue` 14/14) and the action runs.
 pub(crate) struct DaemonFireSchedule {
-    pub(crate) store: tddy_core::work_queue_store::WorkQueueStore,
+    pub(crate) store: tddy_changeset_format::work_queue_store::WorkQueueStore,
     pub(crate) address: tddy_service_interface::proto::work_queue::WorkQueueAddress,
     pub(crate) os_user: String,
     pub(crate) notification_bus: Option<SessionPublisher>,
@@ -243,7 +249,7 @@ impl DaemonFireSchedule {
     /// Firing through the engines.
     pub(crate) fn through_engines(
         source: GitEnvSource,
-        store: tddy_core::work_queue_store::WorkQueueStore,
+        store: tddy_changeset_format::work_queue_store::WorkQueueStore,
         sessions_base: std::path::PathBuf,
         os_user: String,
         address: tddy_service_interface::proto::work_queue::WorkQueueAddress,
@@ -264,7 +270,11 @@ impl DaemonFireSchedule {
     }
 
     /// Tell the queue's owner that `schedule` fired.
-    async fn announce_fired(&self, schedule: &Schedule, stack: &tddy_core::changeset::WorkQueue) {
+    async fn announce_fired(
+        &self,
+        schedule: &Schedule,
+        stack: &tddy_changeset_format::changeset::WorkQueue,
+    ) {
         let Some(sink) = ActivitySink::on(
             self.notification_bus.as_ref(),
             Actor::Schedule {

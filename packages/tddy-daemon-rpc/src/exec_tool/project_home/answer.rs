@@ -1,7 +1,7 @@
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 use async_trait::async_trait;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_coding_agent_specs_api::api::Capability;
-use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_discovery_api::api::subagent::permission::PermissionAnswer;
 use tddy_session_activity_api::api::session_answers::{AnsweringCaller, QuestionAnswer};
 use tddy_tool_engine::project_home_answer_tools::ProjectHomeAnswerPort;
@@ -100,8 +100,11 @@ impl DaemonProjectHome {
         target: &SessionTarget,
     ) -> Result<(), String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
-        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
-            .map_err(|e| format!("cannot read session {}'s record: {e}", target.session_id))?;
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .map_err(|e| format!("cannot read session {}'s record: {e}", target.session_id))?;
         let session_type = metadata.session_type.as_deref().unwrap_or_default();
         let Some(agent) = self
             .launch

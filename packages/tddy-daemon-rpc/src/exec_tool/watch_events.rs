@@ -11,7 +11,7 @@
 //! is decorated.
 
 use serde_json::{json, Map, Value};
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::record_json_on;
 use tddy_session_activity_api::api::session_watches::WatchOwner;
@@ -77,7 +77,11 @@ impl ExecToolRpcHandler {
             .user_dirs
             .sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))?;
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
-        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir).ok()?;
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .ok()?;
         if metadata.project_id.is_empty() {
             return None;
         }

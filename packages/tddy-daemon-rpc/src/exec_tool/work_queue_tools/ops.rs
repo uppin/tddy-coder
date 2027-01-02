@@ -7,10 +7,11 @@
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
+use tddy_changeset_api::api::store::resolve_stack_node_branch;
 use tddy_changeset_format::changeset::WorkItemBadge;
-use tddy_core::changeset::{resolve_stack_node_branch, WorkQueue};
-use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore};
+use tddy_changeset_format::changeset::WorkQueue;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::work_queue_store::{WorkQueueRecord, WorkQueueStore};
 use tddy_tool_engine::work_queue_tools::{PrAddress, WorkQueueOp};
 use tddy_work_queue_api::api::engine::QueueHome;
 use tddy_work_queue_api::api::items::{AddWorkItemInput, StoredWorkQueue};
@@ -71,7 +72,9 @@ impl OpEnv {
             .update(&self.project_id, self.queue_id()?, edit)
             .map(drop)
             .map_err(|e| {
-                let why = tddy_core::WorkflowError::ChangesetInvalid(e.to_string());
+                let why = tddy_session_store_api::api::error::WorkflowError::ChangesetInvalid(
+                    e.to_string(),
+                );
                 format!("{context}: {why}")
             })
     }

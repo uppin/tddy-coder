@@ -6,7 +6,9 @@
 
 use super::project_stacks::{require_a_stack, work_queue_target, WorkQueueTarget};
 use super::WorkQueueRpcHandler;
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_changeset_format::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
@@ -163,9 +165,11 @@ impl WorkQueueRpcHandler {
         // Checked before the write, because `link_work_item_to_session` leaves an unknown
         // node alone and reports success — which reads to the caller exactly like a link that
         // landed, and is the failure mode this whole path exists to make visible.
-        let stack =
-            tddy_core::changeset::read_session_stack(std::sync::Arc::clone(&self.fs), &session_dir)
-                .map_err(|e| Status::internal(e.to_string()))?;
+        let stack = tddy_changeset_api::api::store::read_session_stack(
+            std::sync::Arc::clone(&self.fs),
+            &session_dir,
+        )
+        .map_err(|e| Status::internal(e.to_string()))?;
         if stack
             .as_ref()
             .is_none_or(|stack| stack.node(node_id).is_none())
@@ -176,7 +180,7 @@ impl WorkQueueRpcHandler {
             )));
         }
 
-        tddy_core::changeset::link_work_item_to_session(
+        tddy_changeset_api::api::store::link_work_item_to_session(
             std::sync::Arc::clone(&self.fs),
             &session_dir,
             node_id,

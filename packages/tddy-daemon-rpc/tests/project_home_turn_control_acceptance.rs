@@ -27,8 +27,8 @@ use support::{
     a_host, a_host_running_claude_as, a_workspace_in, session_started_by, Host, InProcessPeers,
     HOST_A, HOST_B, THIS_PROJECT,
 };
-use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::pending_question::{write_pending_question_on, PendingQuestion};
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
 use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
@@ -100,11 +100,15 @@ impl Host {
     /// `running: false`, has none).
     fn records_an_agent_session(&self, session_id: &str, session_type: &str, running: bool) {
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
+        let mut meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+        )
+        .unwrap();
         meta.session_type = Some(session_type.to_string());
         meta.pid = running.then(std::process::id);
         meta.activity_status = Some(if running { "Running" } else { "Stopped" }.to_string());
-        tddy_core::session_metadata::write_session_metadata_on(
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
             &tddy_fs_testing::DiskFs,
             &dir,
             &meta,
@@ -146,9 +150,13 @@ impl Host {
     /// it through the daemon's activity service, as `tddy-tools session-hook` does.
     async fn goes_idle_as_its_idle_prompt_reports(&self, session_id: &str) {
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
+        let mut meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+        )
+        .unwrap();
         meta.hook_token = Some(IDLE_HOOK_TOKEN.to_string());
-        tddy_core::session_metadata::write_session_metadata_on(
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
             &tddy_fs_testing::DiskFs,
             &dir,
             &meta,

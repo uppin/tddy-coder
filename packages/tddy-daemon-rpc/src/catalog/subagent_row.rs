@@ -13,7 +13,7 @@ use tddy_session_lifecycle::connection_service::{
 pub(super) fn subagent_info(
     def: &tddy_discovery_api::api::agent_def::SpecializedAgentDef,
     daemon_instance_id: &str,
-) -> Result<SubagentInfo, tddy_core::AgentIdError> {
+) -> Result<SubagentInfo, tddy_changeset_format::session_agent::AgentIdError> {
     Ok(SubagentInfo {
         agent_id: qualified_agent_id(&def.name, daemon_instance_id)?,
         name: def.name.clone(),
@@ -39,7 +39,7 @@ pub(super) fn coding_agent_info(
     def: &tddy_coding_subagent_api::api::CodingAgentDef,
     daemon_instance_id: &str,
     coding_agents: &dyn CodingAgents,
-) -> Result<SubagentInfo, tddy_core::AgentIdError> {
+) -> Result<SubagentInfo, tddy_changeset_format::session_agent::AgentIdError> {
     let record = coding_agent_record(def, daemon_instance_id)?;
     let (transport, permission_policy) = record
         .harness

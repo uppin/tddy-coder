@@ -62,7 +62,7 @@ impl DaemonStackTools {
     pub(crate) async fn add_chain_health(
         &self,
         answer: &mut Value,
-        queue: &tddy_core::changeset::WorkQueue,
+        queue: &tddy_changeset_format::changeset::WorkQueue,
         trunk: &str,
         project_id: &str,
         queue_id: &str,
@@ -89,7 +89,10 @@ impl DaemonStackTools {
             .await;
         let repo_root = tddy_changeset_api::api::session_metadata::repo_root_for_session(
             self.fs.as_ref(),
-            &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, queue_id),
+            &tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+                sessions_base,
+                queue_id,
+            ),
         );
         let Ok(git) = crate::resolved_git(&self.git) else {
             return;

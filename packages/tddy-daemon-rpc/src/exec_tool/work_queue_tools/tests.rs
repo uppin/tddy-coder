@@ -1,6 +1,6 @@
 use pretty_assertions::assert_eq;
 use tddy_changeset_fixtures::work_queue_fixtures::{a_stack_host, A_PROJECT};
-use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
+use tddy_changeset_format::changeset::{Changeset, WorkItem, WorkQueue};
 
 use super::ops;
 use super::AttachedEngine;
@@ -91,21 +91,33 @@ impl WorkQueueGithubClients for APrSeven {
     }
 }
 
-fn unserved(what: &str) -> tddy_core::WorkflowError {
-    tddy_core::WorkflowError::WriteFailed(format!("the stand-in GitHub serves no {what}"))
+fn unserved(what: &str) -> tddy_session_store_api::api::error::WorkflowError {
+    tddy_session_store_api::api::error::WorkflowError::WriteFailed(format!(
+        "the stand-in GitHub serves no {what}"
+    ))
 }
 
 impl GithubPrApi for APrSeven {
-    fn get_open_pr(&self, _head_branch: &str) -> Result<Option<PrRef>, tddy_core::WorkflowError> {
+    fn get_open_pr(
+        &self,
+        _head_branch: &str,
+    ) -> Result<Option<PrRef>, tddy_session_store_api::api::error::WorkflowError> {
         Ok(None)
     }
     fn get_pr_by_head(&self, _head_branch: &str) -> PrLookupOutcome {
         PrLookupOutcome::NotFound
     }
-    fn merge_pr(&self, _number: u64) -> Result<String, tddy_core::WorkflowError> {
+    fn merge_pr(
+        &self,
+        _number: u64,
+    ) -> Result<String, tddy_session_store_api::api::error::WorkflowError> {
         Err(unserved("merge"))
     }
-    fn patch_pr_base(&self, _number: u64, _new_base: &str) -> Result<(), tddy_core::WorkflowError> {
+    fn patch_pr_base(
+        &self,
+        _number: u64,
+        _new_base: &str,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Err(unserved("repoint"))
     }
     fn create_pr(
@@ -114,29 +126,44 @@ impl GithubPrApi for APrSeven {
         _base: &str,
         _title: &str,
         _body: &str,
-    ) -> Result<u64, tddy_core::WorkflowError> {
+    ) -> Result<u64, tddy_session_store_api::api::error::WorkflowError> {
         Err(unserved("PR creation"))
     }
-    fn disable_auto_merge(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn disable_auto_merge(
+        &self,
+        _number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Err(unserved("auto-merge"))
     }
-    fn close_pr(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn close_pr(
+        &self,
+        _number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Err(unserved("close"))
     }
 }
 
 impl GithubPrInsightApi for APrSeven {
-    fn get_pr(&self, number: u64) -> Result<PrDetail, tddy_core::WorkflowError> {
+    fn get_pr(
+        &self,
+        number: u64,
+    ) -> Result<PrDetail, tddy_session_store_api::api::error::WorkflowError> {
         if number == 7 {
             Ok(pr_seven())
         } else {
             Err(unserved("that PR"))
         }
     }
-    fn list_pr_files(&self, _number: u64) -> Result<Vec<PrFile>, tddy_core::WorkflowError> {
+    fn list_pr_files(
+        &self,
+        _number: u64,
+    ) -> Result<Vec<PrFile>, tddy_session_store_api::api::error::WorkflowError> {
         Ok(Vec::new())
     }
-    fn list_check_runs(&self, _head_sha: &str) -> Result<Vec<CheckRun>, tddy_core::WorkflowError> {
+    fn list_check_runs(
+        &self,
+        _head_sha: &str,
+    ) -> Result<Vec<CheckRun>, tddy_session_store_api::api::error::WorkflowError> {
         Ok(vec![CheckRun {
             id: 1,
             name: "build".to_string(),
@@ -147,25 +174,28 @@ impl GithubPrInsightApi for APrSeven {
             details_url: String::new(),
         }])
     }
-    fn list_reviews(&self, _number: u64) -> Result<Vec<PrReview>, tddy_core::WorkflowError> {
+    fn list_reviews(
+        &self,
+        _number: u64,
+    ) -> Result<Vec<PrReview>, tddy_session_store_api::api::error::WorkflowError> {
         Ok(Vec::new())
     }
     fn list_review_comments(
         &self,
         _number: u64,
-    ) -> Result<Vec<PrReviewComment>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrReviewComment>, tddy_session_store_api::api::error::WorkflowError> {
         Ok(Vec::new())
     }
     fn list_issue_comments(
         &self,
         _number: u64,
-    ) -> Result<Vec<PrIssueComment>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrIssueComment>, tddy_session_store_api::api::error::WorkflowError> {
         Ok(Vec::new())
     }
     fn search_prs(
         &self,
         _query: &PrSearchQuery,
-    ) -> Result<Vec<PrSearchHit>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrSearchHit>, tddy_session_store_api::api::error::WorkflowError> {
         Ok(Vec::new())
     }
     fn patch_pr_title_body(
@@ -173,7 +203,7 @@ impl GithubPrInsightApi for APrSeven {
         _number: u64,
         _title: Option<&str>,
         _body: Option<&str>,
-    ) -> Result<(), tddy_core::WorkflowError> {
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Err(unserved("title/body edit"))
     }
 }
@@ -351,10 +381,18 @@ fn an_orchestrator_role_session_owning_no_queue_has_no_access() {
     // Given a project-home session that owns no queue (access never reads the role)
     let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let dir = host.session("main", Changeset::default());
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
+    let mut meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &dir,
+    )
+    .unwrap();
     meta.session_role = Some("project-home".to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
-        .unwrap();
+    tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &dir,
+        &meta,
+    )
+    .unwrap();
 
     // When it is read
     let caller = work_queue_caller_of(&tddy_fs_testing::disk_fs(), host.base(), "main").unwrap();
@@ -371,8 +409,8 @@ struct A401Github;
 
 const A401_PROBLEM: &str = "GitHub API GET https://api.github.com/repos/acme/alpha/pulls/7 returned HTTP 401: Bad credentials";
 
-fn rejected() -> tddy_core::WorkflowError {
-    tddy_core::WorkflowError::WriteFailed(A401_PROBLEM.to_string())
+fn rejected() -> tddy_session_store_api::api::error::WorkflowError {
+    tddy_session_store_api::api::error::WorkflowError::WriteFailed(A401_PROBLEM.to_string())
 }
 
 #[async_trait::async_trait]
@@ -395,16 +433,26 @@ impl WorkQueueGithubClients for A401Github {
 }
 
 impl GithubPrApi for A401Github {
-    fn get_open_pr(&self, _head_branch: &str) -> Result<Option<PrRef>, tddy_core::WorkflowError> {
+    fn get_open_pr(
+        &self,
+        _head_branch: &str,
+    ) -> Result<Option<PrRef>, tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
     fn get_pr_by_head(&self, _head_branch: &str) -> PrLookupOutcome {
         PrLookupOutcome::NotFound
     }
-    fn merge_pr(&self, _number: u64) -> Result<String, tddy_core::WorkflowError> {
+    fn merge_pr(
+        &self,
+        _number: u64,
+    ) -> Result<String, tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
-    fn patch_pr_base(&self, _number: u64, _new_base: &str) -> Result<(), tddy_core::WorkflowError> {
+    fn patch_pr_base(
+        &self,
+        _number: u64,
+        _new_base: &str,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
     fn create_pr(
@@ -413,46 +461,64 @@ impl GithubPrApi for A401Github {
         _base: &str,
         _title: &str,
         _body: &str,
-    ) -> Result<u64, tddy_core::WorkflowError> {
+    ) -> Result<u64, tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
-    fn disable_auto_merge(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn disable_auto_merge(
+        &self,
+        _number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
-    fn close_pr(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn close_pr(
+        &self,
+        _number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
 }
 
 impl GithubPrInsightApi for A401Github {
-    fn get_pr(&self, _number: u64) -> Result<PrDetail, tddy_core::WorkflowError> {
+    fn get_pr(
+        &self,
+        _number: u64,
+    ) -> Result<PrDetail, tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
-    fn list_pr_files(&self, _number: u64) -> Result<Vec<PrFile>, tddy_core::WorkflowError> {
+    fn list_pr_files(
+        &self,
+        _number: u64,
+    ) -> Result<Vec<PrFile>, tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
-    fn list_check_runs(&self, _head_sha: &str) -> Result<Vec<CheckRun>, tddy_core::WorkflowError> {
+    fn list_check_runs(
+        &self,
+        _head_sha: &str,
+    ) -> Result<Vec<CheckRun>, tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
-    fn list_reviews(&self, _number: u64) -> Result<Vec<PrReview>, tddy_core::WorkflowError> {
+    fn list_reviews(
+        &self,
+        _number: u64,
+    ) -> Result<Vec<PrReview>, tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
     fn list_review_comments(
         &self,
         _number: u64,
-    ) -> Result<Vec<PrReviewComment>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrReviewComment>, tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
     fn list_issue_comments(
         &self,
         _number: u64,
-    ) -> Result<Vec<PrIssueComment>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrIssueComment>, tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
     fn search_prs(
         &self,
         _query: &PrSearchQuery,
-    ) -> Result<Vec<PrSearchHit>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrSearchHit>, tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
     fn patch_pr_title_body(
@@ -460,7 +526,7 @@ impl GithubPrInsightApi for A401Github {
         _number: u64,
         _title: Option<&str>,
         _body: Option<&str>,
-    ) -> Result<(), tddy_core::WorkflowError> {
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Err(rejected())
     }
 }

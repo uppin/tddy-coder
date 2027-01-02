@@ -309,7 +309,10 @@ impl Host {
     }
 
     fn session_dir(&self, session_id: &str) -> PathBuf {
-        tddy_core::session_lifecycle::unified_session_dir_path(self.data.path(), session_id)
+        tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            self.data.path(),
+            session_id,
+        )
     }
 
     /// A session of the project on this host, recorded with `role`.

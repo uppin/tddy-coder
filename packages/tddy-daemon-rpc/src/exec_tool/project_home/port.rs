@@ -7,7 +7,7 @@ use async_trait::async_trait;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tddy_agent_launch::back_channel::native_peer_name_of;
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::session::{ListSessionsRequest, Signal};
 use tddy_tool_engine::delivery_route::{delivery_route_for, DeliveryInputs};

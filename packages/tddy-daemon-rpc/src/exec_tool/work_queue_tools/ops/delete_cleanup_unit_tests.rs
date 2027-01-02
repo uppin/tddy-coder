@@ -8,10 +8,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use serde_json::json;
+use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_format::session_work_queue::SessionWorkQueues;
 use tddy_changeset_format::session_work_queue_files::SessionWorkQueueFiles;
-use tddy_core::changeset::{WorkItem, WorkQueue};
-use tddy_core::session_work_queue::SessionWorkQueues;
-use tddy_core::work_queue_store::WorkQueueStore;
+use tddy_changeset_format::work_queue_store::WorkQueueStore;
 use tddy_tool_engine::work_queue_tools::WorkQueueOp;
 
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;

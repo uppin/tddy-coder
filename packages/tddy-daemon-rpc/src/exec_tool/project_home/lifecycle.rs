@@ -6,8 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use tddy_core::orchestration_mark::OrchestrationMark;
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::orchestration_mark::OrchestrationMark;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_git_contract::home_worktree_path;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::session::DeleteSessionRequest;
@@ -30,10 +30,13 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let session_id = target.session_id.clone();
         let fs = std::sync::Arc::clone(&self.fs);
         tokio::task::spawn_blocking(move || {
-            let mut metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir)
-                .map_err(|e| format!("cannot read session {session_id}'s record: {e}"))?;
+            let mut metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+                fs.as_ref(),
+                &session_dir,
+            )
+            .map_err(|e| format!("cannot read session {session_id}'s record: {e}"))?;
             metadata.orchestration_mark = mark;
-            tddy_core::session_metadata::write_session_metadata_on(
+            tddy_changeset_api::api::session_metadata::write_session_metadata_on(
                 fs.as_ref(),
                 &session_dir,
                 &metadata,

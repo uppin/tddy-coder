@@ -31,12 +31,22 @@ struct World {
 }
 
 fn with_recipe(host: &Host, session_id: &str, recipe: &str) {
-    let dir =
-        tddy_core::session_lifecycle::unified_session_dir_path(host.sessions.path(), session_id);
-    let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
+    let dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+        host.sessions.path(),
+        session_id,
+    );
+    let mut meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &dir,
+    )
+    .unwrap();
     meta.recipe = Some(recipe.to_string());
-    tddy_core::session_metadata::write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &meta)
-        .unwrap();
+    tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &dir,
+        &meta,
+    )
+    .unwrap();
 }
 
 async fn a_world() -> World {
@@ -168,14 +178,19 @@ async fn a_spawning_session_starts_in_its_own_project_linked_to_itself() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     };
     assert_eq!(done["state"], "succeeded", "{done}");
-    let child_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+    let child_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
         world.a.sessions.path(),
         done["session_id"].as_str().unwrap(),
     );
-    let metadata =
-        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &child_dir).unwrap();
+    let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &child_dir,
+    )
+    .unwrap();
     assert_eq!(metadata.project_id, THIS_PROJECT);
-    let changeset = tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &child_dir).unwrap();
+    let changeset =
+        tddy_changeset_api::api::store::read_changeset_on(&tddy_fs_testing::DiskFs, &child_dir)
+            .unwrap();
     assert_eq!(
         changeset.orchestrator_session_id.as_deref(),
         Some(world.spawner.as_str())

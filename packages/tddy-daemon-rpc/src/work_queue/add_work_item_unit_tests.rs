@@ -11,8 +11,8 @@
 use std::sync::Arc;
 
 use super::WorkQueueRpcHandler;
-use tddy_core::changeset::Changeset;
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::changeset::Changeset;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel_api::api::{SessionUserResolver, SessionsBaseResolver};
 use tddy_rpc::Request;
 use tddy_service_interface::proto::work_queue::{AddWorkItemRequest, WorkQueueService};
@@ -127,7 +127,7 @@ async fn add_work_item_rejects_a_session_whose_recipe_is_not_pr_stack() {
         err.message()
     );
     assert_eq!(
-        tddy_core::changeset::read_session_stack(
+        tddy_changeset_api::api::store::read_session_stack(
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
             &session_dir
         )

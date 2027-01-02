@@ -18,8 +18,8 @@ use std::sync::{Arc, Mutex, OnceLock};
 use async_trait::async_trait;
 use serde_json::json;
 use tddy_changeset_format::changeset::WorkItemBadge;
-use tddy_core::changeset::{BadgeTone, WorkQueue};
-use tddy_core::work_queue_store::WorkQueueStore;
+use tddy_changeset_format::changeset::{BadgeTone, WorkQueue};
+use tddy_changeset_format::work_queue_store::WorkQueueStore;
 use tddy_github_api::api::pr_api::{PrDetail, PrState};
 use tddy_github_api::api::stacks::GithubStack;
 use tddy_github_inbox_api::api::{
@@ -590,7 +590,7 @@ async fn adopt(queue: &FollowedQueue, pr: &PrDetail) -> Result<String, String> {
     let node_id = adopted.node_id.clone();
     let store = queue.store.clone();
     let (project_id, queue_id) = (queue.project_id.clone(), queue.queue_id.clone());
-    let assigned = tddy_core::changeset::AssignedPr {
+    let assigned = tddy_changeset_format::changeset::AssignedPr {
         number: pull_number,
         url: pr.url.clone(),
         head_branch: pr.head_branch.clone(),
@@ -706,8 +706,8 @@ mod tests {
 
     use crate::work_queue::activity::test_publisher::RecordingPublisher;
     use pretty_assertions::assert_eq;
-    use tddy_core::changeset::{AssignedPr, GroupStack, WorkItem, WorkItemGroup};
-    use tddy_core::session_work_queue::SessionWorkQueues;
+    use tddy_changeset_format::changeset::{AssignedPr, GroupStack, WorkItem, WorkItemGroup};
+    use tddy_changeset_format::session_work_queue::SessionWorkQueues;
     use tddy_github_api::api::stacks::StackPull;
 
     use super::super::scripted_engine::ScriptedEngine;

@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_git_contract::BaseFreshness;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
@@ -32,10 +32,13 @@ impl DaemonBaseFreshness {
     /// The caller's home worktree and the trunk ref of its project.
     fn home_and_trunk(&self, caller: &HomeCaller) -> Result<(PathBuf, String), String> {
         let dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
-        let home = tddy_core::read_session_metadata_on(self.fs.as_ref(), &dir)
-            .map_err(|e| format!("session {}'s record cannot be read: {e}", caller.session_id))?
-            .repo_path
-            .ok_or_else(|| format!("session {} has no home worktree", caller.session_id))?;
+        let home = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &dir,
+        )
+        .map_err(|e| format!("session {}'s record cannot be read: {e}", caller.session_id))?
+        .repo_path
+        .ok_or_else(|| format!("session {} has no home worktree", caller.session_id))?;
         let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &(self.git)().map_err(|e| e.to_string())?,
             &*self.host_git,

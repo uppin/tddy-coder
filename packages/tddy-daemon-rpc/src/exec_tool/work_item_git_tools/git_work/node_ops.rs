@@ -1,8 +1,8 @@
 use std::path::Path;
 
-use tddy_core::changeset::MergeMethod;
-use tddy_core::changeset::PrInternalStatus;
-use tddy_core::changeset::WorkQueueGraph;
+use tddy_changeset_api::api::store::WorkQueueGraph;
+use tddy_changeset_format::changeset::MergeMethod;
+use tddy_changeset_format::changeset::PrInternalStatus;
 
 use std::path::PathBuf;
 

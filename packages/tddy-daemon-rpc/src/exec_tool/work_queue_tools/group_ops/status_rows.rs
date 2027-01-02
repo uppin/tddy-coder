@@ -2,7 +2,7 @@ use tddy_service_interface::proto::work_queue::GroupRollupView;
 
 use tddy_service_interface::proto::work_queue::PrStatusView;
 
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset_format::changeset::WorkQueue;
 
 use serde_json::{json, Value};
 

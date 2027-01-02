@@ -8,7 +8,7 @@
 use std::collections::HashMap;
 
 use serde_json::{json, Value};
-use tddy_core::changeset::MergeMethod;
+use tddy_changeset_format::changeset::MergeMethod;
 use tddy_work_queue_api::api::landing::{
     EngineRefusal, LandItem, LandReport, PropagateRequest, Propagated,
 };
@@ -85,7 +85,7 @@ fn land_changes(report: &LandReport) -> Vec<(String, WorkQueueChange)> {
     landed.chain(propagated).chain(stopped).collect()
 }
 
-fn is_merged(item: &tddy_core::changeset::WorkItem) -> bool {
+fn is_merged(item: &tddy_changeset_format::changeset::WorkItem) -> bool {
     item.pr_status
         .as_ref()
         .is_some_and(|status| status.phase == "merged")
@@ -93,7 +93,7 @@ fn is_merged(item: &tddy_core::changeset::WorkItem) -> bool {
 
 fn pr_number_of(
     world: &DaemonQueueWorld<'_>,
-    item: &tddy_core::changeset::WorkItem,
+    item: &tddy_changeset_format::changeset::WorkItem,
 ) -> Result<Option<u64>, String> {
     let Some(branch) = item.branch.as_deref() else {
         return Ok(None);

@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use support::{a_host, a_workspace_in, Host, InProcessPeers, HOST_A, HOST_B, THIS_PROJECT};
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_service_interface::proto::session::{
@@ -51,9 +51,12 @@ impl Host {
 
     /// The name `session_id`'s `.session.yaml` records.
     fn recorded_name_of(&self, session_id: &str) -> Option<String> {
-        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir(session_id))
-            .unwrap()
-            .display_name
+        tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &self.session_dir(session_id),
+        )
+        .unwrap()
+        .display_name
     }
 
     /// The name `ListSessions` lists for `session_id` — empty for an unnamed session.
@@ -78,7 +81,7 @@ impl Host {
         let mut ids: Vec<String> = std::fs::read_dir(
             self.sessions
                 .path()
-                .join(tddy_core::output::SESSIONS_SUBDIR),
+                .join(tddy_session_store_api::api::output::SESSIONS_SUBDIR),
         )
         .map(|entries| {
             entries

@@ -7,7 +7,9 @@ use super::role_guard::reject_refused_local_exec_tool;
 use super::{home_caller_confirmation::forwarding_daemon, ExecToolRpcHandler};
 use async_trait::async_trait;
 use prost::Message as _;
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_changeset_format::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute;
 use tddy_host_service::peer_forwarding::PeerForwarding;

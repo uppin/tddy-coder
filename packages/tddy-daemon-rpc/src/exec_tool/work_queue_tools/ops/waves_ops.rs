@@ -1,7 +1,7 @@
 //! `work_queue_waves`' answer and the waves the status shares (`#workqueue` 10/14).
 
 use serde_json::{json, Value};
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset_format::changeset::WorkQueue;
 use tddy_work_queue_rules::lineage;
 use tddy_work_queue_rules::readiness_holds;
 use tddy_work_queue_rules::waves;

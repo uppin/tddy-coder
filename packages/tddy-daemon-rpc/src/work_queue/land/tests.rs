@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use pretty_assertions::assert_eq;
 use tddy_changeset_fixtures::work_queue_fixtures::{a_stack_host, A_PROJECT};
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
 use tddy_work_queue_rules::schedule::{ConditionState, ScheduleView};
 
 use super::*;
@@ -65,7 +65,7 @@ async fn a_met_armed_merge_runs_the_engine_once_and_is_disarmed_in_the_store() {
         ..WorkQueue::default()
     };
     host.orchestrator("owner", queue);
-    let store = tddy_core::work_queue_store::WorkQueueStore::with_fs(
+    let store = tddy_changeset_format::work_queue_store::WorkQueueStore::with_fs(
         host.base(),
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
@@ -131,7 +131,7 @@ async fn two_runners_seeing_the_same_arming_met_run_the_engine_once() {
             ..WorkQueue::default()
         },
     );
-    let store = tddy_core::work_queue_store::WorkQueueStore::with_fs(
+    let store = tddy_changeset_format::work_queue_store::WorkQueueStore::with_fs(
         host.base(),
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
@@ -189,7 +189,7 @@ async fn a_firing_tells_the_queues_owner_once_naming_who_armed_it() {
     let recorded = Arc::new(RecordingPublisher::default());
     let bus: SessionPublisher = recorded.clone();
     let runner = ScheduleRunner::new(Arc::new(DaemonFireSchedule {
-        store: tddy_core::work_queue_store::WorkQueueStore::with_fs(
+        store: tddy_changeset_format::work_queue_store::WorkQueueStore::with_fs(
             host.base(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ),

@@ -1,6 +1,6 @@
 use serde_json::{json, Value};
 
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset_format::changeset::WorkQueue;
 use tddy_work_queue_rules::{item_annotations, item_links};
 
 use super::OpEnv;

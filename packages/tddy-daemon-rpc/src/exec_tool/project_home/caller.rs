@@ -1,6 +1,8 @@
 use std::path::Path;
 use tddy_agent_launch::conversation_spawn::session_tool_role;
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_changeset_format::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_tool_engine::project_home_tools::{
@@ -17,11 +19,12 @@ pub(in crate::exec_tool) fn orchestrator_caller(
     tool_name: &str,
 ) -> Result<HomeCaller, Status> {
     let dir = unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(&**fs, &dir).map_err(|e| {
-        Status::permission_denied(format!(
-            "tool {tool_name} is refused: cannot read session {session_id}'s record ({e})"
-        ))
-    })?;
+    let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(&**fs, &dir)
+        .map_err(|e| {
+            Status::permission_denied(format!(
+                "tool {tool_name} is refused: cannot read session {session_id}'s record ({e})"
+            ))
+        })?;
     if session_tool_role(&metadata) != SessionToolRole::ProjectHome {
         return Err(Status::permission_denied(format!(
             "tool {tool_name} is served only to an orchestrator session"
@@ -46,11 +49,13 @@ pub(super) fn project_home_caller(
     tool_name: &str,
 ) -> Result<(HomeCaller, SessionToolRole), Status> {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(&**fs, &session_dir).map_err(|e| {
-        Status::permission_denied(format!(
-            "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
-        ))
-    })?;
+    let metadata =
+        tddy_changeset_api::api::session_metadata::read_session_metadata_on(&**fs, &session_dir)
+            .map_err(|e| {
+                Status::permission_denied(format!(
+                    "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
+                ))
+            })?;
     let role = session_tool_role(&metadata);
     match role {
         SessionToolRole::ProjectHome => {}
@@ -108,12 +113,12 @@ pub(super) fn refuse_a_spawner_outside_its_own_sessions(
     }
     // Same host only: a child recorded on another host has no changeset here (see
     // docs/dev/todo/2026-10-29-spawner-read-scope-is-same-host-only.md).
-    let started_by = match tddy_core::read_changeset_on(
+    let started_by = match tddy_changeset_api::api::store::read_changeset_on(
         &**fs,
         &unified_session_dir_path(sessions_base, &target),
     ) {
         Ok(changeset) => changeset.orchestrator_session_id,
-        Err(tddy_core::WorkflowError::ChangesetMissing(_)) => None,
+        Err(tddy_session_store_api::api::error::WorkflowError::ChangesetMissing(_)) => None,
         Err(e) => {
             return Err(refused(&format!(
                 "the changeset of {target} could not be read ({e})"

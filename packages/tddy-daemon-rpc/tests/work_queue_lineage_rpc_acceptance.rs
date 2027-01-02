@@ -8,8 +8,8 @@ mod support;
 
 use pretty_assertions::assert_eq;
 use support::{a_host, Host, InProcessPeers, HOST_A, THIS_PROJECT};
-use tddy_core::changeset::{WorkItem, WorkQueue};
-use tddy_core::session_work_queue::SessionWorkQueues;
+use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_format::session_work_queue::SessionWorkQueues;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::work_queue::{
     GetWorkQueueGraphRequest, GetWorkQueueWavesRequest, SetWorkQueueDependenciesRequest,
@@ -213,7 +213,7 @@ async fn an_item_waits_on_nothing_once_the_item_it_needs_has_merged() {
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
     )
     .update(OWNER, |queue| {
-        queue.nodes[0].pr_status = Some(tddy_core::changeset::GithubPrStatus {
+        queue.nodes[0].pr_status = Some(tddy_changeset_format::changeset::GithubPrStatus {
             phase: "merged".to_string(),
             ..Default::default()
         });

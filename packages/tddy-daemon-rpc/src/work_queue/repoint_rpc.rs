@@ -82,10 +82,12 @@ impl WorkQueueRpcHandler {
 
         // The named target must be a branch this node can be based onto: the repoint retains only
         // the parents that own it, so an unvalidated target is a silent plan rewrite.
-        let stack =
-            tddy_core::changeset::read_session_stack(std::sync::Arc::clone(&self.fs), &session_dir)
-                .map_err(|e| Status::internal(e.to_string()))?
-                .unwrap_or_default();
+        let stack = tddy_changeset_api::api::store::read_session_stack(
+            std::sync::Arc::clone(&self.fs),
+            &session_dir,
+        )
+        .map_err(|e| Status::internal(e.to_string()))?
+        .unwrap_or_default();
         let parent_branches: Vec<String> = stack
             .node(&node_id)
             .map(|node| {
@@ -113,9 +115,12 @@ impl WorkQueueRpcHandler {
             .node(&node_id)
             .is_some_and(|node| node.branch.is_some());
         let token = token_for_repoint(node_owns_branch, || {
-            let project_id = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
-                .map_err(|e| format!("the orchestrator's session metadata could not be read: {e}"))?
-                .project_id;
+            let project_id = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+                self.fs.as_ref(),
+                &session_dir,
+            )
+            .map_err(|e| format!("the orchestrator's session metadata could not be read: {e}"))?
+            .project_id;
             let projects_dir = self
                 .user_dirs
                 .projects_path_for_user(os_user, Some(&self.tddy_data_dir))

@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::path::Path;
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_session_activity_api::api::session_records::{SessionEntry, SessionRecords};
 
@@ -23,7 +23,8 @@ pub(super) fn session_rows(
     let mut rows = Vec::new();
     for entry in records.sessions_in(sessions_base, live)? {
         let session_dir = unified_session_dir_path(sessions_base, &entry.session_id);
-        let changeset = tddy_core::read_changeset_on(fs.as_ref(), &session_dir).ok();
+        let changeset =
+            tddy_changeset_api::api::store::read_changeset_on(fs.as_ref(), &session_dir).ok();
         let branch = changeset
             .as_ref()
             .and_then(|c| c.branch.clone())

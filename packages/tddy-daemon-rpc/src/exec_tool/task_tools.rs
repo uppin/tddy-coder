@@ -62,8 +62,13 @@ impl TaskScope for SessionTaskScope {
         }
         // A task of a child session: one whose changeset names the caller as its orchestrator.
         // A missing or unreadable changeset means the session is not a child — not an error.
-        let child_dir = tddy_core::unified_session_dir_path(&self.sessions_base, &task.session_id);
-        if let Ok(changeset) = tddy_core::read_changeset_on(self.fs.as_ref(), &child_dir) {
+        let child_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            &self.sessions_base,
+            &task.session_id,
+        );
+        if let Ok(changeset) =
+            tddy_changeset_api::api::store::read_changeset_on(self.fs.as_ref(), &child_dir)
+        {
             if changeset.orchestrator_session_id.as_deref() == Some(home.session_id.as_str()) {
                 return true;
             }
@@ -432,12 +437,17 @@ pub(in crate::exec_tool) fn task_tool_caller(
     use tddy_tool_engine::project_home_tools::{
         is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, SessionToolRole,
     };
-    let session_dir = tddy_core::unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(&**fs, &session_dir).map_err(|e| {
-        Status::permission_denied(format!(
-            "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
-        ))
-    })?;
+    let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+        sessions_base,
+        session_id,
+    );
+    let metadata =
+        tddy_changeset_api::api::session_metadata::read_session_metadata_on(&**fs, &session_dir)
+            .map_err(|e| {
+                Status::permission_denied(format!(
+                    "tool {tool_name} is refused: cannot read session {session_id}'s role ({e})"
+                ))
+            })?;
     let role = tddy_agent_launch::conversation_spawn::session_tool_role(&metadata);
     match role {
         SessionToolRole::ProjectHome => {}

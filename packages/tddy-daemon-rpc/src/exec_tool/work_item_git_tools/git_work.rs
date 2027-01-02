@@ -5,17 +5,17 @@ use tddy_worktree_service_rules::session_git_ops::GitOp;
 
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;
 
-use tddy_core::changeset::GithubPrStatus;
+use tddy_changeset_format::changeset::GithubPrStatus;
 
 use tddy_worktree_service_rules::session_target::SessionTarget;
 
-use tddy_core::changeset::WorkItem;
+use tddy_changeset_format::changeset::WorkItem;
 
 use super::super::work_queue_tools::WorkQueueGithub;
 
 use tddy_projects::project_storage::find_project_on;
 
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset_format::changeset::WorkQueue;
 
 use tddy_projects::project_storage::ProjectData;
 
@@ -32,8 +32,8 @@ use tddy_session_lifecycle::connection_service::session_acting_identity::Session
 
 use std::path::PathBuf;
 
-use tddy_core::changeset::MergeMethod;
-use tddy_core::work_queue_store::WorkQueueStore;
+use tddy_changeset_format::changeset::MergeMethod;
+use tddy_changeset_format::work_queue_store::WorkQueueStore;
 
 pub(crate) enum GitWork {
     Merge {

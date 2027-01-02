@@ -3,9 +3,8 @@
 //! AC4-AC11: tool catalog listing, path containment security, unknown-tool error shape,
 //! connect-by-id against a pre-existing session, background Shell + Await round-trip.
 
-use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::SessionMetadata;
-use tddy_core::testing::a_session_metadata;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_metadata::SessionMetadata;
 use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::exec_tools::{
@@ -17,13 +16,21 @@ use tddy_session_lifecycle::test_util::TEST_TOKEN;
 fn seed_session(sessions_base: &std::path::Path, session_id: &str, repo_path: &std::path::Path) {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("failed to create session dir in test");
-    let metadata = a_session_metadata()
-        .with_session_id(session_id)
-        .with_project_id("proj-1")
-        .with_repo_path(repo_path.to_str().expect("repo_path must be valid UTF-8"))
-        .build();
-    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
-        .expect("failed to write session metadata in test");
+    tddy_changeset_api::api::session_metadata::write_initial_tool_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        tddy_changeset_format::session_metadata::InitialToolSessionMetadataOpts {
+            project_id: "proj-1".to_string(),
+            repo_path: Some(
+                repo_path
+                    .to_str()
+                    .expect("repo_path must be valid UTF-8")
+                    .to_string(),
+            ),
+            ..Default::default()
+        },
+    )
+    .expect("failed to write session metadata in test");
 }
 
 /// AC4: `ListExecTools` returns a non-empty list of `ToolDef` records, each with a non-empty name,
@@ -308,8 +315,12 @@ async fn execute_tool_connect_by_id_works_on_cli_session_worktree() {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
-        .unwrap();
+    tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        &metadata,
+    )
+    .unwrap();
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),

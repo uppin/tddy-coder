@@ -11,8 +11,8 @@ use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
 use std::sync::{Arc, Mutex};
 use support::{a_host, Host, InProcessPeers, HOST_A, THIS_PROJECT};
-use tddy_core::changeset::{WorkItem, WorkQueue};
-use tddy_core::session_work_queue::SessionWorkQueues;
+use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_format::session_work_queue::SessionWorkQueues;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::work_queue::{
     LinkWorkItemSessionRequest, StreamWorkQueueStatusRequest, UnassignWorkItemPrRequest,
@@ -212,7 +212,7 @@ async fn unassigning_a_pr_over_the_rpc_tells_the_queues_own_pr_sync() {
         Arc::new(tddy_fs_testing::DiskFs),
     )
     .update(OWNER, |queue| {
-        queue.nodes[0].pr = Some(tddy_core::changeset::AssignedPr {
+        queue.nodes[0].pr = Some(tddy_changeset_format::changeset::AssignedPr {
             number: 42,
             url: "https://github.com/acme/app/pull/42".to_string(),
             head_branch: "feat/wire".to_string(),

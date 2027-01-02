@@ -17,7 +17,7 @@ fn sessions_referencing_work_queues_are_listed_through_the_fs_port() {
     // Given a data dir where one session owns a work queue and one does not
     let fs = tddy_fs_testing::MemFs::new();
     let queue_file = std::path::Path::new("/data/sessions/s1")
-        .join(tddy_core::session_work_queue::WORK_QUEUE_FILE);
+        .join(tddy_changeset_format::session_work_queue::WORK_QUEUE_FILE);
     tddy_fs_testing::Fs::create_dir_all(&fs, std::path::Path::new("/data/sessions/s1")).unwrap();
     tddy_fs_testing::Fs::create_dir_all(&fs, std::path::Path::new("/data/sessions/s2")).unwrap();
     tddy_fs_testing::Fs::write(&fs, &queue_file, b"{}").unwrap();

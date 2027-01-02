@@ -18,8 +18,8 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
-use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::SessionMetadata;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_metadata::SessionMetadata;
 use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
@@ -143,7 +143,7 @@ fn a_session_with_agents_available(agents: &[(&str, &str)]) -> RosteredSession {
     let session_id = "1780828020298-roster".to_string();
     let session_dir = unified_session_dir_path(sessions.path(), &session_id);
     std::fs::create_dir_all(&session_dir).expect("create session dir");
-    tddy_core::write_session_metadata_on(
+    tddy_changeset_api::api::session_metadata::write_session_metadata_on(
         &tddy_fs_testing::DiskFs,
         &session_dir,
         &a_managed_session(&session_id),
@@ -777,7 +777,7 @@ async fn refuses_a_session_id_that_climbs_out_of_the_sessions_directory() {
     let explorer = session.agent_id_for("explorer").await;
     let victim_dir = session._sessions.path().join("victim");
     std::fs::create_dir_all(&victim_dir).expect("create the victim's session dir");
-    tddy_core::write_session_metadata_on(
+    tddy_changeset_api::api::session_metadata::write_session_metadata_on(
         &tddy_fs_testing::DiskFs,
         &victim_dir,
         &a_managed_session("victim"),
@@ -800,8 +800,11 @@ async fn refuses_a_session_id_that_climbs_out_of_the_sessions_directory() {
 
     // Then
     assert_refused(result, Code::InvalidArgument, "session_id");
-    let victim = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &victim_dir)
-        .expect("the victim's session file must still be readable");
+    let victim = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &victim_dir,
+    )
+    .expect("the victim's session file must still be readable");
     assert_eq!(
         victim.agents.len(),
         0,
