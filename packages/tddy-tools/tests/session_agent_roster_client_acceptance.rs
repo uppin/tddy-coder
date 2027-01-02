@@ -15,14 +15,14 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use tddy_discovery::agent_def::{SpecializedAgentDef, SubagentTool};
+use tddy_discovery_api::api::agent_def::{SpecializedAgentDef, SubagentTool};
 use tddy_service_interface::proto::session_agents_svc::{SessionAgentEntry, SessionAgentRoster};
 use tddy_service_interface::proto::types::{SessionAgentActivity, SessionAgentStatus};
+use tddy_session_tool_client_api::api::SessionToolTransport;
 use tddy_tools::session_agents::{
     decide_roster_subscription, ConversationState, LiveAgentRoster, ReconnectPacing, RosterError,
     RosterMutability, RosterStreamOutcome,
 };
-use tddy_tools::session_tool_client::SessionToolTransport;
 
 // ---------------------------------------------------------------------------
 // Builders

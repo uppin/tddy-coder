@@ -3,7 +3,7 @@
 //! (`packages/tddy-tools/docs/code-issues/oversized-file-server.md`).
 
 use serde_json::Value;
-use tddy_discovery::subagent::TurnRequest;
+use tddy_discovery_api::api::subagent::TurnRequest;
 
 /// The message a non-boolean `resetWorktree` is refused with.
 const NOT_A_BOOLEAN: &str = "resetWorktree must be a boolean";

@@ -22,7 +22,7 @@
 //! handler bodies that reach the host — because the shape of an MCP tool belongs to the crate that
 //! speaks MCP.
 
-use tddy_discovery::subagent_runtime::subagent_error_json;
+use crate::subagent_runtime::subagent_error_json;
 
 use crate::action_authoring::{author_prompt, extract_manifest_yaml, MAX_AUTHOR_ATTEMPTS};
 use crate::host_ports::host_ports;
@@ -69,7 +69,7 @@ async fn request_action_tool(
 /// Separated from the tool so every way out of the loop — an established manifest, a failed turn,
 /// attempts exhausted — passes through one place that closes the conversation behind it.
 async fn author_a_manifest(
-    mut session: Box<dyn tddy_discovery::subagent::SubagentSession>,
+    mut session: Box<dyn tddy_discovery_api::api::subagent::SubagentSession>,
     author: &str,
     description: &str,
     suggested_id: Option<&str>,
@@ -96,11 +96,9 @@ async fn author_a_manifest(
             Ok(_) => {
                 // Auto-establish: the host re-validates authoritatively and writes
                 // `<session_dir>/actions/<id>.yaml`; its summary JSON is the tool result.
-                return crate::session_tool_client::dispatch_session_tool(
-                    "EstablishAction",
-                    serde_json::json!({ "yaml": yaml }),
-                )
-                .await;
+                return crate::session_ports::session_tool_client()
+                    .dispatch_session_tool("EstablishAction", serde_json::json!({ "yaml": yaml }))
+                    .await;
             }
             Err(e) => {
                 last_error = e;
@@ -119,7 +117,9 @@ async fn author_a_manifest(
 
 /// `list_actions`: host round-trip to `tddy_session_actions::session_actions::list_action_summaries_on`.
 async fn list_actions_tool(args: serde_json::Value) -> String {
-    crate::session_tool_client::dispatch_session_tool("ListActions", args).await
+    crate::session_ports::session_tool_client()
+        .dispatch_session_tool("ListActions", args)
+        .await
 }
 
 /// `invoke_action`: host round-trip to the blocking `invoke_action_core` (synchronous in v1 —
@@ -128,7 +128,9 @@ async fn invoke_action_tool(args: serde_json::Value) -> String {
     if args.get("action").and_then(|v| v.as_str()).is_none() {
         return subagent_error_json("missing required field: action");
     }
-    crate::session_tool_client::dispatch_session_tool("InvokeAction", args).await
+    crate::session_ports::session_tool_client()
+        .dispatch_session_tool("InvokeAction", args)
+        .await
 }
 
 /// Build the `ToolRouter` for the three session-action tools. Merged into

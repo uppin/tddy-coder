@@ -9,7 +9,7 @@
 //! `PermissionAnswering` traits.
 //!
 //! What runs stays out: the turn loops, the OpenAI HTTP client, the codebase scanning, the
-//! roster and its registry, the warm-up probes and the provider queue are the implementation's;
+//! warm-up probes and the provider queue are the implementation's;
 //! `tddy-discovery` re-exports this interface at every old path.
 //!
 //! This file is the crate root of the `tddy_discovery_api` crate: `mod.rs` beside it holds the

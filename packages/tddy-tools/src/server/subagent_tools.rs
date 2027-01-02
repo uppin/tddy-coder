@@ -1,28 +1,28 @@
 use super::replacement_of;
 
-use tddy_discovery::subagent::MessageId;
+use tddy_discovery_api::api::subagent::MessageId;
 
 use super::take_a_turn;
 
 use super::yield_conditions_of;
 
-use tddy_discovery::subagent::TurnRequest;
+use tddy_discovery_api::api::subagent::TurnRequest;
 
 use super::turn_budget;
 
-use tddy_discovery::subagent_runtime::report_local_conversation_state;
+use crate::subagent_runtime::report_local_conversation_state;
 
 use crate::mcp_primitives::subagent_config_for_conversation;
 
-use tddy_discovery::subagent::SubagentRegistry;
+use crate::mcp_primitives::open_defined_agent;
 
-use tddy_discovery::subagent_runtime::SubagentConversation;
+use crate::subagent_runtime::SubagentConversation;
 
-use tddy_discovery::subagent_runtime::subagent_sessions;
+use crate::subagent_runtime::subagent_sessions;
 
 use crate::mcp_primitives::open_remote_agent_session;
 
-use tddy_discovery::subagent_runtime::subagent_error_json;
+use crate::subagent_runtime::subagent_error_json;
 
 use super::subagent_tool_router;
 
@@ -96,7 +96,9 @@ pub(crate) async fn subagent_new_session_tool(
     // Refused before anything is opened, and before which host runs the agent is even known, so
     // the caller reads the same answer on both paths. It is checked again at each layer beneath —
     // this is the one that can still name the field the caller got wrong.
-    if let Err(e) = tddy_discovery::subagent::refuse_blank_system_prompt(system_prompt.as_deref()) {
+    if let Err(e) =
+        tddy_discovery_api::api::subagent::refuse_blank_system_prompt(system_prompt.as_deref())
+    {
         return subagent_error_json(e.to_string());
     }
 
@@ -142,16 +144,12 @@ pub(crate) async fn subagent_new_session_tool(
             }
         };
     };
-    let agent_name = def.name.clone();
     // The endpoint this conversation's turns will be sent to, read before the def is consumed by
-    // the registry: it is what the turns queue on, and what their receipts name.
+    // the runner: it is what the turns queue on, and what their receipts name.
     let provider = def.base_url.clone();
-    let registry = SubagentRegistry::from_defs(vec![def]);
     let mut config = subagent_config_for_conversation(fs, &session_id);
-    if let Some(prompt) = system_prompt {
-        config = config.with_system_prompt(prompt);
-    }
-    match registry.create(&agent_name, config) {
+    config.system_prompt = system_prompt;
+    match open_defined_agent(def, config) {
         Ok(session) => {
             let agent_id = entry.agent_id.clone();
             subagent_sessions().lock().await.open.insert(

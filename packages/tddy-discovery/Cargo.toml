@@ -5,7 +5,6 @@ edition = "2021"
 
 [dependencies]
 tddy-fs-contract = { path = "../tddy-fs/contract" }
-tddy-rpc = { path = "../tddy-rpc" }
 # `WorktreeChange`: what a mutating tool call did to its conversation's worktree, read off the
 # result at the append site. A leaf crate — git CLI, serde, tokio.
 # The change values; Bazel wires the interface itself (`api:api`), which is no Cargo package of its
@@ -20,8 +19,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # agent_def.rs: <tddyhome>/agents/*.yaml specialized-subagent definitions.
 serde_yaml = "0.9"
-# `sync` for the roster's watch channel and the conversation table's mutex, `time` for the
-# deadlines a deferred turn and a roster reconnect are bounded by.
+# `sync` for the provider queue's semaphore, `time` for the deadline a wait for a provider is
+# bounded by.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
 # The owners of what the loops take from outside: the changeset values, the env reading, the error
 # and the progress events (`//packages/tddy-session-store/api` in BUILD.bazel).
@@ -29,27 +28,9 @@ tddy-changeset-format = { path = "../tddy-changeset/format" }
 tddy-agent-backend-spawn-env = { path = "../tddy-agent-backend/spawn-env" }
 tddy-session-store = { path = "../tddy-session-store" }
 tddy-workflow = { path = "../tddy-workflow" }
-# The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
-# cargo, where the `:api` has no package of its own.
-tddy-usage = { path = "../tddy-usage" }
-# roster/seed: the codec that hands the session-agent roster to a spawned agent through one env
-# var — the library part beside this crate, generic over prost::Message.
-tddy-discovery-roster-seed = { path = "roster-seed" }
 # `AcpUpdate`: the stream a coding-agent session exposes through `SubagentSession::updates`.
 tddy-agent-backend = { path = "../tddy-agent-backend" }
-# roster: `connection.SessionAgentService`'s messages — the roster frames this crate follows and
-# the conversation RPCs it opens. `#unbundle` node 5 moved the roster here because it is a
-# stateful layer over this crate's own subagent traits; the protos it speaks are tddy-service's.
-tddy-service-interface = { path = "../tddy-service-interface" }
-# roster: how a jail reaches its facilitating daemon at all — the transport `session_agents` was
-# already detecting when it lived in `tddy-tools`.
-# (`//packages/tddy-session-tool-client/api` in BUILD.bazel; this stands in for cargo, where the
-# `:api` has no package of its own).
-tddy-session-tool-client = { path = "../tddy-session-tool-client" }
-# roster/seed: `session_id_from`, from the sandbox `:api`; likewise a stand-in.
-tddy-sandbox = { path = "../tddy-sandbox" }
-prost = "0.13"
-# roster/registry: the conversation id minted for a call that named none.
+# The waiter name a conversation queues under.
 uuid = { version = "1", features = ["v4"] }
 
 [dev-dependencies]

@@ -17,8 +17,8 @@
 use std::pin::Pin;
 use std::time::Duration;
 use tddy_discovery::agent_def::{SpecializedAgentDef, SubagentTool};
+use tddy_discovery::provider_queue::ProviderQueue;
 use tddy_discovery::subagent::{CodebaseAccess, SubagentConfig, SubagentRegistry, SubagentSession};
-use tddy_discovery::subagent_runtime::ProviderQueue;
 use wiremock::matchers::{method, path as path_matcher};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 

@@ -4,10 +4,10 @@
 //! may name. The rules that need no definitions are tested beside
 //! `tddy_tools::exec_tool_admission`.
 
+use tddy_session_tool_client::SessionExecToolAnswer;
 use tddy_tool_engine::agent_tool_defs::agent_tool_defs;
 use tddy_tool_engine::project_home_tools::project_home_offered_catalog;
 use tddy_tools::exec_tool_admission::{admission_from_answer, static_exec_tool_names, ExecCatalog};
-use tddy_tools::session_tool_client::SessionExecToolAnswer;
 
 fn advertised_exec_names(admitted: &[String]) -> Vec<String> {
     let catalog = ExecCatalog::new(agent_tool_defs());

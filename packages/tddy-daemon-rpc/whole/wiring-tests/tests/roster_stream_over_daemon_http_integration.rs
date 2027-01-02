@@ -17,9 +17,6 @@ use tddy_connectrpc::connect_router;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
 use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
-use tddy_discovery::roster::{
-    follow_session_agent_roster, install_facilitating_daemon, session_agent_roster,
-};
 use tddy_rpc::{MultiRpcService, Request, RpcBridge};
 use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
 use tddy_service::proto::session_agents_svc::{
@@ -28,6 +25,8 @@ use tddy_service::proto::session_agents_svc::{
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_session_tool_client::SessionToolFacilitatingDaemon;
+use tddy_tools::session_agents::{follow_session_agent_roster, session_agent_roster};
+use tddy_tools::session_ports::install_session_tool_client;
 
 #[tokio::test(flavor = "multi_thread")]
 async fn the_roster_stream_over_daemon_http_yields_the_roster_the_daemon_holds() {
@@ -48,7 +47,7 @@ async fn the_roster_stream_over_daemon_http_yields_the_roster_the_daemon_holds()
     let relay_url = serve_over_http(&daemon).await;
     a_session_reaching_its_daemon_over_http(&relay_url, session_id, &daemon_instance_id);
     // As `tddy-tools` installs it at startup; a second install in this process is no error here.
-    let _ = install_facilitating_daemon(Arc::new(SessionToolFacilitatingDaemon));
+    let _ = install_session_tool_client(Arc::new(SessionToolFacilitatingDaemon));
 
     // When
     follow_session_agent_roster(|| {}).await;

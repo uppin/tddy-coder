@@ -11,6 +11,7 @@
 //! The turn loops, the codebase scanning and the registry that builds a session are the
 //! implementation's, re-exported at the old paths.
 
+pub mod defined_agents;
 pub mod grep_context;
 pub mod model_loop;
 pub mod permission;
@@ -23,6 +24,7 @@ pub mod worktree_reset;
 pub mod worktree_sync;
 pub mod yield_condition;
 
+pub use defined_agents::{DefinedAgentConversation, DefinedAgents};
 pub use grep_context::{ContextLine, GrepContext, GREP_CONTEXT_LINE_CEILING};
 pub use model_loop::{ModelLoop, ModelLoops};
 pub use permission::{

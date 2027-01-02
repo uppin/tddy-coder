@@ -3,7 +3,7 @@
 //!
 //! Feature: docs/ft/coder/managed-codebase-subagents.md § A coding subagent's permission request is the caller's to answer
 
-use tddy_discovery::subagent::PermissionAnswer;
+use tddy_discovery_api::api::subagent::PermissionAnswer;
 use tddy_tools::permission_answer_arg::parse_permission_answer;
 
 #[test]

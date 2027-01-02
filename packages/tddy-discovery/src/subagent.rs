@@ -18,6 +18,7 @@ use crate::api::subagent::tool_arguments::{rejection_payload, rejection_reason};
 use crate::discovery::extract_final_answer;
 use crate::openai::{ChatCompletionRequest, ChatMessage, OpenAiClient, TokenUsage, ToolCall};
 
+mod defined_agents;
 mod grep_context;
 mod local_scan;
 mod model_loops;
@@ -59,6 +60,7 @@ pub use crate::api::subagent::{
     WorktreeResetPort, WorktreeSyncPort, DEFAULT_GLOB_PATH_CAP, DEFAULT_GREP_MATCH_CAP,
     GREP_CONTEXT_LINE_CEILING,
 };
+pub use defined_agents::QueuedDefinedAgents;
 pub use model_loops::SpecializedModelLoops;
 pub use repeated_calls::{RepeatedCall, RepeatedCalls, IDENTICAL_CALL_LIMIT};
 pub use tddy_subagent_worktree_api::api::change_facts::{FileCounts, LineCounts, WorktreeChange};
@@ -589,7 +591,7 @@ pub struct SubagentConfig {
     /// inside the provider's.
     ///
     /// `None` reaches the model directly, exactly as every conversation did before this existed.
-    pub provider_queue: Option<crate::subagent_runtime::ProviderQueue>,
+    pub provider_queue: Option<crate::provider_queue::ProviderQueue>,
     /// How a rewind reaches the host that owns this conversation's worktree. `None`: a rewind cuts
     /// the transcript and touches no files — a conversation with no worktree, or a host that has
     /// none to offer.
@@ -628,7 +630,7 @@ impl SubagentConfig {
 
     /// Make this conversation's model calls queue on `queue`, one at a time per endpoint.
     #[must_use]
-    pub fn with_provider_queue(mut self, queue: crate::subagent_runtime::ProviderQueue) -> Self {
+    pub fn with_provider_queue(mut self, queue: crate::provider_queue::ProviderQueue) -> Self {
         self.provider_queue = Some(queue);
         self
     }
@@ -922,7 +924,7 @@ async fn send_turn_and_check_final_answer(
     model: &str,
     messages: &[ChatMessage],
     tools: Vec<crate::openai::ToolDefinition>,
-    admission: Option<&crate::subagent_runtime::ProviderAdmission>,
+    admission: Option<&crate::provider_queue::ProviderAdmission>,
     error_context: &str,
 ) -> Result<(TurnStep, TokenUsage), SubagentError> {
     let message_count = messages.len();
@@ -1171,7 +1173,7 @@ pub struct SpecializedSubagentSession {
     context_tokens: u64,
     /// Where this conversation queues for its endpoint, when the host that opened it gave it one.
     /// `None` calls the model directly.
-    admission: Option<crate::subagent_runtime::ProviderAdmission>,
+    admission: Option<crate::provider_queue::ProviderAdmission>,
     /// What this conversation has already asked, so it cannot spend its budget asking again.
     ///
     /// On the conversation rather than inside the loop: session 01a0e285's nine identical reads
@@ -1232,12 +1234,12 @@ impl SpecializedSubagentSession {
 
     /// Send every model call this conversation makes through `admission` — one call at a time on
     /// the endpoint it names, with the waiting counted here rather than inside the provider's
-    /// socket (see [`crate::subagent_runtime::ProviderQueue`]).
+    /// socket (see [`crate::provider_queue::ProviderQueue`]).
     ///
     /// A builder rather than a constructor argument: a conversation with no queue is the plain
     /// case and stays the plain call.
     #[must_use]
-    pub fn queued_on(mut self, admission: crate::subagent_runtime::ProviderAdmission) -> Self {
+    pub fn queued_on(mut self, admission: crate::provider_queue::ProviderAdmission) -> Self {
         self.admission = Some(admission);
         self
     }
@@ -1798,7 +1800,7 @@ impl SubagentRegistry {
                 // two agents on one local Ollama contend, and two on different endpoints do not.
                 // The waiter name is this conversation's alone — a name two conversations shared
                 // would make the queue's own position report ambiguous between them.
-                session = session.queued_on(crate::subagent_runtime::ProviderAdmission::new(
+                session = session.queued_on(crate::provider_queue::ProviderAdmission::new(
                     queue,
                     def.base_url.clone(),
                     format!("{}-{}", def.name, uuid::Uuid::new_v4()),

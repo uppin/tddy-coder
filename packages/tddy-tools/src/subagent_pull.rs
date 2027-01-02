@@ -3,9 +3,8 @@
 //! (`packages/tddy-tools/docs/code-issues/oversized-file-server.md`).
 
 use crate::mcp_primitives::{schema_object, subagent_access_is_managed};
-use crate::session_tool_client::pull_conversation_range;
+use crate::subagent_runtime::subagent_error_json;
 use crate::worktree_route::has_its_own_worktree;
-use tddy_discovery::subagent_runtime::subagent_error_json;
 
 /// The tool as advertised.
 pub(crate) fn subagent_pull_tool_definition() -> rmcp::model::Tool {
@@ -68,7 +67,9 @@ pub(crate) async fn pull_range(
         return Ok(serde_json::Value::Null);
     }
     let already_pulled = crate::pull_ledger::pulled_by(session_id);
-    let answer = pull_conversation_range(session_id, from, to, &already_pulled).await;
+    let answer = crate::session_ports::session_tool_client()
+        .pull_conversation_range(session_id, from, to, &already_pulled)
+        .await;
     let mut answer: serde_json::Value = serde_json::from_str(&answer)
         .map_err(|e| format!("the daemon's answer to the pull was not JSON ({e}): {answer}"))?;
     if answer.get("is_error") == Some(&serde_json::Value::Bool(true)) {

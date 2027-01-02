@@ -15,7 +15,7 @@ growth a PR caused needs explicit developer consent recorded here. Consent was g
 | `packages/tddy-discovery/src/subagent.rs` | 1,208 → 1,431 | +223 | `oversized-file-subagent.md` |
 | `packages/tddy-session-agents/src/service.rs` | 877 → 1,055 | +178 | `oversized-file-service.md` (new) |
 | `packages/tddy-daemon-sandbox/src/workspace_tool_sandbox.rs` | 590 → 614 | +24 | `oversized-file-workspace-tool-sandbox.md` |
-| `packages/tddy-discovery/src/subagent_runtime.rs` | 557 → 595 | +38 | `oversized-file-subagent-runtime.md` |
+| `packages/tddy-tools/src/subagent_runtime.rs` | 557 → 595 | +38 | `oversized-file-subagent-runtime.md` |
 | `packages/tddy-tool-engine/src/lib.rs` | 793 → **789** | **−4** | `oversized-file-lib.md` — improved, alert-only |
 
 ## Why it was deferred
@@ -39,7 +39,7 @@ this change did not meaningfully touch, and it should not pay for a decompositio
    turn path) is ~500 lines and leaves the roster half near 550, so it needs two cuts.
 3. **`tddy-discovery/src/subagent.rs`** — `src/subagent/` already exists and absorbed two modules
    in PR #545; its record restates the arithmetic for the remaining extractions.
-4. **`tddy-discovery/src/subagent_runtime.rs`** — one `PendingTurns` extraction (~170 lines) takes
+4. **`tddy-tools/src/subagent_runtime.rs`** — one `PendingTurns` extraction (~170 lines) takes
    it to roughly 425, under budget outright. The cheapest of the set.
 5. **`tddy-daemon-sandbox/src/workspace_tool_sandbox.rs`** — has a designed `extract_module` seam
    that passes a plain `check`; its line numbers need re-deriving with `restructure anchors`.

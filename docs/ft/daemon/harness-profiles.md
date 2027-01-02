@@ -95,5 +95,5 @@ inherits the daemon's environment.
 
 - [Provider accounts](provider-accounts.md)
 - [Session agent roster](session-agent-roster.md) — the other kind of `<tddyhome>/agents/*.yaml` file.
-- Implementation: [`tddy-discovery` roster](../../../packages/tddy-discovery/docs/roster-and-subagent-runtime.md),
+- Implementation: [`tddy-tools` session agents](../../../packages/tddy-tools/docs/roster-and-subagent-runtime.md),
   [`tddy-agent-launch` module layout](../../../packages/tddy-agent-launch/docs/module-layout.md#session-start)

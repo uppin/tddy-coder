@@ -3,6 +3,8 @@
 
 mod facilitating_daemon;
 pub use facilitating_daemon::FacilitatingDaemon;
+mod session_tool_client;
+pub use session_tool_client::{ConversationWorktrees, SessionToolClient};
 
 use std::path::PathBuf;
 use std::time::Duration;

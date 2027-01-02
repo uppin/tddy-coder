@@ -597,7 +597,7 @@ fn message_descriptor(described: &MessageDescriptor) -> AgentMessageDescriptor {
         role: agent_message_role(described.role).to_string(),
         tool: described.tool.clone().unwrap_or_default(),
         // Names only: `tool_calls` is a `repeated string` here. See the TODO on
-        // `tddy_discovery::roster::conversation::parse_message_descriptor`, which reads it back.
+        // `tddy_tools::session_agents::conversation::parse_message_descriptor`, which reads it back.
         tool_calls: described
             .tool_calls
             .iter()

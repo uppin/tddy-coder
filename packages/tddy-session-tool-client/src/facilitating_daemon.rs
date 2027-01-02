@@ -13,13 +13,89 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_session_tool_client_api::api::FacilitatingDaemon;
+use tddy_session_tool_client_api::api::{
+    ConversationWorktrees, FacilitatingDaemon, SessionToolClient,
+};
 
 use crate::daemon_http_rpc::DaemonHttpRpcClient;
-use crate::{SessionToolEnvelope, SessionToolTransport};
+use crate::{
+    ConversationWorktreeOp, SessionExecToolAnswer, SessionToolEnvelope, SessionToolTransport,
+};
 
-/// The [`FacilitatingDaemon`] of a `tddy-tools` process: the transport its spawn environment names.
+/// The [`FacilitatingDaemon`] and [`SessionToolClient`] of a `tddy-tools` process: the transport its
+/// spawn environment names.
 pub struct SessionToolFacilitatingDaemon;
+
+#[async_trait]
+impl ConversationWorktrees for SessionToolFacilitatingDaemon {
+    async fn conversation_worktree(
+        &self,
+        conversation_id: &str,
+        op: ConversationWorktreeOp,
+    ) -> String {
+        crate::conversation_worktree(conversation_id, op).await
+    }
+
+    async fn sync_conversation_worktree(&self, conversation_id: &str) -> String {
+        crate::sync_conversation_worktree(conversation_id).await
+    }
+
+    async fn reset_conversation_worktree(
+        &self,
+        conversation_id: &str,
+        commit: Option<&str>,
+    ) -> String {
+        crate::reset_conversation_worktree(conversation_id, commit).await
+    }
+
+    async fn diff_conversation_worktree(
+        &self,
+        conversation_id: &str,
+        from: Option<&str>,
+        to: Option<&str>,
+    ) -> String {
+        crate::diff_conversation_worktree(conversation_id, from, to).await
+    }
+
+    async fn pull_conversation_range(
+        &self,
+        conversation_id: &str,
+        from: Option<&str>,
+        to: Option<&str>,
+        already_pulled: &[String],
+    ) -> String {
+        crate::pull_conversation_range(conversation_id, from, to, already_pulled).await
+    }
+}
+
+#[async_trait]
+impl SessionToolClient for SessionToolFacilitatingDaemon {
+    async fn dispatch_session_tool(&self, tool_name: &str, args: serde_json::Value) -> String {
+        crate::dispatch_session_tool(tool_name, args).await
+    }
+
+    async fn dispatch_conversation_tool(
+        &self,
+        conversation_id: &str,
+        tool_name: &str,
+        args: serde_json::Value,
+    ) -> String {
+        crate::dispatch_conversation_tool(conversation_id, tool_name, args).await
+    }
+
+    async fn session_exec_tool_answer(&self) -> SessionExecToolAnswer {
+        crate::session_exec_tool_answer().await
+    }
+
+    async fn request_approval(
+        &self,
+        conversation_id: &str,
+        tool_name: &str,
+        input: &serde_json::Value,
+    ) -> Result<bool, String> {
+        crate::request_approval(conversation_id, tool_name, input).await
+    }
+}
 
 #[async_trait]
 impl FacilitatingDaemon for SessionToolFacilitatingDaemon {

@@ -2,8 +2,9 @@
 //! daemon to take the conversation's worktree back, over the same transport its tool calls use.
 
 use async_trait::async_trait;
-use tddy_discovery::subagent::{ResetTarget, SubagentError, WorktreeReset, WorktreeResetPort};
-use tddy_session_tool_client::reset_conversation_worktree;
+use tddy_discovery_api::api::subagent::{
+    ResetTarget, SubagentError, WorktreeReset, WorktreeResetPort,
+};
 
 use crate::worktree_answer::WorktreeOperation;
 
@@ -27,7 +28,9 @@ impl WorktreeResetPort for ConversationWorktreeResetPort {
             ResetTarget::Base => None,
             ResetTarget::Commit(commit) => Some(commit.as_str()),
         };
-        let answer = reset_conversation_worktree(&self.conversation_id, commit).await;
+        let answer = crate::session_ports::session_tool_client()
+            .reset_conversation_worktree(&self.conversation_id, commit)
+            .await;
         reset_from_answer(&answer)
     }
 }

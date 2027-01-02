@@ -17,7 +17,7 @@
 
 use std::collections::HashSet;
 
-use tddy_session_tool_client::SessionExecToolAnswer;
+use tddy_session_tool_client_api::api::SessionExecToolAnswer;
 use tddy_tool_engine_api::api::agent_tools::AgentToolDefs;
 use tddy_tool_engine_api::api::catalog::{tool_catalog, ToolDef};
 
@@ -46,7 +46,11 @@ pub fn admission_from_answer(answer: SessionExecToolAnswer) -> Result<Vec<String
 
 /// The exec tool names this session may be offered, asked of the daemon now (see [`admission_from_answer`]).
 pub async fn admitted_exec_tool_names() -> Result<Vec<String>, String> {
-    admission_from_answer(crate::session_tool_client::session_exec_tool_answer().await)
+    admission_from_answer(
+        crate::session_ports::session_tool_client()
+            .session_exec_tool_answer()
+            .await,
+    )
 }
 
 /// The exec tools this server can forward: the static catalog and the definitions it was given.

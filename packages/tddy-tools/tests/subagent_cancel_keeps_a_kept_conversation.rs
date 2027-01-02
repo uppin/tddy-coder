@@ -14,15 +14,15 @@ use async_trait::async_trait;
 use prost::Message;
 use serde_json::json;
 use serial_test::serial;
-use tddy_discovery::subagent_runtime::{subagent_sessions, SubagentConversation};
 use tddy_rpc::{RpcClientTransport, Status};
 use tddy_service_interface::proto::session_agents_svc::{
     CancelAgentConversationRequest, CancelAgentConversationResponse, SessionAgentEntry,
     SessionAgentRoster,
 };
+use tddy_session_tool_client_api::api::SessionToolEnvelope;
 use tddy_tools::server::subagent_cancel_tool;
 use tddy_tools::session_agents::{session_agent_roster, AgentConversationLink};
-use tddy_tools::session_tool_client::SessionToolEnvelope;
+use tddy_tools::subagent_runtime::{subagent_sessions, SubagentConversation};
 
 /// The daemon's cancels, as it received them, decoded.
 #[derive(Default)]

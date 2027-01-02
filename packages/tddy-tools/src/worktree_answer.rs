@@ -3,7 +3,7 @@
 //! the same envelope: an operation's JSON, or `{"error", "is_error": true}`.
 
 use serde_json::Value;
-use tddy_discovery::subagent::SubagentError;
+use tddy_discovery_api::api::subagent::SubagentError;
 
 /// The operation an answer belongs to, as its refusals name it.
 pub(crate) struct WorktreeOperation {

@@ -4,8 +4,7 @@
 
 use async_trait::async_trait;
 use serde::Deserialize;
-use tddy_discovery::subagent::{SubagentError, SyncAnswer, WorktreeSyncPort};
-use tddy_session_tool_client::sync_conversation_worktree;
+use tddy_discovery_api::api::subagent::{SubagentError, SyncAnswer, WorktreeSyncPort};
 
 use crate::worktree_answer::WorktreeOperation;
 
@@ -25,7 +24,9 @@ impl ConversationWorktreeSyncPort {
 #[async_trait]
 impl WorktreeSyncPort for ConversationWorktreeSyncPort {
     async fn sync(&self) -> Result<SyncAnswer, SubagentError> {
-        let answer = sync_conversation_worktree(&self.conversation_id).await;
+        let answer = crate::session_ports::session_tool_client()
+            .sync_conversation_worktree(&self.conversation_id)
+            .await;
         sync_from_answer(&answer)
     }
 }
@@ -73,7 +74,7 @@ fn sync_from_answer(answer: &str) -> Result<SyncAnswer, SubagentError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_discovery::subagent::{FileCounts, LineCounts, WorktreeSync};
+    use tddy_discovery_api::api::subagent::{FileCounts, LineCounts, WorktreeSync};
 
     #[test]
     fn an_answer_carrying_a_sync_yields_the_merge() {
