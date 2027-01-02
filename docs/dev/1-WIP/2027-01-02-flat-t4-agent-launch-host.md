@@ -145,10 +145,13 @@ Both traits exist (`tddy-ssh-key/api`, `tddy-accounts/api`), and `AskpassEndpoin
 - `SessionAccountAccess.github_cli` becomes `Option<Arc<dyn HostGithubCli>>`, `None` from `new`. `local_gh_identity` then takes its existing refusal arm with
   "no gh is wired into this session's accounts". `with_github_cli(self, github_cli: impl HostGithubCli + 'static)` keeps its callers as they are.
 - `local_gh_github_token(github_cli: &dyn HostGithubCli, …)`: callers pass `&GithubCli` and do not change.
-- **Production callers that relied on the default must now pass theirs.** These build an access with no `with_github_cli`:
-  `tddy-daemon-rpc/src/exec_tool/work_item_git_tools.rs:235`, `exec_tool/work_queue_tools/stack_tools.rs:255` and `work_queue/schedule_watch.rs:74`. The first
-  two have `self.project_home_host.github_cli`; the third is called from `queue_legs.rs:350` and `land.rs:334`, which both hold one. `tddy-session-lifecycle/src/coding_agent_launcher.rs:217` reads provider
-  routes only and needs none.
+- **Production callers that relied on the default pass that same `gh`, explicitly** (behaviour must not change). `tddy-host-service` gains a named
+  constructor, `GithubCli::forked_on_spawn_child_path(fs)`: `on_spawn_child_path` with `BackendUserRunner::new(SpawnBackendChoice::ForkedWorker, fs)`,
+  exactly what `SessionAccountAccess::new` builds today (the crate already depends on `tddy-spawn`, which is not edited). These callers build an access
+  with no `with_github_cli` and add it, over the same `fs` they pass to the access:
+  `tddy-daemon-rpc/src/exec_tool/work_item_git_tools.rs:235`, `exec_tool/work_queue_tools/stack_tools.rs:255` and `work_queue/schedule_watch.rs:74`.
+  `tddy-session-lifecycle/src/coding_agent_launcher.rs:217` reads provider routes only and needs none. Check every other production construction through
+  `new`, `for_subject` and `none`: any that can reach `local_gh_identity` is given the same constructor.
 - `new`, `for_subject` and `none` keep their `fs` parameter only if something else uses it. If not, leave it and say so: removing it edits about 20 callers.
 - `session_acting_identity_tests.rs`: the script run through `GithubCli::at` becomes a double of the port, logged in as ada or logged out. Test names and
   assertions stay. What the real `gh` is asked and how its answer is read is covered by `github_cli_unit_tests.rs` of the host service.
@@ -202,9 +205,11 @@ New, unit: an access with no `gh` wired yields a Local gh session with no identi
 - **The host session service moves to its only production user**, rather than behind a port. It does no I/O of the host service's and shares no type with the
   rest of it. This adds about 330 production lines to a crate over the limit; its own split is another node's. **This is the point to challenge:** a
   package of its own is the alternative.
-- **The default `gh` goes.** `SessionAccountAccess::new` builds one on the spawned child's `PATH` today. An access given none refuses by name. On a supervised
-  host the three daemon-rpc callers then ask `gh` the way the daemon configured it, and not by a fork of their own: a small change in behaviour, and the one
-  their neighbour `project_home.rs:226` already has.
+- **Behaviour stays identical (orchestrator, 2027-01-02).** A flat-deps row is a refactor, so a supervised host keeps using the same `gh`.
+  `SessionAccountAccess::new` no longer builds one; the three daemon-rpc callers name the old default themselves, through
+  `GithubCli::forked_on_spawn_child_path` (explicit, not a fallback). If it cannot stay identical, stop and tell the orchestrator before building on.
+- **`coder_workspaces.rs` moves now (orchestrator, 2027-01-02).** No PR for the SSH/Coder protocol change is open, and a later change can rebase over a
+  mechanical move.
 - **The `gh` tests get a double.** They assert what the session is given, not how `gh` is run.
 - **The `sshd` suites move whole, with their fixtures.** They exist to run the real endpoint against the real tools.
 - **Coder port types move as they are.** The user has SSH and Coder protocol work in hand; if it changes `coder_workspaces.rs` first, this PR takes its version.
