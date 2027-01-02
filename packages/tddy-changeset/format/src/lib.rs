@@ -16,6 +16,8 @@ pub mod changeset;
 pub mod elapsed_format;
 pub mod orchestration_mark;
 pub mod pending_question;
+pub mod queue_sync_outbox;
+pub mod queue_sync_wire;
 pub mod session_agent;
 pub mod session_display_name;
 pub mod session_entries;

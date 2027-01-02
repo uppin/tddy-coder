@@ -224,6 +224,27 @@ ports (`QueueStateSync`, `QueueActivitySink`, `SessionItemResolver`, `SessionLif
 `api/state_sync.rs`; the bus adapter that fills them is `tddy-session-lifecycle`'s `queue_state_sync`,
 composed per OS user by `tddy-daemon`. The crate takes no dependency on the notification bus.
 
+### `state_sync/` across hosts *(added 2027-01-02, `#queue-truth` 4/12)*
+
+A write for a queue another daemon holds is routed, kept and delivered here; the call itself is the
+daemon's (`tddy-daemon-rpc`'s `exec_tool/queue_sync.rs`). The library keeps no timers.
+
+| Item | Owns |
+|---|---|
+| `RoutedStateSync` (`route.rs`) | `apply(RoutedItemRef, writes, source)`: empty writes change nothing; a queue held here goes to the local `QueueStateSync`; any other is taken a sequence under one lock and put in the `SyncOutbox`, and the daemon's `work_waiting()` is told. `deliver_pending` makes one pass over the outbox through the `QueueHostRoute` port, acknowledges what the host took and feeds each host's outcome to `RouteHealth`, announcing through the `RouteAnnouncer` port (`announce_waiting` names the items a failing route holds) |
+| `SyncOutbox` (`outbox.rs`, `outbox_format.rs`) | the durable outbox: the latest write per (queue host, queue owner, item, key), a persisted monotonic `next_sequence`, `pending()` and `acknowledge(origin, sequence)`; an empty batch is dropped and a corrupt file is an error, never an empty outbox. The file's record (`QueueSyncOutboxRecord`, JSON) is `tddy-changeset-format`'s, read and written through the `Fs` port |
+| `RemoteSignalsService` (`service.rs`) | the queue host's side: applies a `RemoteItemSignals` through the local door once per (origin, sequence) — a set of the last 4096 per origin, not a high-water mark, since batches of different items may arrive out of order; a duplicate answers no changes |
+| `SessionKeyedDoor` (`session_keyed.rs`) | resolves the item id `session:<session id>` to the node whose `session_id` that is in the owner's queue (`NoQueue` for no queue, `Refused` for no linked node); any other item id passes through |
+| `RoutedLifecycleSync` (`routed_lifecycle.rs`) | a `SessionLifecycleRecorder` that asks a `RoutedItemResolver` where a session's item and queue are and writes the lifecycle signal through the routed door |
+
+`tddy-work-queue-rules::sync_retry` decides without a clock of its own: `retry_delay(attempt)` (1 s,
+doubling to 60 s) and `RouteHealth` (`failed(now)` announces `NowFailing` once after the 120 s
+`FAILURE_WINDOW`, `delivered()` announces `Recovered` once, and only if the failure was announced).
+`rules::sync_wire` re-exports the call and its codec from `tddy-changeset-format` and converts a
+`SignalWrite` to the call's form and back. The ports are in `api/state_sync.rs`: `QueueHostRoute` (one
+delivery, `RouteError`), `QueueHostRoutes` (the route for an OS user), `RemoteSignalsApplier` (the host's
+side, per OS user), `RoutedItemResolver`, `RouteAnnouncer`.
+
 ### `internal_status.rs`, `op_journal.rs`
 
 `internal_status`: `derive_internal_status` / `reconcile_internal_status` — a node's action-needed

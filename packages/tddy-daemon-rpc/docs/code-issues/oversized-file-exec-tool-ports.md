@@ -28,3 +28,4 @@ operator-approved guard; its record says so.
 | 2026-12-30 | 520 → 523 | **worse** by 3 (#flat-t4 65): the call passes `&OsUserDirs` (or the reflowed feed argument) to a signature that now takes the port. Split deferred: under the 5-line bound |
 | 2026-12-30 | 523 | unchanged by #1611 (`#flat-t4` 39): one line changed, no growth |
 | 2026-12-30 | 523 → 531 | **worse** by 8 (#flat-t4 49): the conversation worktree source is asked for, and its absence refused. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-conversation-worktree-injection-grew-oversized-files.md) |
+| 2027-01-02 | 534 → 532 | **better** by 2 (#queue-truth 4/12, #1700): the dispatch of the relay's internal names and the item-state call's became one `is_peer_only_tool` call instead of a two-name condition. Split still deferred |

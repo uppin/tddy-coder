@@ -41,9 +41,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             return self.renew_agent_session_token(request).map(Response::new);
         }
         // The relay's internal names are never tools (n5): see `serve_relay_call`.
-        if tddy_session_activity_rules::notification_relay::is_relay_tool(
-            &request.get_ref().tool_name,
-        ) {
+        if super::queue_sync::is_peer_only_tool(&request.get_ref().tool_name) {
             return self.serve_relay_call(request).await.map(Response::new);
         }
         let (forwarded_by, req) = (forwarding_daemon(request.metadata()), request.into_inner());

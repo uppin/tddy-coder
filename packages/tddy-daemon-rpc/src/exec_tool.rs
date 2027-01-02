@@ -23,6 +23,7 @@ mod project_home_session_follow;
 mod project_home_start_options;
 mod project_home_watch_stream;
 mod project_home_watches;
+pub mod queue_sync;
 mod result_frames;
 mod role_guard;
 mod session_files;
@@ -237,6 +238,10 @@ pub(crate) struct ProjectHomeHost {
     /// Where a batch relayed here cues the waker, set by
     /// [`ExecToolRpcHandler::start_watch_waker`]: a relayed record never rides this host's bus.
     pub(crate) relayed_cues: OnceLock<tokio::sync::mpsc::Sender<watch_wake::WakeCue>>,
+    /// What applies the item state a peer sends for this host's queues (`#queue-truth` 4/12), set
+    /// by [`ExecToolRpcHandler::attach_remote_signals`]; a call is refused until it is.
+    pub(crate) queue_sync:
+        OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::RemoteSignalsApplier>>,
 }
 
 impl ExecToolRpcHandler {
@@ -299,6 +304,7 @@ impl ExecToolRpcHandler {
                 session_tokens: host.session_tokens(),
                 relay: host.notification_relay_handle(),
                 relayed_cues: OnceLock::new(),
+                queue_sync: OnceLock::new(),
                 task_tools: Arc::new(OnceLock::new()),
                 host_tools: Arc::new(OnceLock::new()),
                 app_debug: Arc::new(OnceLock::new()),

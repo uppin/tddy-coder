@@ -276,6 +276,27 @@ the peers that never answered, which `confirm_caller_at_owner` prefixes with `to
 both ExecuteTool handlers before `into_inner()` drops the metadata. Pinned by the module's `tests.rs`
 (paused tokio time, an in-memory asker).
 
+### Item state for a queue on another daemon (`exec_tool/queue_sync.rs`)
+
+A session's item state for a queue another daemon holds travels as an `ExecuteTool` call under the internal
+name `tddy.queue.ApplyItemSignals` (`APPLY_ITEM_SIGNALS`, [queue-sync wire](../../tddy-changeset/docs/architecture.md)),
+forwarded through `PeerRouting::rpc_served_by_peer` like a relay call. It is neither the notification relay
+nor a hook-log follower: the host's answer is the acknowledgement, and an error keeps the batch in the
+sender's outbox ([tddy-work-queue](../../tddy-work-queue/docs/architecture.md)).
+
+- **Sending.** `PeerQueueRoutes` is the daemon's `QueueHostRoutes`: the route for an OS user maps it to its
+  GitHub login, resolves the recorded host id to the id the host answers under now, encodes the batch
+  (`RemoteItemSignals::to_call`, `encode_call`) and calls `RelayCredentials::call` with a relay token minted
+  for that login. The answer is decoded (`decode_ack`); a failure of either becomes a `RouteError`.
+- **Receiving.** `serve_relay_call` hands the name to `serve_item_signals` after the checks every internal
+  name passes — the call arrived over the common room from a peer, is addressed at this host and names no
+  session. The body's login must match a relay token this fleet minted (`refuse_a_call_without_a_relay_token`),
+  the login maps to an OS user (`relayed_user`), and the batch is applied through the
+  `RemoteSignalsApplier` the daemon attached (`attach_remote_signals`). `NoQueue` answers `not_found`,
+  `Refused` `failed_precondition`, a store error `internal`.
+- **Never a tool.** `is_peer_only_tool` is true for the relay's names and this one: `answer_execute_tool`
+  routes them to `serve_relay_call`, and `StreamExecuteTool` refuses them.
+
 ### The watch waker (`exec_tool/watch_wake.rs`)
 
 `ExecToolRpcHandler::start_watch_waker` spawns `run_watch_waker`, which wakes this host's idle

@@ -312,9 +312,40 @@ set or clear a signal, and the 8-badge limit and `work_item_clear_badge` never g
   `running` (info), `ended (<outcome>)` (danger when the agent failed, else info) — under
   `session.lifecycle`, from the notifications the bus already carries for sessions on the queue's own host.
   A session's item is found through its changeset (the orchestrator that started it) and that queue's
-  item linking the session; a session of no item, or whose queue is on another host, changes nothing.
+  item linking the session; a session of no item changes nothing. A session whose queue is held by
+  another daemon is recorded there — see [Item state across hosts](#item-state-across-hosts-added-2027-01-02-queue-truth-412).
 - **The queue view** shows the signals on a row beside the agent's badges, each marked as set by tddy
   (`data-set-by="tddy"`); a newer watched copy that clears one removes it from the row.
+
+### Item state across hosts *(added 2027-01-02, `#queue-truth` 4/12)*
+
+A session's state reaches its work item wherever the queue is held. When the queue's owner runs on
+**another daemon**, the session's daemon sends the write to that daemon by a **direct, acknowledged call**
+— never through the notification relay or a hook-log follower, whose silent paths are why a remote
+session's events once went missing for hours — and the queue's host applies it through the same state door
+as a local write.
+
+- **Routing.** `RoutedStateSync` (`tddy-work-queue`) takes a write naming the item and the daemon that
+  holds its queue: a queue held here is written through the local door, any other is put in the daemon's
+  **outbox** and delivered to its host. A session started from another host's orchestrator records that
+  orchestrator and its host, not the node it works, so the write names the item `session:<session id>` and
+  the queue's host finds the node linked to that session; a session no node is linked to is refused, and
+  its write stays waiting rather than being written to another item.
+- **The outbox.** One file per OS user (`<sessions base>/queue-sync-outbox.json`, rewritten atomically)
+  keeps the **latest write per (queue host, queue, item, key)** until the host acknowledges it — signals
+  are state, not history, so waiting → idle → ended during an outage is delivered as the one change,
+  `ended`. It survives a restart.
+- **Retry.** The daemon attempts delivery when a write is queued and then at 1 s, 2 s, 4 s … up to every
+  60 s while anything waits. A write is never dropped.
+- **Exactly once.** Each batch carries the sending daemon's id and a sequence number from the outbox; the
+  queue's host applies a given (origin, sequence) once, so a batch acknowledged late and sent again changes
+  nothing. The last 4096 sequences per origin are remembered.
+- **A route that keeps failing is said aloud.** After two minutes without an acknowledgement the
+  sending daemon publishes one `attention_required` notification on the affected sessions naming the
+  queue's host and the reason, and one `activity` notification when the host answers again.
+- **Transport.** The call is an internal `ExecuteTool` name (`tddy.queue.ApplyItemSignals`) answered only
+  to a peer daemon over the common room, addressed at the queue's host and carrying a relay token minted
+  for the queue's GitHub user; its body and the host's answer are typed, JSON-encoded in one place.
 
 ### A queue's lineage: line edges and dependency edges *(added 2026-11-23)*
 

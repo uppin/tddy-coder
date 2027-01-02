@@ -225,6 +225,22 @@ impl RpcHandlers {
         self.exec_tool.attach_host_service(host_service);
     }
 
+    /// This daemon's routes to the daemons that hold queues (`#queue-truth` 4/12).
+    pub fn queue_host_routes(
+        &self,
+    ) -> Arc<dyn tddy_work_queue_api::api::state_sync::QueueHostRoutes> {
+        self.exec_tool.queue_host_routes()
+    }
+
+    /// Take the item state a peer sends for this daemon's queues through `applier`
+    /// (`#queue-truth` 4/12). A second attach keeps the first.
+    pub fn attach_remote_signals(
+        &self,
+        applier: Arc<dyn tddy_work_queue_api::api::state_sync::RemoteSignalsApplier>,
+    ) {
+        self.exec_tool.attach_remote_signals(applier);
+    }
+
     /// Attach the orchestrator task tools the project-home task tools are served from — the
     /// composition root's tools over its shared task registry. A second attach keeps the first.
     pub fn attach_task_tools(&self, tools: Arc<crate::exec_tool::task_tools::DaemonTaskTools>) {
