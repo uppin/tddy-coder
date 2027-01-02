@@ -9,7 +9,8 @@ tddy_rust_crate(
         "//packages/tddy-daemon-kernel/privilege:tddy-daemon-kernel-privilege",
         "//packages/tddy-daemon-sandbox/api",
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-pty",
+        "//packages/tddy-pty/api",
+        "//packages/tddy-pty/terminal:tddy-pty-terminal",
         "//packages/tddy-remote-shell/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
@@ -25,6 +26,7 @@ tddy_rust_crate(
         "//packages/tddy-stdio-testing",
         "//packages/tddy-fs-testing",
         "//packages/tddy-testing-commons",
+        "//packages/tddy-pty/testing:tddy-pty-testing",
     ],
     # These start `tmux`, a host tool Bazel does not deliver: `bazel test --config=host-tools`, which
     # forwards the host's `PATH`. Each test runs its own tmux server (`TMUX_TMPDIR`).

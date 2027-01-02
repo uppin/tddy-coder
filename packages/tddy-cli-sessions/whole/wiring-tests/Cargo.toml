@@ -15,10 +15,12 @@ tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-pty = { path = "../../../tddy-pty" }
 # `UserTerminals`: the port a brokered terminal is opened through.
 tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-task-handle = { path = "../../../tddy-task/handle" }
 tddy-task-terminal = { path = "../../../tddy-task/terminal" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 async-trait = "0.1"
+anyhow = "1"
 bytes = "1"
 libc = "0.2"
 tempfile = "3"

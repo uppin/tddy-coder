@@ -1,6 +1,6 @@
 //! PTY spawn for one OS user: resolves the target `os_user` to its uid/gid/home, front-loads a
 //! `setpriv` privilege drop when needed, computes the child's `HOME`/`PATH` overrides, then hands
-//! the fully-resolved `argv`/`env` to [`tddy_pty::PtyRuntime`], which has no notion of an
+//! the fully-resolved `argv`/`env` to the manager's [`PtySpawner`], which has no notion of an
 //! `os_user`.
 
 #[cfg(unix)]
@@ -18,7 +18,7 @@ use tddy_task_api::api::{
 };
 use tokio::sync::oneshot;
 
-use tddy_pty::{PtyReady, PtyRegistry};
+use tddy_pty_api::api::{PtyReady, PtyRegistry, PtySpawner};
 
 /// Specification for spawning a process inside a PTY, including the daemon-only target OS user.
 #[derive(Debug, Clone)]
@@ -30,48 +30,40 @@ pub struct PtySpawnSpec {
     pub kind: String,
     /// Environment variables set on the spawned process, on top of what `env_base` starts it from.
     pub env: Vec<(String, String)>,
-    /// What the child starts from before `env` is applied — see [`tddy_pty::PtyEnvBase`].
-    pub env_base: tddy_pty::PtyEnvBase,
+    /// What the child starts from before `env` is applied — see [`tddy_pty_api::api::PtyEnvBase`].
+    pub env_base: tddy_pty_api::api::PtyEnvBase,
     /// Target OS user to impersonate for this spawn. When `Some`, the child receives that user's
     /// `HOME`/`PATH` (see [`pty_user_env_overrides`]). Callers with no user context (e.g. Bash
     /// terminals) pass `None`, leaving the child under the daemon's own identity.
     pub os_user: Option<String>,
     /// How the command's status is read from a child that does not exit with it — see
-    /// [`tddy_pty::ExitCodeInOutput`]; `None` when the child's own status is the command's.
-    pub exit_code_in_output: Option<tddy_pty::ExitCodeInOutput>,
+    /// [`tddy_pty_api::api::ExitCodeInOutput`]; `None` when the child's own status is the command's.
+    pub exit_code_in_output: Option<tddy_pty_api::api::ExitCodeInOutput>,
 }
 
 /// Spawn a PTY-backed tool as a registered task.
 ///
 /// Resolves any `os_user` impersonation up front (before allocating a PTY), then delegates the
-/// actual spawn + I/O pump to [`tddy_pty::PtyRuntime`]. An unresolvable user fails loudly via a
-/// task that reaches `Failed` and reports the reason on `ready_tx`, without leaking a PTY pair.
+/// actual spawn + I/O pump to the [`PtySpawner`] it is handed. An unresolvable user fails loudly
+/// via a task that reaches `Failed` and reports the reason on `ready_tx`, without leaking a PTY
+/// pair.
 pub struct PtyRuntime;
 
 impl PtyRuntime {
-    pub async fn spawn(
-        fs: &dyn tddy_fs_contract::Fs,
-        tasks: &dyn Tasks,
-        pty_registry: &PtyRegistry,
-        spec: PtySpawnSpec,
-        ready_tx: oneshot::Sender<Result<PtyReady, String>>,
-    ) -> Arc<TaskHandle> {
-        Self::spawn_with_exit_hook(fs, tasks, pty_registry, spec, ready_tx, None).await
-    }
-
-    /// [`spawn`](Self::spawn), running `exit_hook` when the process has exited, before the terminal
-    /// leaves the PTY registry (see [`tddy_pty::PtyExitHook`]).
+    /// Spawn `spec` on `ptys`, running `exit_hook` when the process has exited, before the terminal
+    /// leaves the PTY registry (see [`tddy_pty_api::api::PtyExitHook`]).
     pub async fn spawn_with_exit_hook(
+        ptys: &dyn PtySpawner,
         fs: &dyn tddy_fs_contract::Fs,
         tasks: &dyn Tasks,
         pty_registry: &PtyRegistry,
         spec: PtySpawnSpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
-        exit_hook: Option<tddy_pty::PtyExitHook>,
+        exit_hook: Option<tddy_pty_api::api::PtyExitHook>,
     ) -> Arc<TaskHandle> {
         match resolve_final_argv_env(fs, &spec) {
             Ok((argv, env)) => {
-                let core = tddy_pty::PtySpawnSpec {
+                let core = tddy_pty_api::api::PtySpawnSpec {
                     argv,
                     worktree_path: spec.worktree_path,
                     session_id: spec.session_id,
@@ -81,14 +73,8 @@ impl PtyRuntime {
                     env_base: spec.env_base,
                     exit_code_in_output: spec.exit_code_in_output,
                 };
-                tddy_pty::PtyRuntime::spawn_with_exit_hook(
-                    tasks,
-                    pty_registry,
-                    core,
-                    ready_tx,
-                    exit_hook,
-                )
-                .await
+                ptys.spawn_with_exit_hook(tasks, pty_registry, core, ready_tx, exit_hook)
+                    .await
             }
             Err(msg) => {
                 let _ = ready_tx.send(Err(msg.clone()));
@@ -303,7 +289,7 @@ mod tests {
             terminal_id: "main".to_string(),
             kind: "claude-cli".to_string(),
             env: Vec::new(),
-            env_base: tddy_pty::PtyEnvBase::Inherited,
+            env_base: tddy_pty_api::api::PtyEnvBase::Inherited,
             exit_code_in_output: None,
             os_user: Some("tddy".to_string()),
         };
@@ -323,7 +309,7 @@ mod tests {
             terminal_id: "main".to_string(),
             kind: "claude-cli".to_string(),
             env: Vec::new(),
-            env_base: tddy_pty::PtyEnvBase::Inherited,
+            env_base: tddy_pty_api::api::PtyEnvBase::Inherited,
             exit_code_in_output: None,
             os_user: Some(os_user.to_string()),
         }

@@ -8,7 +8,6 @@
 
 #[cfg(unix)]
 pub mod adopted;
-pub use tddy_pty_contract::adopted_spec;
 pub mod exit_status;
 pub mod registry;
 pub mod runtime;
@@ -18,9 +17,10 @@ mod terminal_variables;
 pub use tddy_pty_api::api;
 pub use tddy_pty_terminal::{resize, strip_resize, terminal_writer};
 
-pub use crate::adopted_spec::AdoptedPtySpec;
 #[cfg(unix)]
 pub use adopted::AdoptedPtyMaster;
+#[cfg(unix)]
+pub use api::AdoptedPtySpec;
 pub use api::{
     ExitCodeInOutput, PtyControl, PtyEnvBase, PtyExitHook, PtyReady, PtyRegistry, PtySpawnSpec,
     PtySpawner, DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS,

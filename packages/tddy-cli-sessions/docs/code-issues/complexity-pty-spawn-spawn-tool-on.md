@@ -20,6 +20,7 @@ Deferred by the user, 2026-11-10 (#876 sweep): the restructure engine refused th
 | 2026-11-20 | 77 → 77 | 3 | #959 (`#session-liveness` 2/4): re-measured — `spawn_tool_on` untouched (no parameter added); the tmux-client filter landed in `spawn_cleanup_for`, the per-terminal exit handling in `spawn_terminal_cleanup` (59 lines). Unchanged, stays open |
 | 2026-11-21 | 77 → 77 | 3 | #965 (`#session-liveness` 6/8): re-measured — `spawn_tool_on` untouched (still 13 parameters); the non-main client spawn `spawn_rendered_client_tab` calls it with the parameters it already has. Unchanged, stays open |
 | 2026-12-08 | 77 → 84 | 3 | #1180 (`#live-truth` 1/5): the main's start announcement (clear the close's no-hold mark, send `AgentStart`) added after the terminal registration, main-only. Worse, stays open |
+| 2027-01-02 | not re-measured | `#flat-t4` 46b (#1687): one statement added (the spawner is asked for first) and `&*ptys` passed on. Stays open |
 
 ## What would close it
 

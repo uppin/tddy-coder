@@ -78,7 +78,8 @@ async fn a_registered_main_is_recorded_with_its_last_output_before_it_leaves_the
     let dir = tempfile::tempdir().unwrap();
     // (the recorder creates the recording's `terminals/` directory itself)
     let recording = dir.path().join("terminals").join("main.capture");
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(Arc::new(tddy_pty::NativePtySpawner));
     let main = start_main(
         &manager,
         dir.path(),
@@ -116,6 +117,7 @@ async fn a_running_main_is_recorded_on_the_interval() {
     let dir = tempfile::tempdir().unwrap();
     let recording = dir.path().join("main.capture");
     let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(Arc::new(tddy_pty::NativePtySpawner))
         .with_recording_interval(Duration::from_millis(50));
     let main = start_main(
         &manager,
@@ -144,6 +146,7 @@ async fn an_unregistered_session_is_never_recorded() {
     // Given an agent nobody registered a recording for
     let dir = tempfile::tempdir().unwrap();
     let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(Arc::new(tddy_pty::NativePtySpawner))
         .with_recording_interval(Duration::from_millis(50));
     let main = start_main(
         &manager,
@@ -179,7 +182,8 @@ async fn a_session_stopped_for_its_delete_does_not_write_its_directory_back() {
     let sessions = tempfile::tempdir().unwrap();
     let session_dir = sessions.path().join(SESSION);
     let recording = session_dir.join("terminals").join("main.capture");
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(Arc::new(tddy_pty::NativePtySpawner));
     let main = start_main(
         &manager,
         scripts.path(),

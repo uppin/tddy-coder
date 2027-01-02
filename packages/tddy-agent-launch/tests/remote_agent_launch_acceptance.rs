@@ -579,7 +579,10 @@ fn a_daemon() -> ADaemon {
     a_daemon_holding_two_provider_keys_and_a_variable_of_its_own();
     let dir = tempfile::tempdir().expect("a session directory");
     ADaemon {
-        manager: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+        manager: Arc::new(
+            CliSessionManager::new(tddy_fs_testing::disk_fs())
+                .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+        ),
         session_dir: std::fs::canonicalize(dir.path()).expect("the session directory resolves"),
         _session_dir: dir,
     }

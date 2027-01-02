@@ -347,7 +347,10 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         split_rooms: Arc::clone(&split_rooms) as Arc<dyn SplitRoomHosting>,
         reachable_sessions: Arc::clone(&rest_of_the_host) as Arc<dyn ReachableSessions>,
         workspace_jails: Arc::new(NoWorkspaceJails),
-        cli_manager: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+        cli_manager: Arc::new(
+            CliSessionManager::new(tddy_fs_testing::disk_fs())
+                .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+        ),
         agent_binary: Arc::new(|_| Ok("/bin/cat".to_string())),
         session_tokens: Some(tokens.clone()),
         coding_agents: Arc::new(

@@ -479,7 +479,8 @@ mod tests {
         // When the harness is started in tmux
         let _ = start_harness_in_tmux(
             &tddy_fs_testing::disk_fs(),
-            &CliSessionManager::new(tddy_fs_testing::disk_fs()),
+            &CliSessionManager::new(tddy_fs_testing::disk_fs())
+                .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
             launch,
         )
         .await;

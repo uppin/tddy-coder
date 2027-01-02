@@ -5,6 +5,7 @@ tddy_rust_crate(
     name = "tddy-session-lifecycle-contract",
     deps = [
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-pty/contract:tddy-pty-contract",
         "//packages/tddy-sandbox/contract:tddy-sandbox-contract",
         "//packages/tddy-stdio/contract:tddy-stdio-contract",
     ],

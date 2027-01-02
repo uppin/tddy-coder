@@ -6,6 +6,7 @@ tddy_rust_crate(
     name = "tddy-session-lifecycle-testing",
     testonly = True,
     deps = [
+        "//packages/tddy-pty/testing:tddy-pty-testing",
         "//packages/tddy-remote-shell/contract:tddy-remote-shell-contract",
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-session-lifecycle/contract:tddy-session-lifecycle-contract",

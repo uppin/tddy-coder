@@ -16,7 +16,7 @@ use tddy_spawn_api::api::user_terminals::UserTerminals;
 use tddy_task_api::api::{TaskId, Tasks};
 use tokio::sync::{broadcast, RwLock};
 
-use tddy_pty::PtyRegistry;
+use tddy_pty_api::api::{PtyRegistry, PtySpawner};
 
 /// Reserved terminal id for the original `claude` terminal of a session.
 ///
@@ -158,6 +158,9 @@ pub struct CliSessionManager {
     /// What opens terminals as other OS users, wired once at daemon startup: a supervised manager
     /// spawns cross-user PTYs through it instead of refusing with `CannotBecomeUser`.
     user_terminals: std::sync::RwLock<Option<Arc<dyn UserTerminals>>>,
+    /// What opens this manager's own terminals — [`Self::set_pty_spawner`]. A manager with none
+    /// refuses a spawn.
+    ptys: std::sync::RwLock<Option<Arc<dyn PtySpawner>>>,
 }
 
 /// The sessions the daemon is ending: [`CliSessionManager::mark_main_stopping`] inserts, the
@@ -202,7 +205,30 @@ impl CliSessionManager {
             main_launches: main_launch_claim::MainLaunches::default(),
             mains_stopping: Arc::new(RwLock::new(HashSet::new())),
             user_terminals: std::sync::RwLock::new(None),
+            ptys: std::sync::RwLock::new(None),
         }
+    }
+
+    /// Wire what opens this manager's terminals, before anything is spawned on it.
+    pub fn set_pty_spawner(&self, ptys: Arc<dyn PtySpawner>) {
+        if let Ok(mut slot) = self.ptys.write() {
+            *slot = Some(ptys);
+        }
+    }
+
+    /// [`Self::set_pty_spawner`], for a manager no session host is built over.
+    pub fn with_pty_spawner(self, ptys: Arc<dyn PtySpawner>) -> Self {
+        self.set_pty_spawner(ptys);
+        self
+    }
+
+    /// What opens this manager's terminals; a manager that was given nothing cannot spawn.
+    fn pty_spawner(&self) -> anyhow::Result<Arc<dyn PtySpawner>> {
+        self.ptys
+            .read()
+            .ok()
+            .and_then(|slot| slot.clone())
+            .ok_or_else(|| anyhow::anyhow!("no PTY spawner is installed in this session manager"))
     }
 
     /// Shared task source — PTY tools and fast tools use the same instance.
@@ -329,7 +355,8 @@ mod tests {
     #[tokio::test]
     #[cfg(unix)]
     async fn kill_all_terminates_registered_pty_processes() {
-        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
         let worktree = tempfile::tempdir().expect("temp dir");
 
         let handle = manager
@@ -359,7 +386,8 @@ mod tests {
     #[tokio::test]
     #[cfg(unix)]
     async fn kill_all_terminates_all_sessions() {
-        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
         let worktree = tempfile::tempdir().expect("temp dir");
         let mut pids = Vec::new();
 
@@ -395,7 +423,8 @@ mod tests {
     #[tokio::test]
     #[cfg(unix)]
     async fn kill_all_clears_the_registry() {
-        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
         let worktree = tempfile::tempdir().expect("temp dir");
 
         manager
@@ -439,7 +468,8 @@ mod tests {
     /// AC: No panic or error on a freshly constructed manager.
     #[tokio::test]
     async fn kill_all_is_safe_on_empty_manager() {
-        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
         manager.kill_all().await; // must not panic
     }
 
@@ -450,7 +480,8 @@ mod tests {
     #[cfg(unix)]
     async fn surfaces_the_underlying_reason_when_the_binary_cannot_be_spawned() {
         // Given
-        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
         let worktree = tempfile::tempdir().expect("temp dir");
 
         // When
@@ -481,7 +512,8 @@ mod tests {
     #[cfg(unix)]
     async fn fails_to_start_when_the_os_user_cannot_be_resolved() {
         // Given a manager and a session pinned to a user that does not exist on this host
-        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
         let worktree = tempfile::tempdir().expect("temp dir");
 
         // When starting the session as that unresolvable user
@@ -517,7 +549,8 @@ mod tests {
     #[cfg(unix)]
     async fn does_not_mask_a_spawn_failure_as_a_ready_timeout() {
         // Given
-        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
         let worktree = tempfile::tempdir().expect("temp dir");
 
         // When

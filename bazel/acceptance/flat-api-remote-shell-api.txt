@@ -9,10 +9,10 @@ test //packages/tddy-cli-sessions:nonhermetic-test-tmux_mouse
 test //packages/tddy-cli-sessions:nonhermetic-test-tmux_pane_start_and_kill
 test //packages/tddy-cli-sessions:nonhermetic-test-tmux_reattach
 test //packages/tddy-cli-sessions:tddy-cli-sessions-unit
-test //packages/tddy-cli-sessions:test-agent_end
-test //packages/tddy-cli-sessions:test-agent_env_allow_list
-test //packages/tddy-cli-sessions:test-capture_recorder
-test //packages/tddy-cli-sessions:test-exit_hook
+test //packages/tddy-cli-sessions/whole/wiring-tests:test-agent_end
+test //packages/tddy-cli-sessions/whole/wiring-tests:test-agent_env_allow_list
+test //packages/tddy-cli-sessions/whole/wiring-tests:test-capture_recorder
+test //packages/tddy-cli-sessions/whole/wiring-tests:test-exit_hook
 test //packages/tddy-cli-sessions:test-exposed_terminals
 test //packages/tddy-cli-sessions:test-fs_port
 test //packages/tddy-cli-sessions:test-pty_terminal_service_snapshot

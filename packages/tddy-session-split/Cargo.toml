@@ -66,6 +66,8 @@ tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 
 [dev-dependencies]
+# The PTY spawner a manager with no host is given.
+tddy-pty-testing = { path = "../tddy-pty/testing" }
 # The in-memory fake of the `Tasks` port `index_session_worktree.rs` hands the indexer.
 tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

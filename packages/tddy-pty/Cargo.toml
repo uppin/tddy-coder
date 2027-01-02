@@ -23,7 +23,6 @@ tddy-task = { path = "../tddy-task" }
 tddy-task-terminal = { path = "../tddy-task/terminal" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
 tddy-pty-contract = { path = "contract" }
-tddy-task-handle = { path = "../tddy-task/handle" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

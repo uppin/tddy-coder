@@ -7,5 +7,6 @@ description = "What a program assembles a session host over: the HostAssembly va
 
 [dependencies]
 tddy-git-exec-contract = { path = "../../tddy-git-exec/contract" }
+tddy-pty-contract = { path = "../../tddy-pty/contract" }
 tddy-sandbox-contract = { path = "../../tddy-sandbox/contract" }
 tddy-stdio-contract = { path = "../../tddy-stdio/contract" }

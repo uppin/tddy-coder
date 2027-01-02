@@ -83,6 +83,7 @@ tddy_rust_crate(
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-credentials/testing:tddy-credentials-testing",
+        "//packages/tddy-pty/testing:tddy-pty-testing",
     ],
     # `transcript_follower_acceptance` reads a fixture of `tddy-coding-agent-specs`.
     test_data = [

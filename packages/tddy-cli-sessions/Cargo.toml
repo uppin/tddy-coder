@@ -33,7 +33,10 @@ tddy-spawn = { path = "../tddy-spawn" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 # `TerminalExposure`: the port a PTY is served to remote participants through.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
+# The PTY interface has its Bazel form alone, so this manifest keeps the implementation crate.
 tddy-pty = { path = "../tddy-pty" }
+# The in-band resize codec of a terminal's input, a library part.
+tddy-pty-terminal = { path = "../tddy-pty/terminal" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 # The ProcessProbe process-table probes a shutdown signals through — the interface's, which Bazel
@@ -63,3 +66,5 @@ async-trait = "0.1"
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The reference emulator a room snapshot is rendered in.
 vt100 = "0.15"
+# The test's PTY spawner: a real pseudo-terminal, without the implementation.
+tddy-pty-testing = { path = "../tddy-pty/testing" }

@@ -9,4 +9,6 @@ pub struct HostAssembly {
     pub git: tddy_git_exec_contract::GitResolver,
     /// The framing of every socket and pipe the host serves RPC over.
     pub framing: tddy_stdio_contract::Framing,
+    /// What opens the terminals of the host's CLI sessions.
+    pub ptys: std::sync::Arc<dyn tddy_pty_contract::PtySpawner>,
 }

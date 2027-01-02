@@ -20,6 +20,7 @@ operator, 2026-12-19 (PR #1253 wrap); unclaimed
 | 2026-12-26 | 592 | **worse** by 1 (591 → 592): `#flat-deps` 12/15 (#1382), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 592 | unchanged (592 → 592): `#flat-deps` 14/15 (#1384) passed the `Fs` port through calls here and did not grow the file |
 | 2026-12-30 | 603 | smaller by 3 (606 → 603): `#flat-t4` 62 (#1613), the supervised spawn goes through the `UserTerminals` port. Still over; split stays deferred |
+| 2027-01-02 | 603 | unchanged (603 -> 603): `#flat-t4` 46b (#1687), the spawns go through the `PtySpawner` port |
 
 ## What the tool found
 

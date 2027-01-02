@@ -121,7 +121,8 @@ struct AttachedClient {
 }
 
 async fn a_client_attached_to(worktree: &Path, name: &str) -> AttachedClient {
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let user = this_os_user();
     let handle = manager
         .attach_main_to_tmux(SESSION_ID, worktree.to_path_buf(), &user, "agent-cli", name)

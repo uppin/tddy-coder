@@ -59,7 +59,10 @@ impl TerminalExposure for CapturingExposure {
 
 /// The session's room terminal, served over a real PTY running the TUI agent.
 async fn a_room_terminal(dir: &Path) -> (Arc<CliSessionManager>, Arc<dyn RpcService>) {
-    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
+    let manager = Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+    );
     manager
         .start_with_options(
             SESSION,
