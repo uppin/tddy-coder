@@ -148,6 +148,8 @@ members = [
     "packages/tddy-daemon-livekit/whole/wiring-tests",
     "packages/tddy-session-files",
     "packages/tddy-cli-sessions",
+    "packages/tddy-cli-sessions/whole/wiring-tests",
+    "packages/tddy-pty/testing",
     "packages/tddy-session-split",
     "packages/tddy-agent-launch",
     "packages/tddy-demo-vm-service",

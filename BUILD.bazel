@@ -244,6 +244,8 @@ filegroup(
         "//packages/tddy-session-files/whole/wiring-tests:tddy-session-files-whole-wiring-tests-cargo-files",
         "//packages/tddy-telegram-control/whole/wiring-tests:tddy-telegram-control-whole-wiring-tests-cargo-files",
         "//packages/tddy-session-split/whole/wiring-tests:tddy-session-split-whole-wiring-tests-cargo-files",
+        "//packages/tddy-cli-sessions/whole/wiring-tests:tddy-cli-sessions-whole-wiring-tests-cargo-files",
+        "//packages/tddy-pty/testing:tddy-pty-testing-cargo-files",
         "//packages/tddy-sandbox/contract:tddy-sandbox-contract-cargo-files",
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing-cargo-files",
         # Nested below `packages/tddy-desktop` and named unlike its path, so not one of `_ON_BAZEL`'s.
@@ -420,6 +422,8 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-session-files/api",
     "tddy-session-files/whole/wiring-tests",
     "tddy-session-split/whole/wiring-tests",
+    "tddy-cli-sessions/whole/wiring-tests",
+    "tddy-pty/testing",
     "tddy-index-daemon/whole",
     "tddy-desktop/src-tauri",
     "tddy-discovery/api",
