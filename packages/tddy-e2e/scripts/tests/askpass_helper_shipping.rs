@@ -102,7 +102,11 @@ fn the_test_runner_builds_the_helper_before_the_suites_that_spawn_it() {
     // The suites that spawn the helper live in packages that do not own it. `./test` builds no
     // binary of its own: each suite's Bazel target declares the helper in `test_bins`, so Bazel
     // builds it, fresh, before the suite runs.
-    for package in ["tddy-agent-launch", "tddy-daemon"] {
+    for package in [
+        "tddy-agent-launch",
+        "tddy-agent-launch/whole/wiring-tests",
+        "tddy-daemon",
+    ] {
         let build_file = the_script(&format!("packages/{package}/BUILD.bazel"));
         assert!(
             shell_code_lines(&build_file)

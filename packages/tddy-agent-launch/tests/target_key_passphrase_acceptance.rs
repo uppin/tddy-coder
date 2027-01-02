@@ -14,13 +14,13 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_host_service::askpass::{AskpassOutcome, Passphrase};
 use tddy_remote_shell::{
     ExecObserver, ExecOutput, ExecRequest, FileMode, InteractiveCommand, RemoteShell,
     RemoteShellError, ShellAddress, StreamedExec,
 };
 use tddy_rpc::Code;
 use tddy_ssh_key as key_loader;
+use tddy_ssh_key::{AskpassOutcome, Passphrase};
 
 use target_login_support::{a_target_login, ALoginShell, ATargetLogin, Passphrase as KeyPass};
 

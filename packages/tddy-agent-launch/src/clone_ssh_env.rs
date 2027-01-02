@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use tddy_host_service::ssh_agent::AgentSocketResolver;
+use tddy_host_service_api::api::agent_sockets::AgentSocketResolver;
 use tddy_spawn::clone_env::CloneSshEnv;
 
 /// Why a clone cannot be given its user's ssh-agent.

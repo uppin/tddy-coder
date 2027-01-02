@@ -1,0 +1,28 @@
+[package]
+name = "tddy-agent-launch-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-agent-launch that clone over a real sshd through the host service's askpass endpoint: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+pretty_assertions = { workspace = true }
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "process", "net"] }
+tddy-accounts-records = { path = "../../../tddy-accounts/records" }
+tddy-agent-launch = { path = "../.." }
+tddy-core = { path = "../../../tddy-core" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-host-service = { path = "../../../tddy-host-service" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+# Bazel builds against the :api alone; a Cargo manifest names no interface.
+tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-session-split = { path = "../../../tddy-session-split" }
+tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-ssh-key = { path = "../../../tddy-ssh-key" }
+tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

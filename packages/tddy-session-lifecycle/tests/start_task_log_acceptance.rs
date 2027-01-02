@@ -17,6 +17,7 @@ use std::time::Duration;
 use futures_util::{Stream, StreamExt};
 use pretty_assertions::assert_eq;
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_host_service::ssh_agent::AgentSocketResolver;
 use tddy_rpc::{Request, Status};
 use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
 use tddy_service_interface::proto::session::start_session_event::Event as StartEvent;
@@ -24,6 +25,7 @@ use tddy_service_interface::proto::session::{
     SessionService as SessionServiceTrait, StartSessionEvent, StartSessionRequest,
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
+use tddy_session_lifecycle::connection_service::service_util::set_agent_sockets;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_task_api::api::{Retention, TaskHandle, TaskStatus};
 use tddy_task_handle::task_log::LogLine;
@@ -109,8 +111,18 @@ fn a_daemon_with_a_project() -> ADaemon {
     )
 }
 
+/// An OS user with no ssh-agent: the lookup a daemon installs, which a clone over SSH asks.
+struct NoSshAgent;
+
+impl AgentSocketResolver for NoSshAgent {
+    fn socket_for(&self, _os_user: &str) -> Result<Option<PathBuf>, String> {
+        Ok(None)
+    }
+}
+
 /// A daemon whose project must first be cloned from `git_url`.
 fn a_daemon_cloning_from(git_url: &str) -> ADaemon {
+    set_agent_sockets(Arc::new(NoSshAgent));
     let sessions_hint = tempfile::tempdir().expect("a working-copy directory");
     let working_copy = sessions_hint.path().join(PROJECT);
     a_daemon_registering(

@@ -4,9 +4,9 @@
 test //tools/flat-dependencies:guard_test
 test //tools/flat-dependencies:lines_test
 test //packages/tddy-model-registry:test-provider_agent_acceptance
-test //packages/tddy-agent-launch:nonhermetic-test-agent_git_ssh_acceptance
-test //packages/tddy-agent-launch:nonhermetic-test-clone_askpass_acceptance
-test //packages/tddy-agent-launch:nonhermetic-test-local_own_session_ssh_key
+test //packages/tddy-agent-launch/whole/wiring-tests:nonhermetic-test-agent_git_ssh_acceptance
+test //packages/tddy-agent-launch/whole/wiring-tests:nonhermetic-test-clone_askpass_acceptance
+test //packages/tddy-agent-launch/whole/wiring-tests:nonhermetic-test-local_own_session_ssh_key
 test //packages/tddy-agent-launch:nonhermetic-test-remote_agent_launch_acceptance
 test //packages/tddy-agent-launch:nonhermetic-test-target_agent_tab_acceptance
 test //packages/tddy-agent-launch:nonhermetic-test-target_connection_key_acceptance
@@ -34,7 +34,7 @@ test //packages/tddy-session-lifecycle/whole/wiring-tests:test-peer_vault_unlock
 test //packages/tddy-agent-launch:test-per_user_agent_resolve
 test //packages/tddy-agent-launch:test-per_user_tab_jail_resolve
 test //packages/tddy-agent-launch:test-project_home_prompt_activity_guidance
-test //packages/tddy-agent-launch:test-real_git_interop
+test //packages/tddy-agent-launch/whole/wiring-tests:test-real_git_interop
 test //packages/tddy-agent-launch:test-remote_hook_follower_acceptance
 test //packages/tddy-agent-launch:test-remote_hook_log_tail_ends
 test //packages/tddy-agent-launch:test-remote_hooks_acceptance

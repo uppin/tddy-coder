@@ -18,7 +18,7 @@ inherent `HostServiceImpl::<name>_impl` (`pub(crate)`) and the trait method only
 | `service.rs` | 1 | `HostServiceImpl` — the struct, the state it reads, the stats intervals, and the `HostService` trait impl, whose methods are one-line delegators to inherent `*_impl` methods |
 | `service/` | 7 | the inherent `impl HostServiceImpl` blocks: `builders` (`new`, the `with_*` builders that inject each OS seam, the accessors, `cached_tooling`), `peer_forwards` (RPC-activity recording, eligible instances, addressed-daemon routing and the peer relays), `listings` (`list_eligible_daemons_impl`, `list_known_hosts_impl`, `get_host_tooling_impl`), `prompts` (`stream_host_prompts_impl`, `answer_host_prompt_impl`), `host_keys` (`add_host_key_impl` and its three steps, `list_host_key_candidates_impl`, `list_ssh_config_hosts_impl`), `stats_stream` (`stream_host_stats_impl`), `derived_hosts` (`list_derived_hosts_impl`) |
 | `stream.rs` | 1 | `MpscHostPromptStream`, `MpscHostStatsStream` — the two server-streaming adapters |
-| the registry | `host_registry`, `multi_host`, `host_session_service` | which machines exist, and which project lives on which |
+| the registry | `host_registry`, `multi_host` | which machines exist, and which project lives on which |
 | routing | `peer_routing` | `PeerRouting` — which daemon serves an addressed request ([below](#peerrouting--which-daemon-serves-an-addressed-request)) |
 | the probes | `host_tooling`, `host_stats`, `remote_desktop_probe`, `host_desktop_targets` | what a host has, how busy it is, and whether a desktop on it can be reached |
 | the prompt channel | `host_prompts`, `host_prompt_stream`, `host_messages` | the daemon-asks-the-operator mechanism and its wire mapping |
@@ -406,7 +406,7 @@ The suites travelled with the code they exercise:
 - [host-registry.md](./host-registry.md) — the durable record, and the routing-id/durable-id split
 - [host-tooling-probe.md](./host-tooling-probe.md) — the capability probe and its outcomes
 - [host-add-key.md](./host-add-key.md) — the encrypted prompt channel end to end
-- [host-session-service.md](./host-session-service.md) — the per-OS-user socket a tool session's `github_token` and `spawn_conversation` requests reach
+- [host-session-service.md](../../tddy-agent-launch/docs/host-session-service.md), in `tddy-agent-launch`, — the per-OS-user socket a tool session's `github_token` and `spawn_conversation` requests reach
 - Sibling service: [`tddy-worktree-service`](../../tddy-worktree-service/docs/worktree-service.md)
 - What stayed: [connection-service.md](../../tddy-daemon/docs/connection-service.md)
 - Feature: [docs/ft/web/hosts-screen.md](../../../docs/ft/web/hosts-screen.md)

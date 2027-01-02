@@ -137,7 +137,7 @@ impl crate::launch_ports::LaunchSessions {
         // without this machine (`#target-key` 1/3) — before anything is re-wired. A resume may
         // always ask its caller for the key's passphrase and load it into the target's agent
         // (`#key-unlock` 1/7); with no askpass endpoint it fails fast.
-        let prompting = match self.askpass.as_deref() {
+        let prompting = match self.askpass.as_ref().map(|askers| askers.key.as_ref()) {
             Some(endpoint) if !caller.trim().is_empty() => {
                 tddy_ssh_key::KeyPrompting::AskOperator {
                     operator: &caller,

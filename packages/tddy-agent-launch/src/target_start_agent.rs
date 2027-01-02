@@ -15,10 +15,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_host_service::ssh_agent::AgentSocketResolver;
+use tddy_host_service_api::api::agent_sockets::AgentSocketResolver;
 use tddy_remote_shell::{ExecRequest, RemoteShell};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionRequest;
+use tddy_session_split::service_util::InstalledAgentSockets;
 
 use crate::harness_from_spec::{resolve_session_agent_for_user, CliSessionAgent, CliSessionType};
 use crate::launch_ports::LaunchSessions;
@@ -345,9 +346,9 @@ impl LaunchSessions {
         progress: &'a tddy_session_files_api::api::attachment_progress::AttachmentProgressSink,
         bounds: crate::start_key_unlock::StartBounds<'a>,
     ) -> Option<crate::start_key_unlock::StartKeyAsker<'a>> {
-        self.askpass.as_deref().map(|endpoint| {
+        self.askpass.as_ref().map(|askers| {
             crate::start_key_unlock::StartKeyAsker::new(
-                endpoint,
+                askers.key.as_ref(),
                 progress,
                 bounds.cancel,
                 bounds.expires_at,
@@ -380,17 +381,14 @@ impl LaunchSessions {
         // Where the OS user's agent is. "Looked, found none" is not a refusal here: a key without
         // a passphrase needs no agent, and a locked one is refused by the settle, naming the
         // missing agent. A lookup that could not be made is the daemon's own fault, and is.
-        let agent_socket =
-            match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(self.fs.clone())
-                .socket_for(os_user)
-            {
-                Ok(socket) => socket,
-                Err(reason) => {
-                    return Err(Status::unavailable(format!(
-                        "the daemon could not look for {os_user}'s ssh-agent: {reason}"
-                    )));
-                }
-            };
+        let agent_socket = match InstalledAgentSockets.socket_for(os_user) {
+            Ok(socket) => socket,
+            Err(reason) => {
+                return Err(Status::unavailable(format!(
+                    "the daemon could not look for {os_user}'s ssh-agent: {reason}"
+                )));
+            }
+        };
         let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(
             os_user.to_string(),
             self.spawn_backend.clone(),

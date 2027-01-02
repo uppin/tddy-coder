@@ -252,8 +252,11 @@ spawn is not interrupted), `undo_a_cancelled_start` deletes the session it creat
 (`START_CANCELLED`). If that delete fails, it ends `INTERNAL` naming the session. The task's status is
 `Cancelled` for a `CANCELLED` end, `Failed` for any other error, `Completed` otherwise.
 
-`LaunchSessions.askpass` is the daemon's one `AskpassEndpoint` (`None` on a host the daemon runtime did not
-build, whose SSH clones are given no helper). Behaviour:
+`LaunchSessions.askpass` is `OperatorAskers`: the daemon's one askpass endpoint by its two ports, the SSH key's
+`OperatorPassphrase` and the credential vault's `VaultPassphraseAsker` (`None` on a host the daemon runtime did
+not build, whose SSH clones are given no helper). Where an OS user's ssh-agent is, a clone and a target start
+ask `tddy-session-split`'s `InstalledAgentSockets`, which `tddy-daemon` installs; with none installed, a start
+that needs it is refused saying so. Behaviour:
 [cloning over SSH](../../../docs/ft/daemon/clone-ssh-passphrase.md); the endpoint:
 [clone askpass](../../tddy-host-service/docs/clone-askpass.md).
 
@@ -351,8 +354,9 @@ Coverage: `tddy-session-lifecycle`'s `sandboxed_claude_launch_baseline` and
 - `ProjectGithub::{Vault(&[AccountAssignment]), LocalGh { os_user, git_url }}` names the source.
   `SessionAccountAccess::project_session_identity` resolves it; `session_identity_in` picks the source
   (the session's recorded `github-source.yaml`, else the row's `local_gh`) and resolves it.
-- `SessionAccountAccess::with_github_cli(GithubCli)` injects the `gh` the Local gh resolution asks;
-  the default is `GithubCli::on_spawn_child_path(fs)` over `DiskFs`.
+- `SessionAccountAccess::with_github_cli(impl HostGithubCli)` gives the `gh` the Local gh resolution asks
+  (the port is `tddy-host-service/api`'s). There is no default: with none given, a Local gh session gets its
+  source and no commit identity, and says why in a warning.
 - `SessionAccountAccess::acting_identity` is the paired resolution for commits and pushes; a record
   with no provider identifiers has them derived (`GET /user` with the account's token, asked through
   the `AccountIdentityProbe` the host gives with `with_user_probe` or `with_host_user_probe`; an
@@ -583,6 +587,7 @@ forwards a start with `tddy_daemon_kernel::peer_calls`, and measures a checkout 
 | `managed_launch.rs`, `worktree_source.rs` | `ManagedLaunch`, `prepare_managed_workflow_inner`; `WorktreeSource` and `refuse_a_home_checkout_path` — the refusal a start that names a project's home area (`<repo>/.worktrees/<project>/homes/<session_id>`, or the legacy shared `<project>/home`) as its `repo_path` is answered with, naming the home's session: a session is never placed in another session's home |
 | `conversation_worktree_op.rs`, `family_proto_bridge.rs` | the conversation-worktree operation a jail relays; the family proto bridge |
 | `session_acting_identity.rs` | `SessionAccountAccess::session_identity`, `SessionIdentity`, `SessionGithubCredential` (pinned to the start's outcome) and `project_github_token`; see [session identity](../../tddy-session-lifecycle/docs/session-identity.md). `session_acting_identity/local_gh.rs` holds a Local gh session's credential handling |
+| `host_session_service.rs` | `HostSessionService`, its registry and the session probe: the JSON service behind the host-session socket; see [host-session service](./host-session-service.md) |
 | `host_session_socket.rs` | `HostSessionSockets`: the registry and session probe of the host-session service, built with `new(framing, fs)`: the wiring passes in the stdio framing and the filesystem port. On a server daemon `serve_on(agent_tool_sockets)` serves it on each OS user's one daemon socket, registered as a `UserScopedService` (`HostSessionUserService`), and `ensure_bound` answers that socket's path; an embedded host binds its own `<data dir>/run/<user>/host.sock` through `tddy_daemon_kernel::owner_socket::bind_owner_only_on` (`OwnerSocketKind::HOST_SESSION`). The supervisor hands a daemon only its `user.<os user>` sockets, so there is no inherited host-session socket to adopt |
 | (agent-tool socket) | not here: `LaunchSessions.agent_tool_sockets` is `tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets`. `LaunchSessions::agent_tool_socket_of(os_user)` (`cli_agent_steps.rs`) resolves the session user's daemon socket (`<data dir>/run/<user>/daemon.sock`, or the one `tddy-supervisor` handed over) with `ensure_bound` **before anything is cut**, mapping a refusal to `FAILED_PRECONDITION`; every CLI start and resume (`cli_branch_starts.rs`, `opencode_cli_spawn.rs` via `CliSessionStart.agent_tool_socket`, `resumed_session_wiring`) passes the path down to the hooks, the notify pairs and the project-home main's `TDDY_REMOTE_DAEMON_SOCKET` (`project_home_launch.rs`). `hooks_report_over_the_agent_tool_socket(spec)` probes the spec's adapter alone |
 

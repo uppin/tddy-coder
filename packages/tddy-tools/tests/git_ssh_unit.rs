@@ -2,7 +2,7 @@
 //! back (`#key-unlock` 4/7).
 //!
 //! The wrapper as git runs it is `tddy-tools-cli/tests/git_ssh_cli.rs`; the session host's answer
-//! is `tddy-agent-launch/tests/agent_git_ssh_acceptance.rs`.
+//! is `tddy-agent-launch/whole/wiring-tests/tests/agent_git_ssh_acceptance.rs`.
 
 use pretty_assertions::assert_eq;
 use tddy_ssh_key_api::api::SshDestination;

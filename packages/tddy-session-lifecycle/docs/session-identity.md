@@ -71,7 +71,7 @@ resume, in this order:
 A recorded source that cannot be read resolves nothing, logged; the session does not silently take
 the row's source instead. `LaunchHost::session_identity` implements this through
 `SessionAccountAccess::session_identity_in`, and `DaemonSessionHost::with_github_cli(GithubCli)`
-injects the `gh` it asks (production resolves `gh` on the spawned child's `PATH` per call, so one
+injects the `gh` it asks, through `SessionAccountAccess::with_github_cli` (production resolves `gh` on the spawned child's `PATH` per call, so one
 installed after the daemon started is found).
 
 ### Local gh
@@ -167,7 +167,7 @@ since an agent already runs as that user. A hostile process of the same OS user 
 against.
 
 **Registry.** `HostSessionSockets` holds the `HostSessionRegistry`
-([host-session-service](../../tddy-host-service/docs/host-session-service.md)) and a map of per-user
+([host-session-service](../../tddy-agent-launch/docs/host-session-service.md)) and a map of per-user
 servers; `ensure_bound` reuses a server whose task is alive and whose socket file is still the inode it
 bound, and otherwise stops it and binds again. A session registers at start and again at resume
 (replacing the entry with the refreshed assignments and token) and is unregistered at

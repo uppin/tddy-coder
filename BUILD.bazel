@@ -47,6 +47,7 @@ filegroup(
         ".config/livekit-server.image",
         # The suites that spawn `tddy-askpass` declare it there (`askpass_helper_shipping`).
         "//packages/tddy-agent-launch:BUILD.bazel",
+        "//packages/tddy-agent-launch/whole/wiring-tests:BUILD.bazel",
         "//packages/tddy-daemon:BUILD.bazel",
         "//packages/tddy-daemon-rpc:BUILD.bazel",
     ],
@@ -277,6 +278,7 @@ filegroup(
         "//packages/tddy-projects/whole/wiring-tests:tddy-projects-whole-wiring-tests-cargo-files",
         "//packages/tddy-projects/contract:tddy-projects-contract-cargo-files",
         "//packages/tddy-host-service/whole/wiring-tests:tddy-host-service-whole-wiring-tests-cargo-files",
+        "//packages/tddy-agent-launch/whole/wiring-tests:tddy-agent-launch-whole-wiring-tests-cargo-files",
         "//packages/tddy-github/session-token:tddy-github-session-token-cargo-files",
         "//packages/tddy-fs/contract:tddy-fs-contract-cargo-files",
         "//packages/tddy-fs/mem:tddy-fs-mem-cargo-files",
@@ -440,6 +442,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-git/contract",
     "tddy-projects/whole/wiring-tests",
     "tddy-host-service/whole/wiring-tests",
+    "tddy-agent-launch/whole/wiring-tests",
     "tddy-git-exec/contract",
     "tddy-fs/contract",
     "tddy-log/config",

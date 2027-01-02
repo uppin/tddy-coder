@@ -17,8 +17,8 @@ use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::os::unix::net::UnixListener;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_agent_launch::host_session_service::RegisteredSession;
 use tddy_core::toolcall::{GithubCredentialHandler, GITHUB_TOKEN_METHOD, HOST_SESSION_SERVICE};
-use tddy_host_service::host_session_service::RegisteredSession;
 use tddy_rpc::bridge::{RpcResult, RpcService};
 use tddy_rpc::{RpcMessage, Status};
 

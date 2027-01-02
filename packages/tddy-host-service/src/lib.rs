@@ -24,7 +24,6 @@ pub mod host_private_key;
 pub mod host_prompt_stream;
 pub mod host_prompts;
 pub mod host_registry;
-pub mod host_session_service;
 pub mod host_stats;
 pub mod host_tooling;
 pub mod host_tooling_cache;

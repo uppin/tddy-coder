@@ -18,11 +18,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_core::toolcall::{SshKeyHandler, SshKeyRequest, SshKeyResponse};
-use tddy_host_service::ssh_agent::AgentSocketResolver;
+use tddy_host_service_api::api::agent_sockets::AgentSocketResolver;
 use tddy_remote_shell::RemoteShell;
 use tddy_session_activity_api::api::own_session_ssh_keys::{
     OwnSessionSshKeys, SharedOwnSessionSshKeys,
 };
+use tddy_session_split::service_util::InstalledAgentSockets;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_ssh_key::{
     settle_key_for_ssh_host, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal,
@@ -210,14 +211,12 @@ impl OwnSessionSshKeys for TargetSessionsSshKeys {
                 tddy_data_dir: self.launch.tddy_data_dir.clone(),
                 tab_target_shell: self.launch.tab_target_shell(),
                 spawn_backend: self.launch.spawn_backend.clone(),
-                agent_sockets: Arc::new(tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
-                    self.launch.fs.clone(),
-                )),
+                agent_sockets: Arc::new(InstalledAgentSockets),
                 asker: self
                     .launch
                     .askpass
-                    .clone()
-                    .map(|endpoint| endpoint as Arc<dyn OperatorPassphrase>),
+                    .as_ref()
+                    .map(|askers| askers.key.clone()),
                 daemon_host_loading: self.launch.the_daemon_host_key_loading(),
                 target_loading: self.launch.the_target_key_loading(),
             },

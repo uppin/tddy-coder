@@ -14,9 +14,9 @@ use pretty_assertions::assert_eq;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_core::SessionTarget;
 use tddy_credentials_api::api::SecretString;
-use tddy_host_service::coder_derived_hosts::CoderAccountRef;
-use tddy_host_service::coder_workspaces::{CoderCredentialSource, CoderCredentials};
-use tddy_host_service::test_util::{a_coder_vault_of, ACoderVault};
+use tddy_host_service_api::api::coder_workspaces::{
+    CoderCredentialError, CoderCredentialSource, CoderCredentials,
+};
 use tddy_remote_shell::ShellAddress;
 use tddy_rpc::Code;
 
@@ -71,14 +71,38 @@ impl ADaemon {
     }
 }
 
-fn the_owners_open_vault() -> ACoderVault {
-    a_coder_vault_of(OWNER).holding(
-        CoderAccountRef::new(ADAS_ACCOUNT, "work"),
-        CoderCredentials::new(
+/// The vault of the session's owner, holding Ada's Coder account, open or locked.
+struct ACoderVault {
+    locked: bool,
+}
+
+impl ACoderVault {
+    fn locked(self) -> Self {
+        Self { locked: true }
+    }
+}
+
+impl CoderCredentialSource for ACoderVault {
+    fn credentials_for(
+        &self,
+        subject: &str,
+        account_id: &str,
+    ) -> Result<CoderCredentials, CoderCredentialError> {
+        if subject == OWNER && self.locked {
+            return Err(CoderCredentialError::VaultLocked);
+        }
+        if subject != OWNER || account_id != ADAS_ACCOUNT {
+            return Err(CoderCredentialError::NoSuchAccount(account_id.to_string()));
+        }
+        Ok(CoderCredentials::new(
             "https://coder.example.com",
             SecretString::new("adas-coder-session-token"),
-        ),
-    )
+        ))
+    }
+}
+
+fn the_owners_open_vault() -> ACoderVault {
+    ACoderVault { locked: false }
 }
 
 fn adas_devbox() -> SessionTarget {

@@ -12381,6 +12381,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-agent-launch-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "pretty_assertions",
+ "tddy-accounts-records",
+ "tddy-agent-launch",
+ "tddy-core",
+ "tddy-fs-testing",
+ "tddy-host-service",
+ "tddy-rpc",
+ "tddy-session-activity",
+ "tddy-session-split",
+ "tddy-spawn",
+ "tddy-ssh-key",
+ "tddy-stdio-testing",
+ "tddy-testing-commons",
+ "tddy-workspace-bins",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-agent-skills"
 version = "0.1.0"
 dependencies = [
@@ -14331,7 +14354,6 @@ dependencies = [
  "tddy-task-contract",
  "tddy-task-idle",
  "tddy-testing-commons",
- "tddy-toolcall",
  "tempfile",
  "tokio",
  "tokio-stream",

@@ -54,7 +54,7 @@ pub(crate) async fn resolve(
     sessions_base: &Path,
     tddy_data_dir: &Path,
     fs: Arc<dyn tddy_fs_contract::Fs>,
-    coder_credentials: &dyn tddy_host_service::coder_workspaces::CoderCredentialSource,
+    coder_credentials: &dyn tddy_host_service_api::api::coder_workspaces::CoderCredentialSource,
     progress: &AttachmentProgressSink,
     worktree_budget: Duration,
     worktree_cut: Option<Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
