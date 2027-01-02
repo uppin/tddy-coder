@@ -15,6 +15,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
 use tddy_coding_agent_specs_files::terminal_keys::named_key_bytes;
+use tddy_tool_engine_api::api::typing::TypingTerminal;
 
 /// Start and end of a bracketed paste, as a terminal that enabled mode 2004 expects them.
 const PASTE_START: &[u8] = b"\x1b[200~";
@@ -121,16 +122,6 @@ pub fn encode_typing(
         text: text.to_vec(),
         keys: keys.to_vec(),
     })
-}
-
-/// The terminal [`type_into`] types into: where its output stands, and a writer to its input.
-#[async_trait::async_trait]
-pub trait TypingTerminal: Send + Sync {
-    /// The terminal's output sequence point (`TextGrid::offset`): it moves whenever the
-    /// application writes to its screen.
-    async fn output_offset(&self) -> Result<u64, String>;
-    /// Write `bytes` to the terminal's input as one write.
-    async fn write(&self, bytes: Vec<u8>) -> Result<(), String>;
 }
 
 /// How long [`type_into`] waits for the application to echo the text before it presses the keys.

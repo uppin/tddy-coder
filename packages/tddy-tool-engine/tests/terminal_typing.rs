@@ -23,8 +23,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_tool_engine::terminal_keys::{
-    encode_keys, encode_typing, type_into, EchoWait, Typed, TypingError, TypingTerminal,
+    encode_keys, encode_typing, type_into, EchoWait, Typed, TypingError,
 };
+use tddy_tool_engine_api::api::typing::TypingTerminal;
 
 /// How often the fake TUI reads its input: everything written in between is one read.
 const READ_EVERY: Duration = Duration::from_millis(20);

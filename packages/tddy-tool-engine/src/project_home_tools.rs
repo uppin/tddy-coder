@@ -37,180 +37,45 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
-use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
-use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
-use tddy_worktree_service_rules::session_git_ops::PushIdentity;
-use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget, TargetRecord};
+use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
 
 use crate::project_home_answer_tools::{ANSWER_SESSION_PERMISSION, ANSWER_SESSION_QUESTION};
 use crate::project_home_disk_refresh::{refresh_worktree_disk_usage, REFRESH_WORKTREE_DISK_USAGE};
-use crate::project_home_git_tools::{execute_project_home_git_tool, is_project_home_git_tool};
+use crate::project_home_git_tools::execute_project_home_git_tool;
 use crate::project_home_inbox_tools::{READ_PROJECT_NOTIFICATIONS, WAIT_PROJECT_NOTIFICATIONS};
 use crate::project_home_terminal_tools::{
     CLAIM_SESSION_TERMINAL, READ_SESSION_TERMINAL, RELEASE_SESSION_TERMINAL, SEND_SESSION_KEYS,
 };
 use crate::project_home_terminate::{terminate_session, TERMINATE_SESSION};
 use crate::project_home_worktree_tools::{
-    run_get_worktree, run_list_worktrees, WorktreeEntry, GET_WORKTREE, LIST_WORKTREES,
+    run_get_worktree, run_list_worktrees, GET_WORKTREE, LIST_WORKTREES,
 };
 use crate::session_follow::{
-    run_session_follow_tool, SessionActivity, ToolCallBodies, TranscriptItem,
-    READ_SESSION_ACTIVITY, READ_SESSION_TRANSCRIPT,
+    run_session_follow_tool, READ_SESSION_ACTIVITY, READ_SESSION_TRANSCRIPT,
 };
-use crate::start_options::{StartOptions, StartOptionsQuery, DESCRIBE_SESSION_START_OPTIONS};
+use crate::start_options::DESCRIBE_SESSION_START_OPTIONS;
 use crate::ToolOutcome;
-use tddy_tool_engine_api::api::start_ledger::{
-    StartHandle, StartLedgerRecord, CANCEL_SESSION_START, GET_SESSION_START,
-};
-use tddy_tool_engine_api::api::start_session_args::{StartSessionArgs, START_SESSION};
+use tddy_tool_engine_api::api::start_options::StartOptionsQuery;
+use tddy_tool_engine_api::api::start_session_args::StartSessionArgs;
+use tddy_tool_engine_session_tools::tool_rules::is_project_home_git_tool;
 
-pub const LIST_PROJECT_SESSIONS: &str = "ListProjectSessions";
-pub const READ_SESSION_WORKTREE: &str = "ReadSessionWorktree";
-pub const DIFF_SESSION_WORKTREE: &str = "DiffSessionWorktree";
+pub(crate) use tddy_tool_engine_session_tools::tool_names::{
+    CANCEL_SESSION_START, DIFF_SESSION_WORKTREE, GET_SESSION_START, LIST_PROJECT_SESSIONS,
+    READ_SESSION_WORKTREE, START_SESSION,
+};
 
 pub use crate::project_home_catalogue::{
-    is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, is_project_home_tool,
     project_home_offered_catalog, session_offered_catalog, session_offered_catalog_for,
 };
 
-pub use crate::project_home_listing::{ListProjectSessionsResult, ListedSession, UnreachableHost};
-
 pub(crate) use crate::project_home_target_host::target_host_property;
-pub use crate::project_home_target_host::{
-    is_project_home_target_tool, is_worktree_target_tool, retarget_args,
+pub(crate) use tddy_tool_engine_api::api::project_home::{
+    ListProjectSessionsResult, ProjectHomePort,
 };
 pub(crate) use tddy_tool_engine_session_tools::target_host::TARGET_DAEMON_INSTANCE_ID;
-
-/// What the tools need from the daemon.
-///
-/// Async because the daemon's answers read the session store and start a session on disk. The
-/// target records are every session of every project: the resolver, not the port, decides which
-/// project a target may be in.
-#[async_trait]
-pub trait ProjectHomePort: Send + Sync {
-    /// The git this daemon runs, which the diff and the branch operations of these tools spawn.
-    fn git_program(&self) -> anyhow::Result<GitProgram>;
-
-    /// The git-gated reads of a worktree, which `ReadSessionWorktree` lists and reads through.
-    fn worktree_files(&self) -> anyhow::Result<Arc<dyn WorktreeFiles>>;
-
-    /// Every session of `project_id` on this daemon except `home_session_id`.
-    async fn list_sessions(
-        &self,
-        project_id: &str,
-        home_session_id: &str,
-    ) -> anyhow::Result<Vec<ListedSession>>;
-
-    /// The sessions of `project_id` on every other eligible host, each asked for its own, and the
-    /// hosts that did not answer. Empty when the call is not this daemon's to fan out — one that
-    /// arrived from a peer — so a listing never recurses.
-    async fn list_peer_sessions(
-        &self,
-        project_id: &str,
-        home_session_id: &str,
-    ) -> ListProjectSessionsResult;
-
-    /// Begin the session `args` ask for in `project_id`, on the host they name, with
-    /// `home_session_id` as its orchestrator. Answers at once with the start's handle; the session
-    /// is the start's outcome, read with [`Self::get_session_start`].
-    async fn start_session(
-        &self,
-        project_id: &str,
-        home_session_id: &str,
-        args: StartSessionArgs,
-    ) -> anyhow::Result<StartHandle>;
-
-    /// The record of `start_id`, a start `home_session_id` asked for.
-    async fn get_session_start(
-        &self,
-        home_session_id: &str,
-        start_id: &str,
-    ) -> anyhow::Result<StartLedgerRecord>;
-
-    /// Ask the host running `start_id` to stop it; it reads cancelled once it has stopped.
-    async fn cancel_session_start(
-        &self,
-        home_session_id: &str,
-        start_id: &str,
-    ) -> anyhow::Result<()>;
-
-    /// Every session on this daemon, as [`tddy_worktree_service_rules::session_target`] resolves them.
-    async fn target_records(&self) -> anyhow::Result<Vec<TargetRecord>>;
-
-    /// The standing role `session_id` holds on this daemon: `None` for a session that holds none
-    /// or is not here. A worktree-writing tool refuses a target holding an orchestrator role,
-    /// whose worktree is the project's shared home worktree. A port that reads no roles (a test
-    /// double over records) reports none.
-    async fn session_role_of(&self, _session_id: &str) -> anyhow::Result<Option<String>> {
-        Ok(None)
-    }
-
-    /// The git environment `target`'s own commits and pushes run under, from its project's
-    /// identity (`#project-home` 7/7). Empty when that identity does not resolve.
-    async fn push_identity(&self, target: &SessionTarget) -> anyhow::Result<PushIdentity>;
-
-    /// Run `op` on `target` under `identity` (`#project-home` 7/7).
-    async fn run_git_op(
-        &self,
-        target: SessionTarget,
-        op: tddy_worktree_service_rules::session_git_ops::GitOp,
-        identity: PushIdentity,
-    ) -> Result<
-        tddy_worktree_service_rules::session_git_ops::GitOpOutcome,
-        tddy_worktree_service_rules::session_git_ops::GitOpError,
-    >;
-
-    /// Every worktree of `project_id` on this host, as the Worktrees screen's snapshot has them
-    /// (`#start-parity` 3/9).
-    async fn list_worktrees(&self, project_id: &str) -> anyhow::Result<Vec<WorktreeEntry>>;
-
-    /// Every call `target` has made and the question it waits on (`#start-parity` 6/9).
-    async fn session_activity(&self, target: &SessionTarget) -> anyhow::Result<SessionActivity>;
-
-    /// `target`'s transcript as the Activities view reads it, oldest first, tool bodies stripped;
-    /// an item's index is its `seq`.
-    async fn session_transcript(
-        &self,
-        target: &SessionTarget,
-    ) -> anyhow::Result<Vec<TranscriptItem>>;
-
-    /// One tool call's whole input and output, or `None` for an id the session never made.
-    async fn session_tool_call(
-        &self,
-        target: &SessionTarget,
-        tool_call_id: &str,
-    ) -> anyhow::Result<Option<ToolCallBodies>>;
-
-    /// The per-host choices behind `StartSession`'s arguments, as `query` narrows them, for
-    /// `project_id`'s stack and branch pickers (`#start-parity` 5/9).
-    async fn start_options(
-        &self,
-        project_id: &str,
-        query: StartOptionsQuery,
-    ) -> anyhow::Result<StartOptions>;
-
-    /// Stop `target`'s agent as the web UI's Terminate does — SIGTERM, then SIGKILL after the
-    /// stop grace — and answer once it is gone, with the termination task and how the agent
-    /// ended (`#hard-stop` 1/5). An agent that had already ended answers `AlreadyGone`, which
-    /// the tool reports as its "no running agent" error (`#start-parity` 7/9).
-    async fn terminate_session(
-        &self,
-        target: &SessionTarget,
-    ) -> anyhow::Result<crate::project_home_terminate::TerminationAnswer>;
-
-    /// Queue a size walk for the worktree at `path` of `project_id`, or for every worktree of it
-    /// when `path` is `None`, as the Worktrees screen's Refresh does; how many were queued
-    /// (`#start-parity` 8/9). A `path` not in the worktree list is an error naming it.
-    async fn refresh_worktree_disk_usage(
-        &self,
-        project_id: &str,
-        path: Option<&str>,
-    ) -> anyhow::Result<crate::project_home_disk_refresh::RefreshQueued>;
-}
 
 pub use crate::project_home_catalogue::project_home_tool_defs;
 pub(crate) use crate::project_home_catalogue::tool_def;

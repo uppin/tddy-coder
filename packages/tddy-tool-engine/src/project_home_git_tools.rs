@@ -27,27 +27,10 @@ use crate::project_home_tools::{target_host_property, ProjectHomePort, TARGET_DA
 use crate::ToolOutcome;
 use tddy_tool_engine_contract::ToolDef;
 
-pub const COMMIT_SESSION_WORKTREE: &str = "CommitSessionWorktree";
-pub const PUSH_SESSION_BRANCH: &str = "PushSessionBranch";
-pub const REBASE_SESSION_BRANCH: &str = "RebaseSessionBranch";
-pub const STASH_SESSION_WORKTREE: &str = "StashSessionWorktree";
-pub const RESET_SESSION_WORKTREE: &str = "ResetSessionWorktree";
-pub const CHECKOUT_SESSION_WORKTREE: &str = "CheckoutSessionWorktree";
-pub const CLEAN_SESSION_WORKTREE: &str = "CleanSessionWorktree";
-
-/// Whether `name` is one of the seven project-home git tools.
-pub fn is_project_home_git_tool(name: &str) -> bool {
-    matches!(
-        name,
-        COMMIT_SESSION_WORKTREE
-            | PUSH_SESSION_BRANCH
-            | REBASE_SESSION_BRANCH
-            | STASH_SESSION_WORKTREE
-            | RESET_SESSION_WORKTREE
-            | CHECKOUT_SESSION_WORKTREE
-            | CLEAN_SESSION_WORKTREE
-    )
-}
+pub(crate) use tddy_tool_engine_session_tools::tool_names::{
+    CHECKOUT_SESSION_WORKTREE, CLEAN_SESSION_WORKTREE, COMMIT_SESSION_WORKTREE,
+    PUSH_SESSION_BRANCH, REBASE_SESSION_BRANCH, RESET_SESSION_WORKTREE, STASH_SESSION_WORKTREE,
+};
 
 /// The seven git tools' definitions, as advertised to a project-home session.
 pub fn project_home_git_tool_defs() -> Vec<ToolDef> {

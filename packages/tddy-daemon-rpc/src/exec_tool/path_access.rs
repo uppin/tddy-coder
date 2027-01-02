@@ -24,7 +24,7 @@ use tddy_session_activity_rules::path_access::{
     PathAccessOutcome, PendingPathAccess, PATH_ACCESS_QUESTION_KIND, PATH_ACCESS_WAIT,
 };
 use tddy_session_activity_rules::path_grants::{mode_name, PathGrantMode};
-use tddy_tool_engine::reach::ReadReach;
+use tddy_tool_engine_api::api::reach::{SessionReach, SessionReaches};
 use tddy_tool_engine_session_tools::path_access_tools::REQUEST_PATH_ACCESS_TOOL;
 use tddy_tool_engine_session_tools::path_access_tools::{
     execute_path_access_tool, PathAccessAnswer, PathAccessPort, RequestPathAccessArgs,
@@ -45,7 +45,9 @@ pub(super) struct DaemonPathAccess {
     os_user: String,
     sessions_base: PathBuf,
     /// The caller's read reach, built for this call.
-    reach: ReadReach,
+    reach: Arc<dyn SessionReach>,
+    /// Builds the reach a write grant is judged by.
+    reaches: Arc<dyn SessionReaches>,
     /// The git-gated reads of the other worktrees in `reach`.
     files: Option<Arc<dyn WorktreeFiles>>,
     requests: Arc<dyn PathAccess>,
@@ -76,7 +78,7 @@ fn grant_mode(access: RequestedAccess) -> PathGrantMode {
 
 /// Whether `path` is readable through `reach`: inside it, and listed by git where a worktree hides
 /// what git does not list.
-fn readable(reach: &ReadReach, files: Option<&dyn WorktreeFiles>, path: &str) -> bool {
+fn readable(reach: &dyn SessionReach, files: Option<&dyn WorktreeFiles>, path: &str) -> bool {
     reach
         .resolve(path)
         .and_then(|resolved| reach.check_listed(files, &resolved))
@@ -136,7 +138,8 @@ impl PathAccessPort for DaemonPathAccess {
         mode: RequestedAccess,
     ) -> Result<Vec<String>, String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
-        let reach = self.reach.clone();
+        let reach = Arc::clone(&self.reach);
+        let reaches = Arc::clone(&self.reaches);
         let files = self.files.clone();
         let requests = Arc::clone(&self.requests);
         let paths = paths.to_vec();
@@ -145,9 +148,10 @@ impl PathAccessPort for DaemonPathAccess {
             paths
                 .into_iter()
                 .filter(|path| match mode {
-                    RequestedAccess::Read => !readable(&reach, files.as_deref(), path),
+                    RequestedAccess::Read => !readable(reach.as_ref(), files.as_deref(), path),
                     RequestedAccess::Write => {
-                        granted_write_path(requests.as_ref(), &session_dir, path).is_none()
+                        granted_write_path(reaches.as_ref(), requests.as_ref(), &session_dir, path)
+                            .is_none()
                     }
                 })
                 .collect()
@@ -212,6 +216,11 @@ impl ExecToolRpcHandler {
             reach: self
                 .orchestrator_read_reach(&req.session_token, session_dir, worktree_root)
                 .await?,
+            reaches: Arc::clone(
+                &self
+                    .session_tools_to("read in an orchestrator's reach")?
+                    .reaches,
+            ),
             files: self.reach_files(),
             requests: Arc::clone(&self.project_home_host.path_access),
             bus: self.project_home_host.notification_bus.clone(),

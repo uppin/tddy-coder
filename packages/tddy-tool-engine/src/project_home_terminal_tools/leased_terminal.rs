@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use tddy_worktree_service_rules::session_target::SessionTarget;
 
 use super::ProjectHomeTerminalPort;
-use crate::terminal_keys::TypingTerminal;
+use tddy_tool_engine_api::api::typing::TypingTerminal;
 
 /// A target's terminal typed into under a home session's lease: its output read through
 /// [`ProjectHomeTerminalPort::read_terminal`], each write made through

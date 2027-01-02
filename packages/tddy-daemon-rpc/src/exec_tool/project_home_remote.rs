@@ -32,15 +32,15 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service_interface::proto::session::{ListSessionsRequest, ListSessionsResponse};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
-use tddy_tool_engine::project_home_git_tools::is_project_home_git_tool;
-use tddy_tool_engine::project_home_terminate::TERMINATE_SESSION;
-use tddy_tool_engine::project_home_tools::{
-    is_project_home_target_tool, is_project_home_tool, is_worktree_target_tool, retarget_args,
-    ListProjectSessionsResult, UnreachableHost,
-};
-use tddy_tool_engine::EXEC_TOOL_SERVICE;
+use tddy_tool_engine_api::api::exec_tool::EXEC_TOOL_SERVICE;
+use tddy_tool_engine_api::api::project_home::{ListProjectSessionsResult, UnreachableHost};
 use tddy_tool_engine_session_tools::session_file_tools::is_session_file_tool;
-use tddy_tool_engine_session_tools::target_host::target_daemon_instance_id;
+use tddy_tool_engine_session_tools::target_host::{retarget_args, target_daemon_instance_id};
+use tddy_tool_engine_session_tools::tool_names::TERMINATE_SESSION;
+use tddy_tool_engine_session_tools::tool_rules::{
+    is_project_home_git_tool, is_project_home_target_tool, is_project_home_tool,
+    is_worktree_target_tool,
+};
 use tddy_tool_engine_session_tools::work_group_session_tools::is_work_group_session_tool;
 use tddy_tool_engine_session_tools::work_item_git_tools::is_stack_git_tool;
 use tddy_tool_engine_session_tools::work_queue_tools::{is_stack_tool, WorkQueueCaller};

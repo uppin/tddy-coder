@@ -172,6 +172,12 @@ impl DaemonSessionHost {
         self.peer_routing.clone()
     }
 
+    /// The exec tool ports this host was given; `None` on a host wired with none.
+    #[must_use]
+    pub fn session_tools(&self) -> Option<tddy_tool_engine_api::api::session_tools::SessionTools> {
+        self.installs.session_tools.clone()
+    }
+
     /// Where this host runs an exec tool: the same task registry, jails and hosted clones, so a
     /// tool a handler runs is one the rest of the daemon can see.
     #[must_use]

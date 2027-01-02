@@ -14,11 +14,12 @@ use tddy_service_interface::proto::accounts::ProviderRouteOption;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::DaemonRpcFamilies;
-use tddy_tool_engine::ExecToolServiceImpl;
 use tddy_work_queue_api::api::rpc::WorkQueueHandler;
 
 use crate::catalog_entry::build_catalog_entry;
 use crate::catalog_service::CatalogServiceImpl;
+use crate::exec_tool_entry::build_exec_tool_entry;
+use crate::exec_tool_service::ExecToolServiceImpl;
 use crate::project::{build_project_entry, ProjectServiceImpl};
 use crate::work_queue::{build_pr_stack_entry, WorkQueueServiceImpl};
 use crate::{CatalogRpcHandler, ExecToolRpcHandler, ProjectRpcHandler, WorkQueueRpcHandler};
@@ -351,7 +352,7 @@ impl RpcHandlers {
     pub fn entries(&self) -> Vec<ServiceEntry> {
         vec![
             build_catalog_entry(self.catalog_service()),
-            tddy_tool_engine::build_exec_tool_entry(self.exec_tool_service()),
+            build_exec_tool_entry(self.exec_tool_service()),
             build_project_entry(self.project_service()),
             build_pr_stack_entry(self.work_queue_service()),
         ]

@@ -12,7 +12,7 @@ use tddy_git_contract::home_worktree_path;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::session::DeleteSessionRequest;
 use tddy_session_worktree_api::api::session_worktree_git::RestoredWorktree;
-use tddy_tool_engine::project_home_lifecycle_tools::ProjectHomeLifecyclePort;
+use tddy_tool_engine_api::api::project_home_lifecycle::ProjectHomeLifecyclePort;
 use tddy_worktree_service_rules::removal::{CleanWorktreeError, RemoveWorktreeError};
 use tddy_worktree_service_rules::session_target::SessionTarget;
 

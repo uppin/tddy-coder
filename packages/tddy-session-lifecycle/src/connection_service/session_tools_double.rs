@@ -1,4 +1,4 @@
-//! One double for the four ports a session host runs and lists exec tools and records starts with.
+//! One double for the ports a session host runs and lists exec tools and records starts with.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -9,9 +9,14 @@ use futures_util::StreamExt;
 use tddy_remote_shell_api::api::{ExecRequest, RemoteShell};
 use tddy_service_interface::proto::session::start_session_event::Event;
 use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
+use tddy_tool_engine_api::api::lsp_roots::LspRootPort;
 use tddy_tool_engine_api::api::offered_tools::{
     OfferedTools, OfferedToolsQuery, OfferedToolsUnknown,
 };
+use tddy_tool_engine_api::api::project_home_tools::{
+    HomeToolCall, LspRootToolCall, ProjectHomeHost, ProjectHomeTools,
+};
+use tddy_tool_engine_api::api::reach::{ReachRoots, SessionReach, SessionReaches};
 use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_tool_engine_api::api::session_tools::SessionTools;
 use tddy_tool_engine_api::api::shell_exec_tools::{ShellExecToolCall, ShellExecTools};
@@ -19,7 +24,9 @@ use tddy_tool_engine_api::api::start_ledger::{
     SessionStartLedger, StartEvents, StartHandle, StartLedgerRecord, StartLedgers, StartState,
     StartedSessionDetails,
 };
+use tddy_tool_engine_api::api::typing::{TerminalTyping, TypingTerminal};
 use tddy_tool_engine_contract::{ToolDef, ToolOutcome};
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 
 /// What one listing was asked with.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -32,7 +39,8 @@ pub(crate) struct Asked {
 /// `local` reads and writes files through the call's `fs`; `over_shell` sends
 /// `"<root> <tool> <args>"` to the shell and answers its output or its error; `offered` records the
 /// query and answers [`RecordedTools::OFFERED`] alone, which is also a main's one pre-approved
-/// tool; `starts` keeps each start in memory. Clones share what was recorded.
+/// tool; `starts` keeps each start in memory; `project_home`, `reaches` and `typing` refuse
+/// everything. Clones share what was recorded.
 #[derive(Clone, Default)]
 pub(crate) struct RecordedTools {
     asked: Arc<Mutex<Vec<Asked>>>,
@@ -43,13 +51,16 @@ pub(crate) struct RecordedTools {
 impl RecordedTools {
     pub(crate) const OFFERED: &'static str = "ARecordedTool";
 
-    /// The four ports, all this double.
+    /// The ports, all this double.
     pub(crate) fn as_session_tools(&self) -> SessionTools {
         SessionTools {
             local: Arc::new(self.clone()),
             over_shell: Arc::new(self.clone()),
             offered: Arc::new(self.clone()),
             starts: Arc::new(self.clone()),
+            project_home: Arc::new(self.clone()),
+            reaches: Arc::new(self.clone()),
+            typing: Arc::new(self.clone()),
         }
     }
 
@@ -229,6 +240,76 @@ async fn record_how_it_ends(
     let mut starts = starts.lock().expect("the starts");
     let record = starts.get_mut(&start_id).expect("the start was recorded");
     (record.state, record.session_id) = ending;
+}
+
+const NOT_DOUBLED: &str = "the double runs no main's tool, builds no reach and types nothing";
+
+#[async_trait]
+impl ProjectHomeTools for RecordedTools {
+    async fn execute(&self, _host: &dyn ProjectHomeHost, _call: HomeToolCall<'_>) -> ToolOutcome {
+        failed(NOT_DOUBLED.to_string())
+    }
+
+    async fn execute_lsp_root(
+        &self,
+        _roots: &dyn LspRootPort,
+        _call: LspRootToolCall<'_>,
+    ) -> ToolOutcome {
+        failed(NOT_DOUBLED.to_string())
+    }
+}
+
+impl SessionReaches for RecordedTools {
+    fn over(&self, _roots: ReachRoots) -> Arc<dyn SessionReach> {
+        Arc::new(self.clone())
+    }
+}
+
+#[async_trait]
+impl SessionReach for RecordedTools {
+    fn roots(&self) -> &[PathBuf] {
+        &[]
+    }
+
+    fn resolve(&self, _arg_path: &str) -> Result<PathBuf, String> {
+        Err(NOT_DOUBLED.to_string())
+    }
+
+    fn check_listed(&self, _files: Option<&dyn WorktreeFiles>, _path: &Path) -> Result<(), String> {
+        Err(NOT_DOUBLED.to_string())
+    }
+
+    fn lsp_root_for(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        _args: &serde_json::Value,
+        _added_roots: &[PathBuf],
+    ) -> Result<PathBuf, String> {
+        Err(NOT_DOUBLED.to_string())
+    }
+
+    async fn execute(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        _files: Option<&dyn WorktreeFiles>,
+        _tool_name: &str,
+        _args_json: &str,
+    ) -> ToolOutcome {
+        failed(NOT_DOUBLED.to_string())
+    }
+}
+
+#[async_trait]
+impl TerminalTyping for RecordedTools {
+    async fn paste_and_submit(
+        &self,
+        _terminal: &dyn TypingTerminal,
+        _text: &str,
+        _submit_key: &str,
+        _bracketed_paste: bool,
+    ) -> Result<Option<bool>, String> {
+        Err(NOT_DOUBLED.to_string())
+    }
 }
 
 impl OfferedTools for RecordedTools {

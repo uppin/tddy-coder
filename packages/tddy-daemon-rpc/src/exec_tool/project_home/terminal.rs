@@ -2,7 +2,7 @@ use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 use async_trait::async_trait;
 use tddy_task_handle::terminal_capture::TextGrid;
 use tddy_terminal_rpc_api::api::{ControlClaim, TerminalSessionStore, MAIN_TERMINAL_ID};
-use tddy_tool_engine::project_home_terminal_tools::ProjectHomeTerminalPort;
+use tddy_tool_engine_api::api::project_home_terminal::ProjectHomeTerminalPort;
 use tddy_worktree_service_rules::session_target::SessionTarget;
 
 #[async_trait]

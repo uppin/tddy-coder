@@ -16,8 +16,8 @@ use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_rpc::WorkQueueServiceImpl;
 use tddy_daemon_rpc::{build_project_entry, ProjectServiceImpl};
 use tddy_daemon_rpc::{
-    CatalogRpcHandler, CatalogServiceImpl, ExecToolRpcHandler, ProjectRpcHandler,
-    WorkQueueRpcHandler,
+    CatalogRpcHandler, CatalogServiceImpl, ExecToolRpcHandler, ExecToolServiceImpl,
+    ProjectRpcHandler, WorkQueueRpcHandler,
 };
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Code, Request};
@@ -28,7 +28,6 @@ use tddy_service_interface::proto::work_queue::{QueryBranchRequest, WorkQueueSer
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::relay_idle::IdleTimeoutTracker;
-use tddy_tool_engine::ExecToolServiceImpl;
 
 const A_KNOWN_TOKEN: &str = "a-known-token";
 const AN_UNKNOWN_TOKEN: &str = "a-token-no-daemon-issued";
@@ -88,7 +87,6 @@ impl ADaemon {
             tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_session_lifecycle_testing::a_host_assembly(),
         )
-        .with_session_tools(tddy_tool_engine::session_tools())
         .with_host_git(tddy_git_testing::repo_git())
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

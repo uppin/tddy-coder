@@ -7,7 +7,7 @@
 //! Changeset: docs/dev/1-WIP/2026-11-30-worktree-free-disk-space.md.
 
 use pretty_assertions::assert_eq;
-use tddy_tool_engine::project_home_worktree_tools::WorktreeEntry;
+use tddy_tool_engine_api::api::project_home::WorktreeEntry;
 use tddy_worktree_service_rules::sizes::{
     WorktreeDiffRow, WorktreeSizeState, WorktreeSizeStatus, WorktreeSnapshotRow,
 };

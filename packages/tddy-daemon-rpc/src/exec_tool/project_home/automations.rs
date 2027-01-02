@@ -16,9 +16,8 @@ use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_tool_engine::automation_tools::{
-    execute_automation_tool, AutomationToolPort, NO_AUTOMATIONS,
-};
+use tddy_tool_engine_api::api::automation::{AutomationToolPort, NO_AUTOMATIONS};
+use tddy_tool_engine_api::api::project_home_tools::HomeToolCall;
 use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_tool_engine_contract::ToolOutcome;
 use tddy_worktree_service_rules::session_target::HomeCaller;
@@ -108,7 +107,13 @@ impl ExecToolRpcHandler {
         let outcome = match caller {
             None => not_an_orchestrator(&req.tool_name),
             Some(home) => {
-                execute_automation_tool(&port, &home, &req.tool_name, &req.args_json).await
+                let call = HomeToolCall {
+                    fs: &port.fs,
+                    home: &home,
+                    tool_name: &req.tool_name,
+                    args_json: &req.args_json,
+                };
+                port.tools.project_home.execute(&port, call).await
             }
         };
         Ok(ExecuteToolResponse {

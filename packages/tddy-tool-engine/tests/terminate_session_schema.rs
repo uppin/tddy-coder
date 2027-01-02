@@ -1,7 +1,8 @@
 //! `TerminateSession` tells the calling agent what terminating does, and does not do
 //! (`#start-parity` 7/9).
 
-use tddy_tool_engine::project_home_terminate::{terminate_session_tool_def, TERMINATE_SESSION};
+use tddy_tool_engine::project_home_terminate::terminate_session_tool_def;
+use tddy_tool_engine_session_tools::tool_names::TERMINATE_SESSION;
 
 #[test]
 fn the_description_says_sigterm_and_that_the_worktree_and_branch_are_kept() {

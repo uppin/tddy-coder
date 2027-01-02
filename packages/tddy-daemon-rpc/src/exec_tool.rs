@@ -62,6 +62,7 @@ use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::relay_idle::RpcActivity;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_terminal_rpc_api::api::TerminalControl;
+use tddy_tool_engine_api::api::session_tools::SessionTools;
 use tddy_work_queue_api::api::state_sync::QueuePrSyncs;
 use tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes;
 
@@ -94,6 +95,9 @@ pub struct ExecToolRpcHandler {
     peer_routing: PeerRouting,
     rpc_activity: RpcActivity,
     local_exec_tools: LocalExecTools,
+    /// The exec tool ports the host was given, which the project-home, reach, LSP root and typing
+    /// calls run through; `None` on a host wired with none, which refuses them.
+    session_tools: Option<SessionTools>,
     /// The host's full session start and list paths, late-bound when the RPC families are attached
     /// to the host (`#project-home` 5/7). Unset on a handler built from a host that was never given
     /// its families, and a project-home tool that needs it then refuses.
@@ -288,6 +292,7 @@ impl ExecToolRpcHandler {
             peer_routing: host.peer_routing(),
             rpc_activity: host.rpc_activity(),
             local_exec_tools: host.local_exec_tools(),
+            session_tools: host.session_tools(),
             session_launch: Arc::clone(&session_launch),
             approval_routes: host.approval_routes(),
             lsp_executor: host.lsp_executor_lookup(),
@@ -345,6 +350,26 @@ impl ExecToolRpcHandler {
                     Arc::clone(&session_launch),
                 )))
             }),
+        }
+    }
+
+    /// The host's exec tool ports, or the refusal of `what` on a host given none.
+    pub(crate) fn session_tools_to(&self, what: &str) -> Result<&SessionTools, Status> {
+        self.session_tools.as_ref().ok_or_else(|| {
+            Status::failed_precondition(format!(
+                "this host has no exec tools installed, so it cannot {what}"
+            ))
+        })
+    }
+
+    /// What an orchestrator's write is judged by: this host's grants and reach.
+    pub(crate) fn write_grants(&self) -> role_guard::WriteGrants<'_> {
+        role_guard::WriteGrants {
+            access: self.project_home_host.path_access.as_ref(),
+            reaches: self
+                .session_tools
+                .as_ref()
+                .map(|tools| tools.reaches.as_ref()),
         }
     }
 

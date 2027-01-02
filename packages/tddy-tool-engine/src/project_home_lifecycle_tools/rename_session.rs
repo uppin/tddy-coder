@@ -20,7 +20,7 @@ use crate::project_home_tools::{
 use crate::ToolOutcome;
 use tddy_tool_engine_contract::ToolDef;
 
-pub const RENAME_SESSION: &str = "RenameSession";
+pub(crate) use tddy_tool_engine_session_tools::tool_names::RENAME_SESSION;
 
 /// The tool's definition.
 pub fn rename_session_tool_def() -> ToolDef {

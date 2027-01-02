@@ -7,41 +7,13 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home session.
 
 use tddy_tool_engine_contract::ToolDef;
-
-/// The exec-catalog tools that only read or search.
-const READ_ONLY_TOOLS: [&str; 5] = ["Read", "Grep", "Glob", "ReadLints", "SemanticSearch"];
-
-/// Whether `name` (an exec-catalog tool name, e.g. `Read`) is one a project-home session may run.
-pub fn is_read_only_tool(name: &str) -> bool {
-    READ_ONLY_TOOLS.contains(&name)
-}
-
-/// Whether a project-home session may run `name`: a read-only exec tool, one of the four
-/// project-home session tools (`#project-home` 5/7), or one of the seven project-home git tools
-/// (`#project-home` 7/7), or one of the eleven stack tools (`#orchestrators` 7/11), whose own role
-/// gate is the daemon's. [`is_read_only_tool`] itself is unchanged, so the read-only catalog and
-/// every other answer it gives stay as they were.
-pub fn is_project_home_allowed_tool(name: &str) -> bool {
-    is_read_only_tool(name)
-        || crate::project_home_tools::is_project_home_tool(name)
-        || crate::project_home_git_tools::is_project_home_git_tool(name)
-        || tddy_tool_engine_session_tools::work_queue_tools::is_stack_tool(name)
-        || tddy_tool_engine_session_tools::work_item_git_tools::is_stack_git_tool(name)
-        || tddy_tool_engine_session_tools::session_message_tools::is_session_message_tool(name)
-        || tddy_tool_engine_session_tools::session_file_tools::is_session_file_tool(name)
-        || tddy_tool_engine_session_tools::base_freshness_tools::is_base_freshness_tool(name)
-        || tddy_tool_engine_session_tools::path_access_tools::is_path_access_tool(name)
-        || crate::lsp_root_tools::is_orchestrator_lsp_tool(name)
-        || crate::lsp_root_tools::is_lsp_root_tool(name)
-        || tddy_tool_engine_session_tools::task_tools::is_task_tool(name)
-        || tddy_tool_engine_session_tools::host_tools::is_host_tool(name)
-}
+use tddy_tool_engine_session_tools::tool_rules::is_read_only_tool;
 
 /// The prefix `claude` gives a tool served by the `tddy-tools` MCP server.
 const MCP_TOOL_PREFIX: &str = "mcp__tddy-tools__";
 
 /// What a project-home session's `claude` is pre-approved to call, in the names `--allowedTools` takes:
-/// every tool [`is_project_home_allowed_tool`] lets it run (the read-only tools, the project-home
+/// every tool `is_project_home_allowed_tool` lets it run (the read-only tools, the project-home
 /// session tools, the project-home git tools and the stack tools), as the `mcp__tddy-tools__*` tools they are reached through. Derived from
 /// [`project_home_offered_catalog`](crate::project_home_tools::project_home_offered_catalog), so the
 /// set the spawn names, the set the daemon advertises and the set it executes are one set.

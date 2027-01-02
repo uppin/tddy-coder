@@ -5,9 +5,8 @@
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
 use tddy_automations_api::api::limits;
-use tddy_tool_engine::automation_tools::{
-    automation_tool_defs, CREATE_AUTOMATION, UPDATE_AUTOMATION,
-};
+use tddy_tool_engine::automation_tools::automation_tool_defs;
+use tddy_tool_engine_session_tools::tool_names::{CREATE_AUTOMATION, UPDATE_AUTOMATION};
 
 fn property_of(tool: &str, property: &str) -> Value {
     let def = automation_tool_defs()
@@ -72,7 +71,7 @@ fn create_and_update_offer_the_stop_and_resume_actions() {
 #[test]
 fn the_event_trigger_kinds_are_the_watch_kinds_less_the_excluded_ones() {
     // Given the kinds a session watch takes
-    let mut watchable: Vec<&str> = tddy_tool_engine::project_home_watch_tools::WATCH_KINDS.to_vec();
+    let mut watchable: Vec<&str> = tddy_tool_engine_contract::WATCH_KINDS.to_vec();
 
     // When the event trigger's own lists are put together
     let mut event_kinds: Vec<&str> = limits::EVENT_KINDS

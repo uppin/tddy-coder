@@ -9,9 +9,10 @@ use pretty_assertions::assert_eq;
 use tddy_daemon_kernel_api::api::agent_notification_limits::{MAX_BODY_CHARS, MAX_TITLE_CHARS};
 use tddy_service_interface::proto::activity::NotificationLevel;
 use tddy_tool_engine::project_home_notify_tools::{
-    is_project_home_notify_tool, notify_operator_tool_def, NotifyOperatorArgs, OperatorNotice,
-    NOTIFY_OPERATOR,
+    is_project_home_notify_tool, notify_operator_tool_def, NotifyOperatorArgs,
 };
+use tddy_tool_engine_api::api::project_home_notify::OperatorNotice;
+use tddy_tool_engine_session_tools::tool_names::NOTIFY_OPERATOR;
 
 fn args(title: &str, body_markdown: &str) -> NotifyOperatorArgs {
     NotifyOperatorArgs {

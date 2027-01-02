@@ -83,7 +83,7 @@ tddy-spawn = { path = "../tddy-spawn" }
 # The key values the git legs name (`SshDestination`, `KeyOperation`, `PromptWait`) — now the key
 # crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a Cargo manifest
 # names no interface, so none is listed here.
-tddy-tool-engine = { path = "../tddy-tool-engine" }
+tddy-workflow = { path = "../tddy-workflow" }
 tddy-tool-engine-contract = { path = "../tddy-tool-engine/contract" }
 tddy-tool-engine-session-tools = { path = "../tddy-tool-engine/session-tools" }
 # The log of a session's tool calls, a library part of the engine.

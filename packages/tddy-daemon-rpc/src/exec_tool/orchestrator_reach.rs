@@ -1,7 +1,7 @@
 //! An orchestrator session's read reach, built per call where exec tools run (`#orchestra` 1/9).
 //!
 //! `Read`, `Grep` and `Glob` of a session whose recorded role is an orchestrator's are answered from
-//! a [`ReadReach`]: its own worktree, every worktree of every tddy project on this host, the
+//! a [`SessionReach`]: its own worktree, every worktree of every tddy project on this host, the
 //! home and chat directories each coding agent declares (`coding_agent.home_dirs`) under the OS
 //! user's home and under the agent's own home, and the paths the operator granted the session. Any
 //! other session's call is not answered here and takes the ordinary worktree-confined route.
@@ -26,7 +26,8 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::path_access::PathAccess;
 use tddy_session_activity_rules::path_grants::PathGrantMode;
-use tddy_tool_engine::reach::{execute_in_reach_on, is_reach_tool, ReadReach};
+use tddy_tool_engine_api::api::reach::{ReachRoots, ReachWorktrees, SessionReach, SessionReaches};
+use tddy_tool_engine_session_tools::tool_rules::is_reach_tool;
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 
 use super::project_home::caller::record_call;
@@ -48,19 +49,21 @@ pub(super) struct GrantedWrite {
 /// The write grant `args_json`'s `path` lies inside, for the session whose directory is
 /// `session_dir`: `None` for a relative path (the home worktree is never writable), a path outside
 /// every write grant, and a read-only grant. The path is resolved the way a read's is
-/// ([`ReadReach::resolve`]): symlinks followed, `..` refused, a path not yet created judged by the
-/// directory it would be created in.
+/// ([`SessionReach::resolve`]): symlinks followed, `..` refused, a path not yet created judged by
+/// the directory it would be created in.
 pub(super) fn granted_write(
+    reaches: &dyn SessionReaches,
     access: &dyn PathAccess,
     session_dir: &Path,
     args_json: &str,
 ) -> Option<GrantedWrite> {
     let args: serde_json::Value = serde_json::from_str(args_json).ok()?;
-    granted_write_path(access, session_dir, args.get("path")?.as_str()?)
+    granted_write_path(reaches, access, session_dir, args.get("path")?.as_str()?)
 }
 
 /// The write grant `path` lies inside, as [`granted_write`] judges a tool's `path` argument.
 pub(super) fn granted_write_path(
+    reaches: &dyn SessionReaches,
     access: &dyn PathAccess,
     session_dir: &Path,
     path: &str,
@@ -77,7 +80,11 @@ pub(super) fn granted_write_path(
         .collect();
     // The session directory stands in for the home, which the reach always contains: the check
     // that decides is the write roots below, never the reach.
-    let reach = ReadReach::new(session_dir.to_path_buf(), roots);
+    let reach = reaches.over(ReachRoots {
+        home: session_dir.to_path_buf(),
+        roots,
+        worktrees: None,
+    });
     let resolved = reach.resolve(path).ok()?;
     let root = reach
         .roots()
@@ -122,7 +129,7 @@ struct ReachInputs {
 }
 
 impl ExecToolRpcHandler {
-    /// Answer `req` from its caller's [`ReadReach`] when the caller is an orchestrator and the tool
+    /// Answer `req` from its caller's [`SessionReach`] when the caller is an orchestrator and the tool
     /// is one a reach answers; `None` when the call is not this module's.
     pub(super) async fn run_in_orchestrator_reach(
         &self,
@@ -142,14 +149,14 @@ impl ExecToolRpcHandler {
             .orchestrator_read_reach(&req.session_token, session_dir, worktree_root)
             .await?;
         let files = self.reach_files();
-        let outcome = execute_in_reach_on(
-            self.fs.as_ref(),
-            files.as_deref(),
-            &reach,
-            &req.tool_name,
-            &req.args_json,
-        )
-        .await;
+        let outcome = reach
+            .execute(
+                self.fs.as_ref(),
+                files.as_deref(),
+                &req.tool_name,
+                &req.args_json,
+            )
+            .await;
         let response = ExecuteToolResponse {
             result_json: outcome.result_json,
             is_error: outcome.is_error,
@@ -168,14 +175,19 @@ impl ExecToolRpcHandler {
         Some(worktrees)
     }
 
-    /// The [`ReadReach`] of the orchestrator session whose directory is `session_dir` and whose home
+    /// The [`SessionReach`] of the orchestrator session whose directory is `session_dir` and whose home
     /// worktree is `worktree_root`, as it stands now (projects, worktrees and grants re-read).
     pub(super) async fn orchestrator_read_reach(
         &self,
         session_token: &str,
         session_dir: PathBuf,
         worktree_root: &Path,
-    ) -> Result<ReadReach, Status> {
+    ) -> Result<std::sync::Arc<dyn SessionReach>, Status> {
+        let reaches = std::sync::Arc::clone(
+            &self
+                .session_tools_to("read in an orchestrator's reach")?
+                .reaches,
+        );
         let os_user = self.os_user_of(session_token)?;
         let inputs = ReachInputs {
             home_worktree: worktree_root.to_path_buf(),
@@ -190,10 +202,12 @@ impl ExecToolRpcHandler {
         let git = crate::resolved_git(&self.git)?;
         let fs = std::sync::Arc::clone(&self.fs);
         let access = std::sync::Arc::clone(&self.project_home_host.path_access);
-        tokio::task::spawn_blocking(move || build_reach(&fs, access.as_ref(), &git, inputs))
-            .await
-            .map_err(|e| Status::internal(format!("building the read reach failed: {e}")))?
-            .map_err(|e| Status::internal(format!("building the read reach failed: {e}")))
+        tokio::task::spawn_blocking(move || {
+            build_reach(&fs, reaches.as_ref(), access.as_ref(), &git, inputs)
+        })
+        .await
+        .map_err(|e| Status::internal(format!("building the read reach failed: {e}")))?
+        .map_err(|e| Status::internal(format!("building the read reach failed: {e}")))
     }
 
     /// Run an orchestrator's `Write`, `StrReplace` or `Delete` that lies inside one of its write
@@ -212,8 +226,12 @@ impl ExecToolRpcHandler {
         if !is_orchestrator_session(&self.fs, &session_dir) {
             return Ok(None);
         }
+        let reaches = self
+            .session_tools_to("write inside a grant")?
+            .reaches
+            .as_ref();
         let access = self.project_home_host.path_access.as_ref();
-        let Some(granted) = granted_write(access, &session_dir, &req.args_json) else {
+        let Some(granted) = granted_write(reaches, access, &session_dir, &req.args_json) else {
             return Ok(None);
         };
         let mut args: serde_json::Value = serde_json::from_str(&req.args_json)
@@ -262,10 +280,11 @@ impl ExecToolRpcHandler {
 
 fn build_reach(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    reaches: &dyn SessionReaches,
     access: &dyn PathAccess,
     git: &GitProgram,
     inputs: ReachInputs,
-) -> Result<ReadReach, String> {
+) -> Result<std::sync::Arc<dyn SessionReach>, String> {
     let home = inputs.home_worktree.canonicalize().map_err(|e| {
         format!(
             "cannot canonicalize {}: {e}",
@@ -284,7 +303,14 @@ fn build_reach(
         .grants(&inputs.session_dir)
         .map_err(|e| format!("cannot read the session's path grants: {e}"))?;
     roots.extend(grants.into_iter().map(|grant| grant.path));
-    Ok(ReadReach::new(home, roots).with_worktrees(git.clone(), worktrees))
+    Ok(reaches.over(ReachRoots {
+        home,
+        roots,
+        worktrees: Some(ReachWorktrees {
+            git: git.clone(),
+            roots: worktrees,
+        }),
+    }))
 }
 
 /// Every worktree of every project registered on this host, each project's main checkout included.

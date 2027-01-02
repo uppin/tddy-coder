@@ -20,9 +20,6 @@ use tddy_service_interface::proto::session::{
 };
 use tddy_service_interface::proto::types::HostDocumentScope;
 
-/// The exec tool's name.
-pub const START_SESSION: &str = "StartSession";
-
 /// `StartSession`'s arguments. Absent fields take the proto default, which is what the form sends
 /// for a control it does not show.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]

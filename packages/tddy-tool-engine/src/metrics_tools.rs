@@ -6,61 +6,23 @@
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
-use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::project_home_tools::{tool_def, ProjectHomePort};
+use crate::project_home_tools::tool_def;
 use crate::ToolOutcome;
 use tddy_tool_engine_contract::ToolDef;
 
-pub const LIST_METRIC_SERIES: &str = "ListMetricSeries";
-pub const QUERY_METRIC: &str = "QueryMetric";
-
-pub const METRICS_TOOL_NAMES: [&str; 2] = [LIST_METRIC_SERIES, QUERY_METRIC];
-
-/// What a host that records no metrics answers.
-pub const NO_METRICS: &str = "this host records no metrics (metrics_store is disabled)";
+pub(crate) use tddy_tool_engine_api::api::metrics::MetricsToolPort;
+use tddy_tool_engine_api::api::metrics::{MetricAggregate, MetricQuery, SeriesListing};
+use tddy_tool_engine_session_tools::tool_names::{LIST_METRIC_SERIES, QUERY_METRIC};
+use tddy_tool_engine_session_tools::tool_rules::is_metrics_tool;
 
 /// The most points one `QueryMetric` answer carries; past it the answer says it was truncated.
 pub const MAX_POINTS: usize = 1_000;
 
 /// How far back a listing looks when no `from` is given.
 pub const DEFAULT_LOOKBACK: Duration = Duration::from_secs(24 * 3600);
-
-pub fn is_metrics_tool(name: &str) -> bool {
-    METRICS_TOOL_NAMES.contains(&name)
-}
-
-/// How a stepped query folds one step's points.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum MetricAggregate {
-    Avg,
-    Min,
-    Max,
-    Last,
-    Rate,
-}
-
-/// `ListMetricSeries`, parsed.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SeriesListing {
-    pub from: SystemTime,
-    pub to: SystemTime,
-    pub prefix: Option<String>,
-}
-
-/// `QueryMetric`, parsed.
-#[derive(Debug, Clone, PartialEq)]
-pub struct MetricQuery {
-    pub series: String,
-    pub labels: BTreeMap<String, String>,
-    pub from: SystemTime,
-    pub to: SystemTime,
-    pub step: Option<Duration>,
-    pub aggregate: MetricAggregate,
-    pub max_points: usize,
-}
 
 fn time_description() -> &'static str {
     "RFC 3339 (2026-12-04T09:00:00Z) or relative to now: -30m, -2h, -1d"
@@ -97,24 +59,6 @@ pub fn metrics_tool_defs() -> Vec<ToolDef> {
             }),
         ),
     ]
-}
-
-/// What the daemon behind the tools does.
-#[async_trait]
-pub trait MetricsToolPort: ProjectHomePort {
-    async fn list_metric_series(
-        &self,
-        home: &HomeCaller,
-        listing: SeriesListing,
-    ) -> Result<Value, String> {
-        let _ = (home, listing);
-        Err(NO_METRICS.to_string())
-    }
-
-    async fn query_metric(&self, home: &HomeCaller, query: MetricQuery) -> Result<Value, String> {
-        let _ = (home, query);
-        Err(NO_METRICS.to_string())
-    }
 }
 
 /// Run a metrics tool, reading relative times against `now`.

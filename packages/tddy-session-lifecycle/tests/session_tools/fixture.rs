@@ -16,7 +16,93 @@ fn suite_session_tools() -> tddy_tool_engine_api::api::session_tools::SessionToo
         local: tools.clone(),
         over_shell: tools.clone(),
         offered: tools.clone(),
-        starts: tools,
+        starts: tools.clone(),
+        project_home: tools.clone(),
+        reaches: tools.clone(),
+        typing: tools,
+    }
+}
+
+#[cfg(not(feature = "real-tools"))]
+#[async_trait::async_trait]
+impl tddy_tool_engine_api::api::project_home_tools::ProjectHomeTools for ALaunchOnlyTools {
+    async fn execute(
+        &self,
+        _host: &dyn tddy_tool_engine_api::api::project_home_tools::ProjectHomeHost,
+        _call: tddy_tool_engine_api::api::project_home_tools::HomeToolCall<'_>,
+    ) -> tddy_tool_engine_contract::ToolOutcome {
+        not_run()
+    }
+
+    async fn execute_lsp_root(
+        &self,
+        _roots: &dyn tddy_tool_engine_api::api::lsp_roots::LspRootPort,
+        _call: tddy_tool_engine_api::api::project_home_tools::LspRootToolCall<'_>,
+    ) -> tddy_tool_engine_contract::ToolOutcome {
+        not_run()
+    }
+}
+
+#[cfg(not(feature = "real-tools"))]
+impl tddy_tool_engine_api::api::reach::SessionReaches for ALaunchOnlyTools {
+    fn over(
+        &self,
+        _roots: tddy_tool_engine_api::api::reach::ReachRoots,
+    ) -> std::sync::Arc<dyn tddy_tool_engine_api::api::reach::SessionReach> {
+        std::sync::Arc::new(ALaunchOnlyTools)
+    }
+}
+
+#[cfg(not(feature = "real-tools"))]
+#[async_trait::async_trait]
+impl tddy_tool_engine_api::api::reach::SessionReach for ALaunchOnlyTools {
+    fn roots(&self) -> &[std::path::PathBuf] {
+        &[]
+    }
+
+    fn resolve(&self, _arg_path: &str) -> Result<std::path::PathBuf, String> {
+        Err(NOT_IN_THIS_SUITE.to_string())
+    }
+
+    fn check_listed(
+        &self,
+        _files: Option<&dyn tddy_worktree_service_api::api::worktree_files::WorktreeFiles>,
+        _path: &std::path::Path,
+    ) -> Result<(), String> {
+        Err(NOT_IN_THIS_SUITE.to_string())
+    }
+
+    fn lsp_root_for(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        _args: &serde_json::Value,
+        _added_roots: &[std::path::PathBuf],
+    ) -> Result<std::path::PathBuf, String> {
+        Err(NOT_IN_THIS_SUITE.to_string())
+    }
+
+    async fn execute(
+        &self,
+        _fs: &dyn tddy_fs_contract::Fs,
+        _files: Option<&dyn tddy_worktree_service_api::api::worktree_files::WorktreeFiles>,
+        _tool_name: &str,
+        _args_json: &str,
+    ) -> tddy_tool_engine_contract::ToolOutcome {
+        not_run()
+    }
+}
+
+#[cfg(not(feature = "real-tools"))]
+#[async_trait::async_trait]
+impl tddy_tool_engine_api::api::typing::TerminalTyping for ALaunchOnlyTools {
+    async fn paste_and_submit(
+        &self,
+        _terminal: &dyn tddy_tool_engine_api::api::typing::TypingTerminal,
+        _text: &str,
+        _submit_key: &str,
+        _bracketed_paste: bool,
+    ) -> Result<Option<bool>, String> {
+        Err(NOT_IN_THIS_SUITE.to_string())
     }
 }
 

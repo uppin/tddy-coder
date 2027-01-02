@@ -155,14 +155,15 @@ advertised and refused at dispatch, because `--allowedTools` is fixed when `clau
 
 ## `exec_tools.ExecToolService`
 
-This crate also **serves** the ten tools it defines, at `exec_tools.ExecToolService`
-(`build_exec_tool_entry`). The daemon, session rooms, LiveKit participants, local Unix socket, and
+The ten tools this crate defines are served at `exec_tools.ExecToolService`
+(`tddy_daemon_rpc::build_exec_tool_entry`). The daemon, session rooms, LiveKit participants, local Unix socket, and
 `tddy-coder`'s session participant register that entry beside the other unbundled families.
 `tddy-session-tool-client` and in-jail relays call `ExecuteTool` / `StreamExecuteTool` on that
 coordinate.
 
-The `ExecToolHandler` trait and its `ExecToolServiceImpl` adapter live in `exec_tool_service.rs`,
-and the session tool-call log is the library part
+The `ExecToolHandler` trait, its `ExecToolServiceImpl` adapter and the entry builder live in
+`tddy-daemon-rpc`, which has the trait's one implementor; `EXEC_TOOL_SERVICE` stays in this crate's
+interface (`api/`). The session tool-call log is the library part
 [`call-log`](call-log/README.md). `ListExecTools` maps `tool_catalog()` to proto
 `ToolDef` at the wire boundary; `ListSessionToolCalls` reads the session JSONL log. The daemon's
 handler is `tddy_daemon_rpc::ExecToolRpcHandler`
@@ -228,8 +229,8 @@ started.
 
 ## Callers
 
-- **`tddy-daemon`** — gives the session host `session_tools()` and registers
-  `build_exec_tool_entry` on every transport.
+- **`tddy-daemon`** — gives the session host `session_tools()`; `tddy-daemon-rpc` registers
+  `build_exec_tool_entry` on every transport and reaches the engine through those ports alone.
 - **`tddy-coder`** — `CoderSessionToolExecutor` holds the session's `worktree_root` (the
   coder's `agent_working_dir`) and a per-session `tddy_task::TaskRegistry`;
   `coder_session_tool_catalog()` mirrors the shared catalog. The `ToolExecutor` seam is

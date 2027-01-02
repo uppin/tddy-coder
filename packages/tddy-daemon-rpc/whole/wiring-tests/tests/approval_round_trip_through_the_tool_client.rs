@@ -15,6 +15,7 @@ use async_trait::async_trait;
 use serde_json::json;
 use tddy_coding_subagent::{ApprovalRoutes, ParkedPermissions};
 use tddy_coding_subagent_api::api::ApprovalRouting;
+use tddy_daemon_rpc::build_exec_tool_entry;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::{PermissionAnswer, PermissionRequestView};
 use tddy_rpc::{
@@ -23,7 +24,6 @@ use tddy_rpc::{
 };
 use tddy_session_lifecycle::test_util::{test_host, TEST_TOKEN};
 use tddy_session_tool_client::{request_approval_via_rpc_transport, SessionToolEnvelope};
-use tddy_tool_engine::build_exec_tool_entry;
 
 const CONVERSATION: &str = "conv-1";
 const SESSION: &str = "sess-1";

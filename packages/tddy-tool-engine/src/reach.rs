@@ -19,11 +19,6 @@ use tddy_worktree_service_rules::removal::no_worktree_operations;
 use crate::ToolOutcome;
 use tddy_tool_engine_session_tools::path_access_tools::REQUEST_PATH_ACCESS_TOOL;
 
-/// The tools answered through a [`ReadReach`] rather than a single worktree root.
-pub fn is_reach_tool(tool_name: &str) -> bool {
-    matches!(tool_name, "Read" | "Grep" | "Glob")
-}
-
 /// The roots one orchestrator call may read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReadReach {

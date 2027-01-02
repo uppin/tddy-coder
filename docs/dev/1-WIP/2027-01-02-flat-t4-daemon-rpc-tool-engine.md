@@ -18,14 +18,14 @@
 
 ## The split
 
-The guard counts the edges of tests too, so P151 can go only when no suite of `tddy-daemon-rpc/tests` needs the real engine. That is 23 suites, not the eleven 85b estimated. They are a PR of their own:
+The guard counts the edges of tests too, so P151 can go only when no suite of `tddy-daemon-rpc/tests` needs the real engine. That was 21 suites (about 9,700 lines), not the eleven 85b estimated. They went first, in a part of their own. Two more, `project_home_start_target` and `start_options`, ran a main's tools on the engine linked into the handlers, so they move in this PR, when the handlers go through the port:
 
 | PR | What | Row | Needs |
 |---|---|---|---|
-| **85c-1** (not opened) | 23 suites to a new part `whole/tool-tests`; `test_util` and `tests/support` stop installing the engine | none | #1724, which is on `master`. Not #1732, not #1738 |
+| **85c-1** (#1747) | 21 suites to a new part `whole/tool-tests`; `test_util` and `tests/support` stop installing the engine | none | #1724, which is on `master`. Not #1732, not #1738 |
 | **85c** (this PR) | the seams, and the cut | P151 | 85c-1 and #1738 |
 
-85c-1 can be built at once, beside #1738. It makes `tddy-daemon-rpc`'s own tests about 7,500 lines instead of 16,381, which is under the limit of 10,000.
+85c-1 can be built at once, beside #1738. The package limit is 10,000 lines.
 
 ## Every use, on `83cd4d8ad`, without what #1738 removes
 
@@ -250,6 +250,15 @@ Taken by the planning agent, 2027-01-02.
 7. **The ports are fields of `SessionTools`**, not three more builders on the host: a host cannot run tools with part of them missing.
 8. **`tddy-tool-engine/api` grows by about 1,100 lines and six dependencies**, so the packages that use it build again when `tddy-worktree-service/api` changes. Accepted: the traits name those types.
 9. **Self-review of the contract:** `guard_test` fails on one edge, `tddy-daemon-rpc` → `tddy-tool-engine`, in 53 targets: the library and its tests. The other three targets pass. Nothing else was built or run.
+
+Taken while building, 2027-01-02.
+
+10. **Every move is a hand move (operator, 2027-01-02)**: no restructure engine, no rust-analyzer. `exec_tool_service.rs`, `exec_tool_entry.rs` and its unbundle test went with `git mv`; values, port traits, names and rules were moved item by item.
+11. **Deviation: some new files were first written with shell heredocs, and two `use` lines of `api/follow.rs` added with `sed`**, against the rule that Rust is edited with the editor tools only. Before the engine's copies were removed, every moved item body in those files was compared with its original: they match, apart from doc links rewritten, paths qualified, and three doc comments that had been reworded and were put back. `TerminalTyping` is new.
+12. **The interface does not depend on the session-tools library**; `WatchStreamRequest`, `WATCH_KINDS` and `MAX_EVENTS_PER_WAIT` are in the contract, and `START_SESSION` and the start-ledger names are in `tool_names`.
+13. **The engine's modules `use` what moved out of them, without re-exporting it.** Callers and tests name the new owners.
+14. **`provider_harness` and `models_agent` moved to `tddy-daemon-rpc`**, their one caller, which gains the contract crate `tddy-workflow`.
+15. **Untested refusal**: a host with no exec tools refusing a wake's typing has no test of its own; the main's tool and the orchestrator's read have one (`tests/no_exec_tools_acceptance.rs`).
 
 ## Green wave
 

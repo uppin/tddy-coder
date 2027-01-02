@@ -1,6 +1,6 @@
 //! `ReadSessionActivity` and `ReadSessionTranscript` read on this host (`#start-parity` 6/9).
 //!
-//! What the tools page ([`tddy_tool_engine::session_follow`]) is read here from the target
+//! What the tools page (`tddy_tool_engine::session_follow`) is read here from the target
 //! session's directory: its whole activity log and pending question, and the transcript frames the
 //! web's Activities view pages (`GetAcpReplayPage`) with their tool bodies stripped, through the
 //! same `tddy_service_replay::acp_replay` readers that RPC uses. A call naming another host is forwarded to
@@ -12,7 +12,7 @@ use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_service_acp::proto::{
     acp_agent_message, content_block, session_update, AcpAgentMessage, ContentChunk,
 };
-use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, TranscriptItem};
+use tddy_tool_engine_api::api::follow::{SessionActivity, ToolCallBodies, TranscriptItem};
 use tddy_worktree_service_rules::session_target::SessionTarget;
 
 fn session_dir(sessions_base: &Path, target: &SessionTarget) -> PathBuf {

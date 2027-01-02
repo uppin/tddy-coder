@@ -33,8 +33,8 @@ use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
 use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 use tddy_session_activity_api::api::session_labels::SessionLabels;
 use tddy_session_activity_api::api::session_watches::WatchOwner;
-use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
-use tddy_tool_engine::project_home_watch_tools::NO_SESSION_WATCHES;
+use tddy_tool_engine_api::api::project_home_inbox::NO_NOTIFICATION_LOG;
+use tddy_tool_engine_api::api::project_home_watch::NO_SESSION_WATCHES;
 use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_tool_engine_contract::ToolOutcome;
 use tddy_tool_engine_session_tools::session_message_tools::{

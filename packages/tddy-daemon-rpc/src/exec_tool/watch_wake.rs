@@ -395,6 +395,10 @@ impl ExecToolRpcHandler {
             return false;
         };
         let pasted = Arc::new(AtomicBool::new(false));
+        let typing = self
+            .session_tools_to("type into a session's terminal")
+            .map(|tools| Arc::clone(&tools.typing))
+            .map_err(|status| status.message().to_string());
         let terminals = self.project_home_host.terminals.clone();
         let session_id = owner.session_id.clone();
         let delivered = Arc::clone(&pasted);
@@ -404,9 +408,16 @@ impl ExecToolRpcHandler {
                     return Ok(());
                 }
                 delivered.store(true, Ordering::SeqCst);
-                paste_and_submit_to(&terminals, &session_id, &wake_text(&delivery), &submit_key)
-                    .await
-                    .map(|_echo_seen| ())
+                let typing = typing?;
+                paste_and_submit_to(
+                    typing.as_ref(),
+                    &terminals,
+                    &session_id,
+                    &wake_text(&delivery),
+                    &submit_key,
+                )
+                .await
+                .map(|_echo_seen| ())
             })
         });
         let outcome = watches

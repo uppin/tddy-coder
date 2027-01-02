@@ -9,8 +9,8 @@ use tddy_worktree_service_rules::session_target::resolve_session_target;
 
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use tddy_tool_engine::project_home_tools::ProjectHomePort;
-use tddy_tool_engine::project_home_turn_tools::ProjectHomeTurnPort;
+use tddy_tool_engine_api::api::project_home::ProjectHomePort;
+use tddy_tool_engine_api::api::project_home_turn::ProjectHomeTurnPort;
 
 use serde_json::{json, Value};
 

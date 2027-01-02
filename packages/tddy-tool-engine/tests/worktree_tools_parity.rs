@@ -11,9 +11,11 @@ use pretty_assertions::assert_eq;
 use prost::Message;
 use prost_types::FileDescriptorSet;
 use tddy_tool_engine::project_home_worktree_tools::{
-    page_worktrees, sort_worktrees_by_size, worktree_tool_defs, WorktreeEntry, GET_WORKTREE,
-    LIST_WORKTREES, WORKTREE_PAGE_DEFAULT, WORKTREE_PAGE_MAX,
+    page_worktrees, sort_worktrees_by_size, worktree_tool_defs, WORKTREE_PAGE_DEFAULT,
+    WORKTREE_PAGE_MAX,
 };
+use tddy_tool_engine_api::api::project_home::WorktreeEntry;
+use tddy_tool_engine_session_tools::tool_names::{GET_WORKTREE, LIST_WORKTREES};
 
 fn worktree_row_fields() -> BTreeSet<String> {
     let set = FileDescriptorSet::decode(tddy_service_interface::SERVICE_DESCRIPTOR_BYTES)

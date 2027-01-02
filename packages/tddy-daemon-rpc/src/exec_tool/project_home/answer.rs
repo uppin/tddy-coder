@@ -4,7 +4,7 @@ use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_coding_agent_specs_api::api::Capability;
 use tddy_discovery_api::api::subagent::permission::PermissionAnswer;
 use tddy_session_activity_api::api::session_answers::{AnsweringCaller, QuestionAnswer};
-use tddy_tool_engine::project_home_answer_tools::ProjectHomeAnswerPort;
+use tddy_tool_engine_api::api::project_home_answer::ProjectHomeAnswerPort;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
 
 #[async_trait]

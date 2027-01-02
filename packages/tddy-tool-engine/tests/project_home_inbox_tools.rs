@@ -11,24 +11,24 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_tool_engine::project_home_disk_refresh::RefreshQueued;
 use tddy_tool_engine::project_home_inbox_tools::{
     execute_project_home_inbox_tool, is_project_home_inbox_tool, project_home_inbox_tool_defs,
-    NotificationsPage, ProjectHomeInboxPort, MAX_WAIT_MS, READ_PROJECT_NOTIFICATIONS,
-    WAIT_PROJECT_NOTIFICATIONS,
+    MAX_WAIT_MS,
 };
-use tddy_tool_engine::project_home_tools::{
-    ListProjectSessionsResult, ListedSession, ProjectHomePort,
+use tddy_tool_engine::session_follow::{FollowPage, FOLLOW_PAGE_MAX};
+use tddy_tool_engine_api::api::follow::{SessionActivity, ToolCallBodies, TranscriptItem};
+use tddy_tool_engine_api::api::project_home::{
+    ListProjectSessionsResult, ListedSession, ProjectHomePort, RefreshQueued, WorktreeEntry,
 };
-use tddy_tool_engine::project_home_worktree_tools::WorktreeEntry;
-use tddy_tool_engine::session_follow::{
-    FollowPage, SessionActivity, ToolCallBodies, TranscriptItem, FOLLOW_PAGE_MAX,
-};
-use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
+use tddy_tool_engine_api::api::project_home_inbox::{NotificationsPage, ProjectHomeInboxPort};
 use tddy_tool_engine_api::api::start_ledger::{StartHandle, StartLedgerRecord};
+use tddy_tool_engine_api::api::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine_api::api::start_session_args::StartSessionArgs;
 use tddy_tool_engine_contract::ToolOutcome;
 use tddy_tool_engine_session_tools::target_host::TARGET_DAEMON_INSTANCE_ID;
+use tddy_tool_engine_session_tools::tool_names::{
+    READ_PROJECT_NOTIFICATIONS, WAIT_PROJECT_NOTIFICATIONS,
+};
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget, TargetRecord};
 
@@ -213,7 +213,7 @@ impl ProjectHomePort for FakeInbox {
     async fn terminate_session(
         &self,
         _: &SessionTarget,
-    ) -> anyhow::Result<tddy_tool_engine::project_home_terminate::TerminationAnswer> {
+    ) -> anyhow::Result<tddy_tool_engine_api::api::project_home::TerminationAnswer> {
         anyhow::bail!("not used by the inbox tools")
     }
     async fn refresh_worktree_disk_usage(

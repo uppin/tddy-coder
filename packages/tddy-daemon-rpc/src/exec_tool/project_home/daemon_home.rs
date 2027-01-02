@@ -23,33 +23,8 @@ use tddy_session_lifecycle::connection_service::PeerRoutedActivity;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_session_worktree_api::api::session_worktree_git::SessionWorktreeGit;
 use tddy_terminal_rpc_api::api::TerminalControl;
-use tddy_tool_engine::automation_tools::{execute_automation_tool, is_automation_tool};
-use tddy_tool_engine::metrics_tools::{execute_metrics_tool, is_metrics_tool};
-use tddy_tool_engine::project_home_answer_tools::{
-    execute_project_home_answer_tool, is_project_home_answer_tool,
-};
-use tddy_tool_engine::project_home_inbox_tools::{
-    execute_project_home_inbox_tool, is_project_home_inbox_tool,
-};
-use tddy_tool_engine::project_home_lifecycle_tools::{
-    execute_project_home_lifecycle_tool, is_project_home_lifecycle_tool,
-};
-use tddy_tool_engine::project_home_notify_tools::{
-    execute_project_home_notify_tool, is_project_home_notify_tool,
-};
-use tddy_tool_engine::project_home_terminal_tools::{
-    execute_project_home_terminal_tool, is_project_home_terminal_tool,
-};
-use tddy_tool_engine::project_home_tools::execute_project_home_tool;
-use tddy_tool_engine::project_home_turn_tools::{
-    execute_project_home_turn_tool, is_project_home_turn_tool,
-};
-use tddy_tool_engine::project_home_watch_stream_tools::{
-    execute_project_home_watch_stream_tool, is_project_home_watch_stream_tool,
-};
-use tddy_tool_engine::project_home_watch_tools::{
-    execute_project_home_watch_tool, is_project_home_watch_tool,
-};
+use tddy_tool_engine_api::api::project_home_tools::HomeToolCall;
+use tddy_tool_engine_api::api::session_tools::SessionTools;
 use tddy_tool_engine_api::api::start_ledger::SessionStartLedger;
 use tddy_worktree_service_api::api::host_worktrees::{HostWorktrees, ProjectWorktreeSizes};
 use tddy_worktree_service_rules::removal::no_worktree_operations;
@@ -67,6 +42,8 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     /// handler runs through, shared with the daemon that serves it.
     pub(in crate::exec_tool) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub(in crate::exec_tool) launch: LaunchSessions,
+    /// The host's exec tool ports: the tools run, and turns are typed, through these.
+    pub(in crate::exec_tool) tools: SessionTools,
     pub(super) session_token: String,
     /// The OS user the caller's sessions belong to; the notification log is read for it
     /// (`#home-inbox` 7/8).
@@ -170,55 +147,13 @@ impl DaemonProjectHome {
         home: &HomeCaller,
         req: &ExecuteToolRequest,
     ) -> ExecuteToolResponse {
-        let outcome = if is_project_home_notify_tool(&req.tool_name) {
-            execute_project_home_notify_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_answer_tool(&req.tool_name) {
-            execute_project_home_answer_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_inbox_tool(&req.tool_name) {
-            execute_project_home_inbox_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_watch_stream_tool(&req.tool_name) {
-            execute_project_home_watch_stream_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_watch_tool(&req.tool_name) {
-            execute_project_home_watch_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_automation_tool(&req.tool_name) {
-            execute_automation_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_metrics_tool(&req.tool_name) {
-            execute_metrics_tool(
-                self,
-                home,
-                &req.tool_name,
-                &req.args_json,
-                std::time::SystemTime::now(),
-            )
-            .await
-        } else if is_project_home_turn_tool(&req.tool_name) {
-            execute_project_home_turn_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_lifecycle_tool(&req.tool_name) {
-            execute_project_home_lifecycle_tool(self, home, &req.tool_name, &req.args_json).await
-        } else if is_project_home_terminal_tool(&req.tool_name) {
-            execute_project_home_terminal_tool(self, home, &req.tool_name, &req.args_json).await
-        } else {
-            match crate::resolved_git(&self.launch.git) {
-                Ok(git) => {
-                    execute_project_home_tool(
-                        &git,
-                        &self.fs,
-                        self,
-                        home,
-                        &req.tool_name,
-                        &req.args_json,
-                    )
-                    .await
-                }
-                Err(e) => tddy_tool_engine_contract::ToolOutcome {
-                    result_json: serde_json::json!({ "error": e.message() }).to_string(),
-                    is_error: true,
-                    error_message: e.message().to_string(),
-                    job_id: String::new(),
-                    job_running: false,
-                },
-            }
+        let call = HomeToolCall {
+            fs: &self.fs,
+            home,
+            tool_name: &req.tool_name,
+            args_json: &req.args_json,
         };
+        let outcome = self.tools.project_home.execute(self, call).await;
         ExecuteToolResponse {
             result_json: outcome.result_json,
             is_error: outcome.is_error,

@@ -1,113 +1,45 @@
 use crate::automation_tools::automation_tool_defs;
-use crate::automation_tools::{
-    CREATE_AUTOMATION, DELETE_AUTOMATION, LIST_AUTOMATIONS, UPDATE_AUTOMATION,
-};
 use crate::catalog::tool_catalog;
 use crate::lsp_root_tools::{lsp_root_tool_defs, orchestrator_lsp_tool_defs};
-use crate::metrics_tools::{metrics_tool_defs, LIST_METRIC_SERIES, QUERY_METRIC};
-use crate::project_home_answer_tools::{
-    project_home_answer_tool_defs, ANSWER_SESSION_PERMISSION, ANSWER_SESSION_QUESTION,
-};
-use crate::project_home_disk_refresh::{
-    refresh_worktree_disk_usage_tool_def, REFRESH_WORKTREE_DISK_USAGE,
-};
+use crate::metrics_tools::metrics_tool_defs;
+use crate::project_home_answer_tools::project_home_answer_tool_defs;
+use crate::project_home_disk_refresh::refresh_worktree_disk_usage_tool_def;
 use crate::project_home_git_tools::project_home_git_tool_defs;
-use crate::project_home_inbox_tools::{
-    project_home_inbox_tool_defs, READ_PROJECT_NOTIFICATIONS, WAIT_PROJECT_NOTIFICATIONS,
+use crate::project_home_inbox_tools::project_home_inbox_tool_defs;
+use crate::project_home_lifecycle_tools::project_home_lifecycle_tool_defs;
+use crate::project_home_notify_tools::notify_operator_tool_def;
+use crate::project_home_terminal_tools::project_home_terminal_tool_defs;
+use crate::project_home_terminate::terminate_session_tool_def;
+use crate::project_home_tools::{
+    DIFF_SESSION_WORKTREE, LIST_PROJECT_SESSIONS, READ_SESSION_WORKTREE,
 };
-use crate::project_home_lifecycle_tools::{
-    project_home_lifecycle_tool_defs, CLEAR_WORKTREE, DELETE_SESSION, DELETE_WORKTREE,
-    RENAME_SESSION, RESTORE_WORKTREE, SET_SESSION_MARK,
-};
-use crate::project_home_notify_tools::{notify_operator_tool_def, NOTIFY_OPERATOR};
-use crate::project_home_terminal_tools::{
-    project_home_terminal_tool_defs, CLAIM_SESSION_TERMINAL, READ_SESSION_TERMINAL,
-    RELEASE_SESSION_TERMINAL, SEND_SESSION_KEYS,
-};
-use crate::project_home_terminate::{terminate_session_tool_def, TERMINATE_SESSION};
-use crate::project_home_tools::DIFF_SESSION_WORKTREE;
-use crate::project_home_tools::LIST_PROJECT_SESSIONS;
-use crate::project_home_tools::READ_SESSION_WORKTREE;
-use crate::project_home_turn_tools::{
-    project_home_turn_tool_defs, RESUME_SESSION, SEND_SESSION_MESSAGE,
-};
-use crate::project_home_watch_stream_tools::{
-    project_home_watch_stream_tool_defs, WAIT_SESSION_WATCH_EVENTS,
-};
-use crate::project_home_watch_tools::{
-    project_home_watch_tool_defs, CANCEL_SESSION_WATCH, CREATE_SESSION_WATCH, LIST_SESSION_WATCHES,
-    RENEW_SESSION_WATCH,
-};
-use crate::project_home_worktree_tools::{worktree_tool_defs, GET_WORKTREE, LIST_WORKTREES};
-use crate::read_only::is_project_home_allowed_tool;
-use crate::session_follow::{
-    session_follow_tool_defs, READ_SESSION_ACTIVITY, READ_SESSION_TRANSCRIPT,
-};
-use crate::start_options::{start_options_tool_def, DESCRIBE_SESSION_START_OPTIONS};
+use crate::project_home_turn_tools::project_home_turn_tool_defs;
+use crate::project_home_watch_stream_tools::project_home_watch_stream_tool_defs;
+use crate::project_home_watch_tools::project_home_watch_tool_defs;
+use crate::project_home_worktree_tools::worktree_tool_defs;
+use crate::session_follow::session_follow_tool_defs;
+use crate::start_options::start_options_tool_def;
 use serde_json::{json, Value};
 use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
-use tddy_tool_engine_api::api::start_ledger::{CANCEL_SESSION_START, GET_SESSION_START};
 use tddy_tool_engine_api::api::start_session_args::{
-    start_session_schema, start_session_schema_without_choices, StartChoices, START_SESSION,
+    start_session_schema, start_session_schema_without_choices, StartChoices,
 };
 use tddy_tool_engine_contract::ToolDef;
 use tddy_tool_engine_session_tools::base_freshness_tools::base_freshness_tool_defs;
 use tddy_tool_engine_session_tools::path_access_tools::request_path_access_tool_def;
 use tddy_tool_engine_session_tools::session_file_tools::session_file_tool_defs;
 use tddy_tool_engine_session_tools::session_message_tools::session_message_tool_defs;
+use tddy_tool_engine_session_tools::tool_names::{
+    CANCEL_SESSION_START, GET_SESSION_START, START_SESSION,
+};
+use tddy_tool_engine_session_tools::tool_rules::{
+    is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, is_project_home_allowed_tool,
+};
 use tddy_tool_engine_session_tools::work_item_git_tools::stack_git_tool_defs;
 use tddy_tool_engine_session_tools::work_queue_tools::stack_tool_defs;
 
 use crate::project_home_target_host::target_host_property;
 use tddy_tool_engine_session_tools::target_host::TARGET_DAEMON_INSTANCE_ID;
-
-/// Whether `name` is one of the project-home tools.
-pub fn is_project_home_tool(name: &str) -> bool {
-    matches!(
-        name,
-        LIST_PROJECT_SESSIONS
-            | START_SESSION
-            | GET_SESSION_START
-            | CANCEL_SESSION_START
-            | DESCRIBE_SESSION_START_OPTIONS
-            | READ_SESSION_WORKTREE
-            | DIFF_SESSION_WORKTREE
-            | LIST_WORKTREES
-            | GET_WORKTREE
-            | READ_SESSION_ACTIVITY
-            | READ_SESSION_TRANSCRIPT
-            | TERMINATE_SESSION
-            | REFRESH_WORKTREE_DISK_USAGE
-            | READ_SESSION_TERMINAL
-            | CLAIM_SESSION_TERMINAL
-            | SEND_SESSION_KEYS
-            | RELEASE_SESSION_TERMINAL
-            | ANSWER_SESSION_PERMISSION
-            | ANSWER_SESSION_QUESTION
-            | WAIT_PROJECT_NOTIFICATIONS
-            | READ_PROJECT_NOTIFICATIONS
-            | NOTIFY_OPERATOR
-            | SEND_SESSION_MESSAGE
-            | RESUME_SESSION
-            | SET_SESSION_MARK
-            | RENAME_SESSION
-            | DELETE_SESSION
-            | CLEAR_WORKTREE
-            | DELETE_WORKTREE
-            | RESTORE_WORKTREE
-            | CREATE_SESSION_WATCH
-            | LIST_SESSION_WATCHES
-            | RENEW_SESSION_WATCH
-            | CANCEL_SESSION_WATCH
-            | WAIT_SESSION_WATCH_EVENTS
-            | CREATE_AUTOMATION
-            | LIST_AUTOMATIONS
-            | UPDATE_AUTOMATION
-            | DELETE_AUTOMATION
-            | LIST_METRIC_SERIES
-            | QUERY_METRIC
-    )
-}
 
 /// The exec tools a project-home session's agent is offered: exactly the tools
 /// [`is_project_home_allowed_tool`] lets it run, in catalog order, then the four project-home tools,
@@ -139,33 +71,8 @@ pub fn session_offered_catalog(is_project_home: bool, choices: &StartChoices) ->
     }
 }
 
-/// Whether `name` is one of the six tools a [`SessionToolRole::ConversationSpawner`] is offered and
-/// served: the four start tools — `StartSession`, `GetSessionStart`, `CancelSessionStart` and
-/// `DescribeSessionStartOptions` — and the two answer tools, `AnswerSessionPermission` and
-/// `AnswerSessionQuestion`, the answers to a prompt or a question of a session it started
-/// (`#home-inbox` 6/8, 8/9).
-pub fn is_conversation_spawner_tool(name: &str) -> bool {
-    matches!(
-        name,
-        START_SESSION
-            | GET_SESSION_START
-            | CANCEL_SESSION_START
-            | DESCRIBE_SESSION_START_OPTIONS
-            | ANSWER_SESSION_PERMISSION
-            | ANSWER_SESSION_QUESTION
-    )
-}
-
-/// Whether `name` is a tool a [`SessionToolRole::ConversationSpawner`] is offered for the sessions
-/// it started alone — `ReadSessionActivity`, so it can read the `request_id` its two answer tools
-/// need (`#home-inbox` 11/11). The daemon serves such a call only when the target's changeset names
-/// the caller as its `orchestrator_session_id`, and refuses any other as permission denied.
-pub fn is_conversation_spawner_scoped_tool(name: &str) -> bool {
-    name == READ_SESSION_ACTIVITY
-}
-
 /// [`session_offered_catalog`] by [`SessionToolRole`]: a conversation spawner is offered the
-/// daemon-wide catalog and [`is_conversation_spawner_tool`]'s six, `StartSession` offering
+/// daemon-wide catalog and `is_conversation_spawner_tool`'s six, `StartSession` offering
 /// `choices`.
 pub fn session_offered_catalog_for(role: SessionToolRole, choices: &StartChoices) -> Vec<ToolDef> {
     match role {

@@ -12,7 +12,6 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
-use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::json;
 use tddy_daemon_kernel_api::api::agent_notification_limits::validate_agent_notification;
@@ -23,7 +22,10 @@ use crate::project_home_tools::tool_def;
 use crate::ToolOutcome;
 use tddy_tool_engine_contract::ToolDef;
 
-pub const NOTIFY_OPERATOR: &str = "NotifyOperator";
+pub(crate) use tddy_tool_engine_api::api::project_home_notify::{
+    OperatorNotice, ProjectHomeNotifyPort,
+};
+pub(crate) use tddy_tool_engine_session_tools::tool_names::NOTIFY_OPERATOR;
 
 /// Whether `name` is [`NOTIFY_OPERATOR`].
 pub fn is_project_home_notify_tool(name: &str) -> bool {
@@ -104,33 +106,6 @@ impl NotifyOperatorArgs {
             level,
             sound: self.sound.unwrap_or(false),
         })
-    }
-}
-
-/// One notice for the calling session's operator, as the daemon publishes it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OperatorNotice {
-    pub title: String,
-    pub body_markdown: String,
-    pub level: NotificationLevel,
-    pub sound: bool,
-}
-
-/// What the tool needs from the daemon: publishing a notice for the calling session.
-#[async_trait]
-pub trait ProjectHomeNotifyPort: Send + Sync {
-    /// Publish `notice` for `home`'s session as one `AGENT` attention notification. An error names
-    /// why it was not published: an over-long title or body, or a session the daemon cannot
-    /// publish for.
-    ///
-    /// The default refuses, so a port that publishes nothing need not name it.
-    async fn notify_operator(
-        &self,
-        home: &HomeCaller,
-        notice: OperatorNotice,
-    ) -> Result<(), String> {
-        let _ = (home, notice);
-        Err("this host publishes no operator notifications".to_string())
     }
 }
 

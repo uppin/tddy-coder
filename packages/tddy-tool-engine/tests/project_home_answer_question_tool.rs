@@ -6,6 +6,8 @@ use serde_json::json;
 use tddy_service_interface::proto::activity::QuestionAnswer;
 use tddy_tool_engine::project_home_answer_tools::{
     is_project_home_answer_tool, project_home_answer_tool_defs, AnswerQuestionArgs,
+};
+use tddy_tool_engine_session_tools::tool_names::{
     ANSWER_SESSION_PERMISSION, ANSWER_SESSION_QUESTION,
 };
 

@@ -21,10 +21,11 @@ use tddy_service_interface::proto::host::{
 };
 use tddy_service_interface::proto::project::ListProjectBranchesRequest;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
-use tddy_tool_engine::start_options::{
-    models_agent, provider_harness, DerivedHostChoice, LabelledChoice, ModelChoices,
-    ProviderRouteChoice, StartOptions, StartOptionsQuery,
+use tddy_tool_engine_api::api::start_options::{
+    AgentEffortLevels, DerivedHostChoice, LabelledChoice, ModelChoices, ProviderRouteChoice,
+    StartOptions, StartOptionsQuery,
 };
+use tddy_tool_engine_api::api::start_session_args::AgentChoice;
 
 use super::project_home::status_error;
 use crate::families::ProviderAccountsPort;
@@ -83,7 +84,7 @@ pub(super) async fn describe_start_options(
             let slot = registry
                 .for_session_type(&declared.session_type)?
                 .effort()?;
-            Some(tddy_tool_engine::start_options::AgentEffortLevels {
+            Some(AgentEffortLevels {
                 session_type: declared.session_type.clone(),
                 default: slot.default.clone().unwrap_or_default(),
                 levels: slot.levels.clone(),
@@ -123,6 +124,66 @@ pub(super) async fn describe_start_options(
         subagents,
         branches,
     })
+}
+
+/// The coding agent among `agents` that `session_type` starts, when it is one's.
+fn agent_of_session_type<'a>(
+    agents: &'a [AgentChoice],
+    session_type: &str,
+) -> Option<&'a AgentChoice> {
+    agents
+        .iter()
+        .find(|choice| !choice.session_type.is_empty() && choice.session_type == session_type)
+}
+
+/// The harness whose provider accounts a start for `query` may run on, as the form chooses it: a
+/// coding agent's session type (one of `agents`) is its own harness, and any other session type
+/// runs the agent it names — except the no-agent session type, which runs none. An agent whose
+/// injected choice says no route can point it elsewhere runs only on its own vendor, so none. The
+/// reason when there is none.
+fn provider_harness(query: &StartOptionsQuery, agents: &[AgentChoice]) -> Result<String, String> {
+    let session_type = query.session_type.trim();
+    let agent = query.agent.trim();
+    if let Some(choice) = agent_of_session_type(agents, session_type) {
+        if !choice.routable {
+            return Err(format!(
+                "{session_type} runs only on its own vendor, so no provider account can run it"
+            ));
+        }
+        return Ok(session_type.to_string());
+    }
+    if tddy_workflow::is_no_agent_session_type(session_type) {
+        return Err(format!(
+            "a {session_type} session runs no agent: provider routes are per harness"
+        ));
+    }
+    if !agent.is_empty() {
+        return Ok(agent.to_string());
+    }
+    if session_type.is_empty() {
+        return Err("name a session_type or an agent: provider routes are per harness".to_string());
+    }
+    Err(format!(
+        "a {session_type} session names its agent: provider routes are per harness"
+    ))
+}
+
+/// The agent whose models a query lists: the agent named, else the session type when it is a
+/// coding agent's (one of `agents`). The reason when neither names one.
+fn models_agent(query: &StartOptionsQuery, agents: &[AgentChoice]) -> Result<String, String> {
+    let agent = query.agent.trim();
+    if !agent.is_empty() {
+        return Ok(agent.to_string());
+    }
+    match query.session_type.trim() {
+        "" => Err("name an agent or a session_type: models are per agent".to_string()),
+        session_type if agent_of_session_type(agents, session_type).is_some() => {
+            Ok(session_type.to_string())
+        }
+        session_type => Err(format!(
+            "a {session_type} session names no agent of its own: name the agent whose models to list"
+        )),
+    }
 }
 
 /// The agents this host's catalogue offers, as the agent picker lists them.

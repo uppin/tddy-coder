@@ -1,4 +1,6 @@
-//! The limits and vocabulary of session watches.
+//! The vocabulary and limits of session watches, and what one wait for their events asks for.
+
+use serde_json::Value;
 
 /// The kinds a watch can ask for, as the tools take them — `tddy_session_activity`'s `WatchKind`
 /// names, which a test there holds to this list.
@@ -44,3 +46,32 @@ pub const WATCH_KINDS: [&str; 16] = [
 /// The most events one wait carries — `tddy_session_activity::session_watches::MAX_EVENTS_PER_ANSWER`,
 /// which this crate does not depend on.
 pub const MAX_EVENTS_PER_WAIT: usize = 50;
+
+/// What one `WaitSessionWatchEvents` call asks for, once its arguments are read.
+// `Eq` fell away with the `activity` filter it carries: a `Value` compares by `PartialEq` only.
+#[derive(Debug, Clone, PartialEq)]
+pub struct WatchStreamRequest {
+    /// The caller's watches to stream, as `CreateSessionWatch` returned them.
+    pub watch_ids: Vec<String>,
+    /// The `next_ack_seq` of the batch the caller printed; `None` on a stream's first call.
+    pub ack_seq: Option<u64>,
+    /// The stream the call continues; `None` starts one.
+    pub stream_id: Option<String>,
+    /// How long to hold the call, at most `MAX_WATCH_WAIT_MS`; `DEFAULT_WATCH_WAIT_MS` when the
+    /// call names none.
+    pub timeout_ms: u64,
+    /// The call returns once it holds this many events, and carries at most this many: from 1 to
+    /// [`MAX_EVENTS_PER_WAIT`], 1 when the call names none.
+    pub max_events: usize,
+    /// How long the call keeps collecting after its first event, while it holds fewer than
+    /// `max_events`: at most `MAX_SETTLE_MS`, 0 when the call names none.
+    pub settle_ms: u64,
+    /// Which kinds this call returns, a subset of what the watches match; every kind when empty.
+    pub kinds: Vec<String>,
+    /// Which sessions' events this call returns; every session the watches cover when empty.
+    pub session_ids: Vec<String>,
+    /// The `activity` filter this call narrows its watches' with, as the call named it; `None`
+    /// narrows by nothing. The daemon validates it — a `text` that is not a regular expression
+    /// refuses the wait.
+    pub activity: Option<Value>,
+}

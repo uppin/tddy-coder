@@ -10,15 +10,15 @@ use tddy_agent_launch::back_channel::native_peer_name_of;
 use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::session::{ListSessionsRequest, Signal};
-use tddy_tool_engine::delivery_route::{delivery_route_for, DeliveryInputs};
-use tddy_tool_engine::project_home_tools::{
-    ListProjectSessionsResult, ListedSession, ProjectHomePort,
+use tddy_tool_engine_api::api::follow::{SessionActivity, ToolCallBodies, TranscriptItem};
+use tddy_tool_engine_api::api::project_home::{
+    ListProjectSessionsResult, ListedSession, ProjectHomePort, RefreshQueued, TerminationAnswer,
+    WorktreeEntry,
 };
-use tddy_tool_engine::project_home_worktree_tools::WorktreeEntry;
-use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, TranscriptItem};
-use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine_api::api::start_ledger::{StartHandle, StartLedgerRecord};
+use tddy_tool_engine_api::api::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine_api::api::start_session_args::{StartContext, StartSessionArgs};
+use tddy_tool_engine_session_tools::delivery_route::{delivery_route_for, DeliveryInputs};
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;
@@ -82,7 +82,9 @@ impl ProjectHomePort for DaemonProjectHome {
             .map(|s| ListedSession {
                 delivery_route: Some(delivery_route_for(&DeliveryInputs {
                     peer_name: &native_peer_name_of(&s.session_id),
-                    agent: agents.for_session_type(&s.session_type),
+                    agent_has_peer_name: agents
+                        .for_session_type(&s.session_type)
+                        .is_some_and(|agent| agent.peer_name().is_some()),
                     on_target: s.target.is_some() || !s.ssh_config_host.is_empty(),
                     orchestrator_is_native_peer,
                 })),
@@ -339,10 +341,7 @@ impl ProjectHomePort for DaemonProjectHome {
     /// Stop `target`'s agent as a `terminate_session` task — SIGTERM, the stop grace, then
     /// SIGKILL — answering once it is gone (`#hard-stop` 1/5, `#start-parity` 7/9). The record,
     /// worktree and branch are left as they are.
-    async fn terminate_session(
-        &self,
-        target: &SessionTarget,
-    ) -> anyhow::Result<tddy_tool_engine::project_home_terminate::TerminationAnswer> {
+    async fn terminate_session(&self, target: &SessionTarget) -> anyhow::Result<TerminationAnswer> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
         let report = self
             .launch
@@ -356,16 +355,14 @@ impl ProjectHomePort for DaemonProjectHome {
             )
             .await
             .map_err(status_error)?;
-        Ok(
-            tddy_tool_engine::project_home_terminate::TerminationAnswer {
-                task_id: report.task_id,
-                outcome: report.outcome,
-                capture_path: report
-                    .capture_path
-                    .map(|path| path.display().to_string())
-                    .unwrap_or_default(),
-            },
-        )
+        Ok(TerminationAnswer {
+            task_id: report.task_id,
+            outcome: report.outcome,
+            capture_path: report
+                .capture_path
+                .map(|path| path.display().to_string())
+                .unwrap_or_default(),
+        })
     }
 
     /// Enqueue the Worktrees screen's size walk: one worktree (membership-checked on git's own
@@ -375,7 +372,7 @@ impl ProjectHomePort for DaemonProjectHome {
         &self,
         project_id: &str,
         path: Option<&str>,
-    ) -> anyhow::Result<tddy_tool_engine::project_home_disk_refresh::RefreshQueued> {
+    ) -> anyhow::Result<RefreshQueued> {
         let worktrees = self
             .host_worktrees("RefreshWorktreeDiskUsage")
             .map_err(anyhow::Error::msg)?;
@@ -413,7 +410,7 @@ impl ProjectHomePort for DaemonProjectHome {
         for target in &targets {
             calculator.enqueue(project_id, target).await;
         }
-        Ok(tddy_tool_engine::project_home_disk_refresh::RefreshQueued {
+        Ok(RefreshQueued {
             queued: targets.len(),
         })
     }

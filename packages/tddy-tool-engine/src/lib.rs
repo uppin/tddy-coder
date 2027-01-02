@@ -10,7 +10,6 @@ pub(crate) use tddy_automations_api::api as automations_api;
 pub mod agent_tool_defs;
 pub mod automation_tools;
 pub(crate) mod contained_shell;
-pub mod delivery_route;
 pub(crate) mod edited_region;
 mod engine_exec_tools;
 mod executors;
@@ -380,24 +379,12 @@ fn tool_delete(
 /// (docs/ft/daemon/session-agent-roster.md § Enforced at two layers).
 pub mod dynamic_proxy;
 
-/// The `exec_tools.ExecToolService` entry — `#unbundle` node 8, family L.
-///
-/// This crate defines the ten tools, executes them, and — with this — serves them. One catalog, one
-/// executor, one served coordinate.
-///
-/// Until node 5 there were three copies of that catalog: this crate's, a hand-written
-/// `RemoteToolDef` clone in `tddy-tools`, and a guard test in the daemon, kept in step by matched
-/// tests in both crates. Node 5 collapsed the clone. Node 8 deletes the guards, because with one
-/// catalog they compare a value to itself — and a test whose failure is impossible reads as coverage
-/// without being any.
-pub mod exec_tool_entry;
-pub mod exec_tool_service;
 mod lsp_tools;
 mod project_home_catalogue;
-mod project_home_listing;
 mod project_home_target_host;
 mod project_home_worktree_read;
 mod search_tools;
+mod session_ports;
 mod shell_tool;
 use crate::lsp_tools::tool_lsp;
 use crate::lsp_tools::tool_read_lints;
@@ -407,8 +394,4 @@ use crate::search_tools::tool_grep;
 use crate::shell_tool::register_sync_task;
 use crate::shell_tool::tool_await;
 use crate::shell_tool::tool_shell;
-pub use exec_tool_entry::{build_exec_tool_entry, EXEC_TOOL_SERVICE, IN_JAIL_RELAYABLE_EXEC_TOOLS};
-pub use exec_tool_service::{ExecToolHandler, ExecToolServiceImpl};
-
-#[cfg(test)]
-mod unbundle_exec_tool_entry_tests;
+pub use tddy_tool_engine_api::api::exec_tool::{EXEC_TOOL_SERVICE, IN_JAIL_RELAYABLE_EXEC_TOOLS};

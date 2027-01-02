@@ -13,19 +13,7 @@ use crate::project_home_tools::{target_host_property, tool_def, TARGET_DAEMON_IN
 use crate::ToolOutcome;
 use tddy_tool_engine_contract::ToolDef;
 
-pub const TERMINATE_SESSION: &str = "TerminateSession";
-
-/// What a `TerminateSession` stop ended as: the `terminate_session` task the stop ran as, and
-/// how the agent ended (`#hard-stop` 1/5).
-#[derive(Debug, Clone, Default)]
-pub struct TerminationAnswer {
-    /// The `terminate_session` task's id; empty when the stop ran no task.
-    pub task_id: String,
-    /// How the agent ended. The answer comes only once it is gone.
-    pub outcome: StopOutcome,
-    /// The capture taken before the kill (`#hard-stop` 2/5); empty when none was.
-    pub capture_path: String,
-}
+pub(crate) use tddy_tool_engine_session_tools::tool_names::TERMINATE_SESSION;
 
 /// The tool's definition.
 pub fn terminate_session_tool_def() -> Option<ToolDef> {

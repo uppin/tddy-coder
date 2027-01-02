@@ -1,9 +1,8 @@
 //! `RefreshWorktreeDiskUsage` says what it refreshes and where to read the progress
 //! (`#start-parity` 8/9).
 
-use tddy_tool_engine::project_home_disk_refresh::{
-    refresh_worktree_disk_usage_tool_def, REFRESH_WORKTREE_DISK_USAGE,
-};
+use tddy_tool_engine::project_home_disk_refresh::refresh_worktree_disk_usage_tool_def;
+use tddy_tool_engine_session_tools::tool_names::REFRESH_WORKTREE_DISK_USAGE;
 
 #[test]
 fn it_refreshes_one_worktree_or_all_and_says_where_progress_is_read() {

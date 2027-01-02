@@ -6,6 +6,7 @@
 
 pub mod app_debug_tools;
 pub mod base_freshness_tools;
+pub mod delivery_route;
 pub mod host_tools;
 pub mod path_access_tools;
 pub mod session_file_tools;
@@ -13,6 +14,9 @@ pub mod session_message_tools;
 pub mod target_host;
 pub mod task_tools;
 pub mod tool_def;
+pub mod tool_names;
+pub mod tool_rules;
+pub mod watch_stream_request;
 pub mod work_group_session_tools;
 pub mod work_group_tools;
 pub mod work_item_annotation_tools;
