@@ -52,6 +52,9 @@ pub(crate) struct StackToolArgs {
     pub(crate) options: Vec<crate::work_item_decision_tools::QuestionOptionArg>,
     pub(crate) recommendation: Option<String>,
     pub(crate) rationale: Option<String>,
+    /// `work_item_report`'s status line and badges (its note is `note`).
+    pub(crate) status: Option<String>,
+    pub(crate) badges: Vec<crate::work_item_report_tools::ReportBadgeArg>,
     /// `work_item_open_pr`'s PR text and whether it opens as a draft (default: yes).
     pub(crate) body: Option<String>,
     pub(crate) draft: Option<bool>,
@@ -175,6 +178,12 @@ pub(crate) fn work_queue_op_of(
                 item_id: required(tool_name, args.item_id, "item_id")?,
             }
         }
+        crate::work_item_report_tools::WORK_ITEM_REPORT => WorkQueueOp::Report {
+            item_id: required(tool_name, args.item_id, "item_id")?,
+            status: args.status,
+            note: args.note,
+            badges: args.badges,
+        },
         WORK_ITEM_UNASSIGN_PR => WorkQueueOp::UnassignPr {
             item_id: required(tool_name, args.item_id, "item_id")?,
         },

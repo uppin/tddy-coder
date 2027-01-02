@@ -164,6 +164,7 @@ fn a_project_home_session_is_advertised_its_read_only_tools_and_the_project_home
             "work_item_open_pr",
             "work_item_ask_operator",
             "work_item_withdraw_question",
+            "work_item_report",
             "work_item_propagate",
             "work_queue_land",
             "PostSessionMessage",

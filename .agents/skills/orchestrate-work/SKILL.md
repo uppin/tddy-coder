@@ -221,7 +221,10 @@ have no way to read.
 
 For example, in tddy: a session reports with `tddy-tools send --to <your session id>` — on your
 host or on any other connected host; a child on another host finds your host from its own start
-record, so it needs no `--host`.
+record, so it needs no `--host`. A child that works a work-queue item also reports its progress to
+**that item** with `tddy-tools report --queue <your session id> --item <its item> [--host <your host>]`
+(`--status`, `--note`, `--badge key=text:tone`): the queue view shows it, and the command exits non-zero
+naming why when the queue's host did not take it. `send` stays for conversation.
 
 ### 6.2 Keep listening — subscribe right after the start
 

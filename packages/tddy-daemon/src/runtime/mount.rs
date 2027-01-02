@@ -307,6 +307,13 @@ impl BuildContext {
                 Arc::new(tddy_daemon_kernel::now_unix_ms),
             ),
         ));
+        // A session's report on its own item is written through the user's routing door
+        // (`#queue-truth` 11/12).
+        hosted.rpc_handlers.attach_session_reports(Arc::new(
+            tddy_work_queue::state_sync::HostSessionReports::new(
+                Arc::clone(&shared.queue_sync) as _
+            ),
+        ));
         // The pull request each work item carries is kept on the item from the host's GitHub
         // inbox (`#queue-truth` 7/12): assignment edits start and stop its sync, and one task
         // drains the inbox events for it. A host with no inbox syncs no pull requests.

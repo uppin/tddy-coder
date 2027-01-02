@@ -232,6 +232,11 @@ pub(crate) struct ProjectHomeHost {
     /// those tools and the answer are refused until it is attached.
     pub(crate) operator_decisions:
         Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::QueueOperatorDecisions>>>,
+    /// What writes a session's report to its own item (`#queue-truth` 11/12), late-bound by
+    /// [`RpcHandlers::attach_session_reports`](crate::RpcHandlers::attach_session_reports); that
+    /// tool is refused until it is attached.
+    pub(crate) session_reports:
+        Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::QueueSessionReports>>>,
     /// What runs a stack's operations, late-bound by
     /// [`RpcHandlers::attach_work_queue_engine`](crate::RpcHandlers::attach_work_queue_engine); a
     /// call that runs one is refused when nothing is attached.
@@ -318,6 +323,7 @@ impl ExecToolRpcHandler {
                 work_queue_github: Arc::new(OnceLock::new()),
                 holds_refresh: Arc::new(OnceLock::new()),
                 operator_decisions: Arc::new(OnceLock::new()),
+                session_reports: Arc::new(OnceLock::new()),
                 work_queue_engine: work_queue_tools::AttachedEngine::default(),
                 group_session_start: Arc::new(OnceLock::new()),
                 worktree_free_space: Arc::new(OnceLock::new()),
@@ -433,6 +439,13 @@ impl ExecToolRpcHandler {
         &self,
     ) -> Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::QueueOperatorDecisions>>> {
         Arc::clone(&self.project_home_host.operator_decisions)
+    }
+
+    /// The late-bound session-reports cell, shared with the families that attach it.
+    pub(crate) fn session_reports_cell(
+        &self,
+    ) -> Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::QueueSessionReports>>> {
+        Arc::clone(&self.project_home_host.session_reports)
     }
 
     /// The late-bound stack-tools GitHub cell, shared with the families that attach it.

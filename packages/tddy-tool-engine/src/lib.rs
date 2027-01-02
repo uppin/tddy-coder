@@ -56,6 +56,7 @@ pub mod work_item_file_tools;
 pub mod work_item_git_tools;
 pub mod work_item_link_tools;
 pub mod work_item_open_pr_tools;
+pub mod work_item_report_tools;
 pub mod work_queue_access;
 pub mod work_queue_land_tools;
 pub mod work_queue_limits_tools;

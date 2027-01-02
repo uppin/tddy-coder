@@ -32,14 +32,27 @@ pub fn work_queue_access_of(
     queue
         .nodes
         .iter()
-        .any(|item| {
-            item.session_id.as_deref() == Some(caller)
-                || item
-                    .linked_sessions
-                    .iter()
-                    .any(|linked| linked.session_id == caller)
-        })
+        .any(|item| works_item(item, caller))
         .then_some(WorkQueueAccess::Addressed)
+}
+
+/// `#queue-truth` 11/12: whether `caller` may report to `item_id` of `queue` — only the item whose
+/// session it is, or which links it.
+pub fn may_report_to(caller: &str, queue: &WorkQueue, item_id: &str) -> bool {
+    queue
+        .nodes
+        .iter()
+        .filter(|item| item.node_id == item_id)
+        .any(|item| works_item(item, caller))
+}
+
+/// Whether `session_id` is the session of `item` or one it links.
+fn works_item(item: &tddy_changeset_format::changeset::WorkItem, session_id: &str) -> bool {
+    item.session_id.as_deref() == Some(session_id)
+        || item
+            .linked_sessions
+            .iter()
+            .any(|linked| linked.session_id == session_id)
 }
 
 /// The work tools a session with `access` is offered (none for `None`): the plan and read tools,

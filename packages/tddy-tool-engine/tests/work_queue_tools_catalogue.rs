@@ -75,6 +75,7 @@ const EVERY_PLAN_TOOL: &[&str] = &[
     "work_item_open_pr",
     "work_item_ask_operator",
     "work_item_withdraw_question",
+    "work_item_report",
 ];
 
 #[test]
@@ -100,6 +101,7 @@ fn each_access_is_offered_its_work_tool_set() {
                 "work_pr_read".to_string(),
                 "work_item_list_files".to_string(),
                 "work_group_status".to_string(),
+                "work_item_report".to_string(),
             ],
             Vec::<String>::new(),
         ]

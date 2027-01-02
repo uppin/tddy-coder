@@ -107,11 +107,67 @@ impl RoutedStateSync {
             .collect()
     }
 
+    /// `#queue-truth` 11/12: apply `writes` and, for a queue on another daemon, send them now and
+    /// answer only once that daemon has them. Not delivered → `Err` naming the daemon and the
+    /// route's reason, the batch still in the outbox for the next pass (which the daemon's delivery
+    /// loop is woken for) — the caller is told now, and nothing is lost.
+    pub async fn apply_confirmed(
+        &self,
+        item: &RoutedItemRef,
+        writes: &[SignalWrite],
+        source: &str,
+    ) -> Result<Vec<QueueChange>, StateSyncError> {
+        if writes.is_empty() {
+            return Ok(Vec::new());
+        }
+        let queue_host = item.queue_daemon_instance_id.as_str();
+        if queue_host.is_empty() || queue_host == self.this_daemon_instance_id {
+            return self.local.apply(&item.item, writes, source).await;
+        }
+        let pass = self.delivering.lock().await;
+        let (origin, sequence) = {
+            let _sending = self.sending.lock().unwrap_or_else(|p| p.into_inner());
+            let batch = RemoteItemSignals {
+                item: item.item.clone(),
+                writes: writes.to_vec(),
+                source: source.to_string(),
+                origin_daemon_instance_id: self.this_daemon_instance_id.clone(),
+                sequence: self.outbox.next_sequence()?,
+            };
+            let kept = (batch.origin_daemon_instance_id.clone(), batch.sequence);
+            self.outbox.enqueue(queue_host, batch)?;
+            kept
+        };
+        let outcomes = self.send_waiting().await?;
+        let still_waiting = self.outbox.pending()?.into_iter().any(|waiting| {
+            waiting.batch.origin_daemon_instance_id == origin && waiting.batch.sequence == sequence
+        });
+        let failed = outcomes.get(queue_host).and_then(|o| o.failed.clone());
+        drop(pass);
+        self.report_outcomes(outcomes).await;
+        if !still_waiting {
+            return Ok(Vec::new());
+        }
+        self.work.notify_one();
+        let reason = failed.map(|e| e.0).unwrap_or_default();
+        Err(StateSyncError::Refused(format!(
+            "queue host {queue_host} did not take the report: {reason}"
+        )))
+    }
+
     /// One delivery pass over the outbox: each waiting batch is sent, acknowledged when its host
     /// applied it, kept otherwise; a route failing past the window is announced once, and again
     /// when it recovers. The daemon runs a pass on its retry timer and when a peer reconnects.
     pub async fn deliver_pending(&self) -> Result<(), StateSyncError> {
-        let _pass = self.delivering.lock().await;
+        let pass = self.delivering.lock().await;
+        let outcomes = self.send_waiting().await?;
+        drop(pass);
+        self.report_outcomes(outcomes).await;
+        Ok(())
+    }
+
+    /// Send every waiting batch, once; the caller holds the delivery lock.
+    async fn send_waiting(&self) -> Result<BTreeMap<String, HostOutcome>, StateSyncError> {
         let mut outcomes: BTreeMap<String, HostOutcome> = BTreeMap::new();
         for waiting in self.outbox.pending()? {
             let host = waiting.queue_daemon_instance_id;
@@ -132,10 +188,13 @@ impl RoutedStateSync {
                 }
             }
         }
+        Ok(outcomes)
+    }
+
+    async fn report_outcomes(&self, outcomes: BTreeMap<String, HostOutcome>) {
         for (host, outcome) in outcomes {
             self.report(host, outcome).await;
         }
-        Ok(())
     }
 
     /// Tell the route's health what the pass did to `host`, and announce what that changes. A pass

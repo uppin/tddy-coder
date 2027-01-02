@@ -93,6 +93,7 @@ fn the_owner_is_offered_every_work_tool_except_creation() {
         .chain(tddy_tool_engine::work_group_tools::WORK_GROUP_TOOL_NAMES.iter())
         .chain(WORK_ITEM_OPEN_PR_TOOL_NAMES.iter())
         .chain(tddy_tool_engine::work_item_decision_tools::WORK_ITEM_DECISION_TOOL_NAMES.iter())
+        .chain(tddy_tool_engine::work_item_report_tools::WORK_ITEM_REPORT_TOOL_NAMES.iter())
         .chain(WORK_ITEM_GIT_TOOL_NAMES.iter())
         .map(|name| name.to_string())
         .collect();
@@ -109,6 +110,7 @@ fn an_addressed_session_is_offered_the_reads_and_nobody_else_anything() {
                 PR_READ.to_string(),
                 "work_item_list_files".to_string(),
                 "work_group_status".to_string(),
+                "work_item_report".to_string(),
             ],
             Vec::<String>::new()
         )
@@ -124,5 +126,20 @@ fn work_item_open_pr_is_offered_to_the_queue_owner_only() {
             names(Some(WorkQueueAccess::Addressed)).contains(&WORK_ITEM_OPEN_PR.to_string()),
         ),
         (true, false)
+    );
+}
+
+#[test]
+fn a_session_cannot_report_to_an_item_that_does_not_address_it() {
+    // `#queue-truth` 11/12: a worker reports to its own item, and to no other.
+    let queue = a_queue_linking(&["worker-1", "worker-2"]);
+
+    assert_eq!(
+        (
+            tddy_tool_engine::work_queue_access::may_report_to("worker-1", &queue, "n1"),
+            tddy_tool_engine::work_queue_access::may_report_to("worker-1", &queue, "n2"),
+            tddy_tool_engine::work_queue_access::may_report_to("stranger", &queue, "n1"),
+        ),
+        (true, false, false)
     );
 }

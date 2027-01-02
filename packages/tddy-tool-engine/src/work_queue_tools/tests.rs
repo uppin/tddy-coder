@@ -614,3 +614,37 @@ fn the_operator_question_tools_parse_into_their_ops() {
         )
     );
 }
+
+// ── a session's report on its own item (`#queue-truth` 11/12) ──────────────────────────────
+
+#[test]
+fn the_report_tool_parses_into_its_op_and_needs_an_item() {
+    use crate::work_item_report_tools::{ReportBadgeArg, WORK_ITEM_REPORT};
+    assert_eq!(
+        (
+            parsed(
+                WORK_ITEM_REPORT,
+                json!({
+                    "item_id": "n11",
+                    "status": "red phase done",
+                    "note": "contract pushed",
+                    "badges": [{ "key": "phase", "text": "red", "tone": "warning" }],
+                })
+            ),
+            parsed(WORK_ITEM_REPORT, json!({ "status": "x" })).is_err(),
+        ),
+        (
+            Ok(WorkQueueOp::Report {
+                item_id: "n11".to_string(),
+                status: Some("red phase done".to_string()),
+                note: Some("contract pushed".to_string()),
+                badges: vec![ReportBadgeArg {
+                    key: "phase".to_string(),
+                    text: "red".to_string(),
+                    tone: Some("warning".to_string()),
+                }],
+            }),
+            true,
+        )
+    );
+}

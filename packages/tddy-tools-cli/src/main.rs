@@ -13,7 +13,7 @@ use tddy_tool_engine::agent_tool_defs::agent_tool_defs;
 use tddy_tools::server::PermissionServer;
 use tddy_tools::{
     cli, index_client, monitor_cli, notify_cli, pty_relay, remote_cli, rename_session_cli,
-    send_cli, session_hook,
+    report_cli, send_cli, session_hook,
 };
 use tddy_workflow_recipes::schema::EmbeddedGoalSchemas;
 
@@ -134,6 +134,11 @@ enum Subcommand {
     /// typed into its terminal (`--to <session-id>`, `--reply-to <message-id>`, text or `-` for
     /// stdin). Prints the message's id as JSON; exits non-zero with the reason when refused.
     Send(send_cli::SendArgs),
+
+    /// Report your progress to your own work item — a status line (`--status`), a note for its change
+    /// log (`--note`) and badges (`--badge key=text:tone`) — with `--queue <owner-session-id>` and
+    /// `--item <id>`. Exits non-zero, naming why, when the queue's host did not take it.
+    Report(report_cli::ReportArgs),
 
     /// Enumerate the models an agent supports (JSON on stdout). Queries the underlying agent
     /// command where possible (cursor `--list-models`, ACP `available_models`), else a curated list.
@@ -417,6 +422,7 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         }
         Some(Subcommand::Monitor(s)) => std::process::exit(monitor_cli::run_monitor(s).await),
         Some(Subcommand::Send(s)) => std::process::exit(send_cli::run_send(s).await),
+        Some(Subcommand::Report(s)) => std::process::exit(report_cli::run_report(s).await),
         Some(Subcommand::ListModels(s)) => {
             tddy_tools::list_models::run_list_models(
                 &s,

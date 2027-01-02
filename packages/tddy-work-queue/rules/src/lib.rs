@@ -8,6 +8,7 @@ pub mod internal_status;
 pub mod item_annotations;
 pub mod item_files;
 pub mod item_links;
+pub mod item_reports;
 pub mod item_signals;
 pub mod line_branches;
 pub mod lineage;
