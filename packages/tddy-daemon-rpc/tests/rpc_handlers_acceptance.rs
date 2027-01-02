@@ -16,9 +16,9 @@ use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_rpc::WorkQueueServiceImpl;
 use tddy_daemon_rpc::{build_project_entry, ProjectServiceImpl};
 use tddy_daemon_rpc::{
-    CatalogRpcHandler, ExecToolRpcHandler, ProjectRpcHandler, WorkQueueRpcHandler,
+    CatalogRpcHandler, CatalogServiceImpl, ExecToolRpcHandler, ProjectRpcHandler,
+    WorkQueueRpcHandler,
 };
-use tddy_discovery::CatalogServiceImpl;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::catalog::{CatalogService, ListToolsRequest};

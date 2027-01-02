@@ -6,7 +6,7 @@ use std::path::Path;
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_daemon_kernel_api::api::agent_list_mapping::agent_allowlist_rows;
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_discovery::harness_profile::{harness_profile_rows, load_harness_profiles_on};
+use tddy_discovery_api::api::harness_profile::{harness_profile_rows, DirectoryHarnessProfiles};
 use tddy_model_registry_api::api::assistants::RegistryAssistants;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::catalog::AgentInfo as CatalogAgentInfo;
@@ -29,7 +29,7 @@ pub(super) async fn listed_agents(
     };
     let registry = CodingAgentRegistry::load(&**fs, &tddy_data_dir.join("tools"))
         .map_err(|e| Status::internal(format!("load the coding agent tools: {e}")))?;
-    let profiles = load_harness_profiles_on(&**fs, &tddy_data_dir.join("agents"));
+    let profiles = DirectoryHarnessProfiles.profiles_in(&**fs, &tddy_data_dir.join("agents"));
     let agents = agent_allowlist_rows(config, &assistants)
         .into_iter()
         .map(|row| (row.id, row.display_label))

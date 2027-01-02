@@ -2,7 +2,7 @@ use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 use async_trait::async_trait;
 use tddy_coding_agent_specs::Capability;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_discovery::subagent::PermissionAnswer;
+use tddy_discovery_api::api::subagent::permission::PermissionAnswer;
 use tddy_session_activity_api::api::session_answers::{AnsweringCaller, QuestionAnswer};
 use tddy_tool_engine::project_home_answer_tools::ProjectHomeAnswerPort;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};

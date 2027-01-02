@@ -1,4 +1,4 @@
-//! Family A — [`tddy_discovery::catalog_service::CatalogHandler`], answered by
+//! Family A — [`crate::catalog_service::CatalogHandler`], answered by
 //! [`CatalogRpcHandler`].
 
 use async_trait::async_trait;
@@ -22,7 +22,7 @@ use tddy_session_lifecycle::connection_service::{
 use tddy_spawn::spawner;
 
 #[async_trait]
-impl tddy_discovery::catalog_service::CatalogHandler for CatalogRpcHandler {
+impl crate::catalog_service::CatalogHandler for CatalogRpcHandler {
     async fn list_tools(
         &self,
         _request: Request<ListToolsRequest>,

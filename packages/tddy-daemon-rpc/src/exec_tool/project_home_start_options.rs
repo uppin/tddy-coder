@@ -7,7 +7,7 @@
 //! A list whose source this host does not have, or that its source refused, is empty and says why in
 //! its `*_unavailable` field. Any other failure of a source fails the answer.
 
-use tddy_discovery::catalog_service::CatalogHandler;
+use crate::catalog_service::CatalogHandler;
 use tddy_host_service::HostServiceImpl;
 use tddy_projects_api::api::ProjectHandler;
 use tddy_rpc::Request;

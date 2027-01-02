@@ -149,7 +149,7 @@ pub(super) type BinaryLocalSocketServices = crate::local_socket_server::LocalSoc
     tddy_terminal_rpc::TerminalSessionServiceImpl,
     tddy_session_lifecycle::connection_service::PeerRoutedSessionAgents,
     tddy_session_lifecycle::connection_service::PeerRoutedActivity,
-    tddy_discovery::CatalogServiceImpl<tddy_daemon_rpc::CatalogRpcHandler>,
+    tddy_daemon_rpc::CatalogServiceImpl<tddy_daemon_rpc::CatalogRpcHandler>,
     tddy_tool_engine::ExecToolServiceImpl<tddy_daemon_rpc::ExecToolRpcHandler>,
     tddy_daemon_rpc::WorkQueueServiceImpl<tddy_daemon_rpc::WorkQueueRpcHandler>,
 >;

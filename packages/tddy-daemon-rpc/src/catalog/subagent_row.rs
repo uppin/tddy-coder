@@ -10,7 +10,7 @@ use tddy_session_lifecycle::connection_service::{
 
 /// One resolved def as the `ListSubagents` row a picker attaches from.
 pub(super) fn subagent_info(
-    def: &tddy_discovery::agent_def::SpecializedAgentDef,
+    def: &tddy_discovery_api::api::agent_def::SpecializedAgentDef,
     daemon_instance_id: &str,
 ) -> Result<SubagentInfo, tddy_core::AgentIdError> {
     Ok(SubagentInfo {
@@ -23,7 +23,7 @@ pub(super) fn subagent_info(
             .unwrap_or_else(|| def.name.clone()),
         model: def.model.clone(),
         daemon_instance_id: daemon_instance_id.to_string(),
-        replaces: tddy_discovery::subagent::normalize_replaced_tools(&def.replaces),
+        replaces: tddy_discovery_api::api::subagent::normalize_replaced_tools(&def.replaces),
         tools: def_tool_names(def),
         kind: tddy_service_interface::proto::types::AgentKind::Model as i32,
         harness: String::new(),
