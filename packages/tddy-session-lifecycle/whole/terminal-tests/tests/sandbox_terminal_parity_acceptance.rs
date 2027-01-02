@@ -25,7 +25,9 @@
 //! channels and everything the bridge asks a terminal for — including the four absences
 //! `SandboxTerminalSession` synthesises an answer for.
 
+#[path = "../../../tests/sandbox_tab_support/mod.rs"]
 mod sandbox_tab_support;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

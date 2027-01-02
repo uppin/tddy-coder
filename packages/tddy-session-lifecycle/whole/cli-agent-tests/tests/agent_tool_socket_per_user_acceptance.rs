@@ -13,7 +13,9 @@
 //!
 //! Changeset: docs/dev/changesets/2026-11-07-agent-tool-socket-per-os-user.md
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

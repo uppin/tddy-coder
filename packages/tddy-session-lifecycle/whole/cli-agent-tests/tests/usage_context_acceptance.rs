@@ -9,7 +9,9 @@
 //! built-in `claude.yaml` dropped in as `acme`, its binary a stub. The jailed start runs a real
 //! Seatbelt jail, so it is macOS-only.
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use agent_registry_support::{

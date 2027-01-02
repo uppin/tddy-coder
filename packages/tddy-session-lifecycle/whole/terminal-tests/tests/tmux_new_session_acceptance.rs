@@ -9,6 +9,7 @@
 //! tmux is touched. The session's identity maps to the OS user running the test, so the tab runs as
 //! that user without a privilege change. Tests mutate the process environment, so they run serially.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use support::*;

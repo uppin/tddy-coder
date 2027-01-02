@@ -18,6 +18,7 @@
 //! CLI open an interactive chat picker that would wedge the PTY. The argv assertions therefore
 //! check the flag and its id as an adjacent pair, never just that `--resume` is present.
 
+#[path = "../../../tests/cursor_cli_support/mod.rs"]
 mod cursor_cli_support;
 
 use std::path::{Path, PathBuf};

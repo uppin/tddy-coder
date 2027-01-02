@@ -5,7 +5,9 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-shutdown-tasks.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
+#[path = "../../../tests/tmux_agent_support/mod.rs"]
 mod tmux_agent_support;
 
 use std::sync::Arc;

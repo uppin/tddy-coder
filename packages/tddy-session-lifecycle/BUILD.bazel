@@ -94,23 +94,6 @@ tddy_rust_crate(
         "//packages/tddy-pty/testing:tddy-pty-testing",
         "//packages/tddy-stdio-testing",
     ],
-    # Tests Bazel's sandbox cannot host, one capability per file.
-    #
-    # Host tools Bazel does not deliver: `tmux` (on macOS off the sandbox's `PATH`), `ssh` and `ssh-keygen` (a target reached
-    # over the host's OpenSSH): `bazel test --config=host-tools`, which forwards the host's `PATH`.
-    nonhermetic_tests = {
-        # tmux
-        "tests/claude_cli_tmux_reattach_acceptance.rs": "host-tools",
-        "tests/cli_harness_tmux_acceptance.rs": "host-tools",
-        "tests/primary_checkout_claim_acceptance.rs": "host-tools",
-        "tests/resume_tab_roster_acceptance.rs": "host-tools",
-        "tests/shutdown_terminations.rs": "host-tools",
-        "tests/tab_roster_acceptance.rs": "host-tools",
-        "tests/tmux_new_session_acceptance.rs": "host-tools",
-        "tests/tmux_tabs_acceptance.rs": "host-tools",
-        "tests/tmux_wrapped_tab_acceptance.rs": "host-tools",
-        "tests/yaml_only_agent_acceptance.rs": "host-tools",
-    },
     per_test_data = {
         "tests/launcher_names_no_agent.rs": ["//packages/tddy-coding-agent-specs/files:specs"],
         "tests/no_agent_name_gates.rs": ["//:workspace-cargo-files"],

@@ -10,7 +10,9 @@
 //! `agent_terminal_tabs_acceptance.rs`. Serial — the tmux socket directory is process-wide
 //! environment.
 
+#[path = "../../../tests/cursor_cli_support/mod.rs"]
 mod cursor_cli_support;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

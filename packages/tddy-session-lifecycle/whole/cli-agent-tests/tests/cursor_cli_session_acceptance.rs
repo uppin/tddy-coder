@@ -1,5 +1,6 @@
 //! Acceptance tests: Cursor Agent CLI session type (PRD: docs/ft/daemon/cursor-cli-session.md).
 
+#[path = "../../../tests/cursor_cli_support/mod.rs"]
 mod cursor_cli_support;
 
 use std::path::PathBuf;

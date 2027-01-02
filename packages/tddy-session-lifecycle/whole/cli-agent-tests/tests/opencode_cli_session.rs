@@ -18,6 +18,7 @@ use tddy_service_interface::proto::session::{
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 
+#[path = "../../../tests/cli_harness_support/mod.rs"]
 mod cli_harness_support;
 use cli_harness_support::{
     a_daemon_config, create_test_repo_with_origin, register_project, session_host, VALID_TOKEN,

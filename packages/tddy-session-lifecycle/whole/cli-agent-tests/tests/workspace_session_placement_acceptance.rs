@@ -10,7 +10,9 @@
 //! The target placement (`target` on a workspace start) is in `remote_target_session_acceptance.rs`,
 //! beside the stand-in ssh machine it needs.
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "../../../tests/cli_harness_support/mod.rs"]
 mod cli_harness_support;
 
 use std::path::{Path, PathBuf};

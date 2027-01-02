@@ -11,6 +11,7 @@
 //! with. The jailed tests run a real Seatbelt jail with the real `tddy-sandbox-runner`, so they are
 //! macOS-only: CI (ubuntu) never runs the `jailed` module.
 
+#[path = "../../../tests/harness_clis_support/mod.rs"]
 mod harness_clis_support;
 
 use harness_clis_support::{

@@ -16,7 +16,9 @@
 //! with Claude Code installed there. Everything else is the daemon's own: the terminal RPCs, the
 //! roster, the agent-tab rule and the target tab's launch.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
+#[path = "../../../tests/target_tab_support/mod.rs"]
 mod target_tab_support;
 
 use pretty_assertions::assert_eq;

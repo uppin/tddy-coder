@@ -8,6 +8,8 @@ tddy_rust_crate(
     testonly = True,
     lib = False,
     dev_deps = [
+        "//packages/tddy-remote-shell/api:api",
+        "//packages/tddy-sandbox/api",
         "//packages/tddy-stdio-testing",
         "//packages/tddy-session-lifecycle/contract:tddy-session-lifecycle-contract",
         "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
@@ -71,6 +73,18 @@ tddy_rust_crate(
         "//packages/tddy-host-service/api:api",
         "//packages/tddy-task/terminal:tddy-task-terminal",
     ],
+    # Host tools Bazel does not deliver (`tmux`, off the sandbox's `PATH` on macOS): `bazel test --config=host-tools`,
+    # which forwards the host's `PATH`.
+    nonhermetic_tests = {
+        # tmux
+        "tests/primary_checkout_claim_acceptance.rs": "host-tools",
+        "tests/resume_tab_roster_acceptance.rs": "host-tools",
+        "tests/shutdown_terminations.rs": "host-tools",
+        "tests/tab_roster_acceptance.rs": "host-tools",
+        "tests/tmux_new_session_acceptance.rs": "host-tools",
+        "tests/tmux_tabs_acceptance.rs": "host-tools",
+        "tests/tmux_wrapped_tab_acceptance.rs": "host-tools",
+    },
     # The suites share `tddy-session-lifecycle`'s fixtures with `#[path]`, so its tests directory compiles into them.
     test_compile_data = ["//packages/tddy-session-lifecycle:tddy-session-lifecycle-cargo-files"],
     # The suites find `tddy-acp-stub`, `tddy-demo-tui` and `tddy-tools` through `TDDY_WORKSPACE_BIN_DIR`, and a sandboxed

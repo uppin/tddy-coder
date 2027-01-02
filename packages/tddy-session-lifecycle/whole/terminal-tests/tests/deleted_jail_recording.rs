@@ -4,7 +4,9 @@
 //!
 //! Feature: docs/ft/daemon/terminal-sessions.md § History of a stopped agent terminal
 
+#[path = "../../../tests/sandbox_tab_support/mod.rs"]
 mod sandbox_tab_support;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::Path;

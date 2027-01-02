@@ -21,9 +21,13 @@
 //! from `ListTerminalSessions`, the stub harnesses' launch logs, the private tmux server and the
 //! response. Serial — the tmux socket directory is process-wide.
 
+#[path = "../../../tests/resume_roster_support/mod.rs"]
 mod resume_roster_support;
+#[path = "../../../tests/sandbox_tab_support/mod.rs"]
 mod sandbox_tab_support;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
+#[path = "../../../tests/target_tab_support/mod.rs"]
 mod target_tab_support;
 
 use std::sync::Arc;

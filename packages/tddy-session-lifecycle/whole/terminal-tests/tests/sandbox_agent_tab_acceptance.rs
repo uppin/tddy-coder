@@ -12,7 +12,9 @@
 //! roster, the store, the listing and the stop. What the daemon's own spawn builds for the jail —
 //! the agent's exec plan and grants — is `tddy-agent-launch`'s `tab_jail_agent` unit suite.
 
+#[path = "../../../tests/sandbox_tab_support/mod.rs"]
 mod sandbox_tab_support;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::collections::BTreeSet;

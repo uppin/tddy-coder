@@ -15,7 +15,9 @@
 //! an `answer_wait_secs` (the stub standing for `claude`), orchestrated by a running acme session,
 //! and hold the child's permission hook in the daemon's real `AwaitQuestionAnswer`.
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::collections::BTreeSet;

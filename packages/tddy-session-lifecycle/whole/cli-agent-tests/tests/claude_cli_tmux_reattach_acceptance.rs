@@ -6,8 +6,9 @@
 //! *restart*: a second daemon over the same sessions directory and the same private tmux server.
 //! Serial — the tmux socket directory is process-wide environment.
 
-#[path = "support/one_goal_recipe.rs"]
+#[path = "../../../tests/support/one_goal_recipe.rs"]
 mod one_goal_recipe;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

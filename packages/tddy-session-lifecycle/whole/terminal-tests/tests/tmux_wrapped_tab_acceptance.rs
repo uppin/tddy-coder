@@ -10,6 +10,7 @@
 //! daemon over the same sessions directory and tmux server, as in
 //! `claude_cli_tmux_reattach_acceptance.rs`. Serial — the tmux socket directory is process-wide.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use pretty_assertions::assert_eq;

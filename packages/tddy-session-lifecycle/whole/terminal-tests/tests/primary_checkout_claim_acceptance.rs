@@ -11,7 +11,9 @@
 //! The holder is a live tmux-run claude-cli session whose `claude` is a stub (`tmux_agent_support`).
 //! Serial: the private tmux's socket directory is process-wide environment.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
+#[path = "../../../tests/tmux_agent_support/mod.rs"]
 mod tmux_agent_support;
 
 use pretty_assertions::assert_eq;

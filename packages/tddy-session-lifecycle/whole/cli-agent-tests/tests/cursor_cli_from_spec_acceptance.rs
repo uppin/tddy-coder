@@ -9,6 +9,7 @@
 //! with. The jailed tests run a real Seatbelt jail with the real `tddy-sandbox-runner`, so they are
 //! macOS-only: CI (ubuntu) never runs the `jailed` module.
 
+#[path = "../../../tests/cursor_cli_support/mod.rs"]
 mod cursor_cli_support;
 
 use cursor_cli_support::{

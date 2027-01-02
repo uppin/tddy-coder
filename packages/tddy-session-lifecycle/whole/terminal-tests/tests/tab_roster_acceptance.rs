@@ -7,6 +7,7 @@
 //! Driven through the daemon's own `StartTerminalSession` / `StopTerminalSession`; the roster is
 //! read back from disk. Serial — the tmux-attach tab needs the process-wide private tmux server.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use pretty_assertions::assert_eq;
