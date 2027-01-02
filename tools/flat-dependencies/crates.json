@@ -944,6 +944,16 @@
       "class": "wiring_tests_only",
       "note": "Suites of tddy-session-lifecycle that remove, read or cut a session's worktree for real"
     },
+    "tddy-session-lifecycle-whole-terminal-tests": {
+      "path": "packages/tddy-session-lifecycle/whole/terminal-tests",
+      "class": "wiring_tests_only",
+      "note": "Suites of tddy-session-lifecycle over the real terminal service: terminals, tabs and control"
+    },
+    "tddy-session-lifecycle-whole-cli-agent-tests": {
+      "path": "packages/tddy-session-lifecycle/whole/cli-agent-tests",
+      "class": "wiring_tests_only",
+      "note": "Suites of tddy-session-lifecycle that drive its CLI agents over the real terminal service"
+    },
     "tddy-session-lifecycle-whole-wiring-tests": {
       "path": "packages/tddy-session-lifecycle/whole/wiring-tests",
       "class": "wiring_tests_only",

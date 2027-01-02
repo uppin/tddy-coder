@@ -1,0 +1,93 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The suites of `tddy-session-lifecycle` over the CLI agents it runs: they drive the real `tddy-terminal-rpc` service, which a
+# deep module may not name, even in tests, while a tests-only wiring part may. No library, no binary, only
+# `test-<stem>` targets.
+tddy_rust_crate(
+    name = "tddy-session-lifecycle-whole-cli-agent-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-stdio-testing",
+        "//packages/tddy-session-lifecycle/contract:tddy-session-lifecycle-contract",
+        "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
+        "//packages/tddy-pty/testing:tddy-pty-testing",
+        "//packages/tddy-accounts",
+        "//packages/tddy-accounts/records:tddy-accounts-records",
+        "//packages/tddy-actions/contract:tddy-actions-contract",
+        "//packages/tddy-actions/testing:tddy-actions-testing",
+        "//packages/tddy-actions/tools:tddy-actions-tools",
+        "//packages/tddy-agent-launch",
+        "//packages/tddy-cli-sessions",
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-core",
+        "//packages/tddy-credentials",
+        "//packages/tddy-daemon-auth",
+        "//packages/tddy-daemon-auth/session-tokens:tddy-daemon-auth-session-tokens",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
+        "//packages/tddy-daemon-sandbox",
+        "//packages/tddy-discovery/api:api",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",
+        "//packages/tddy-stdio",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-git",
+        "//packages/tddy-git/api:api",
+        "//packages/tddy-git/testing:tddy-git-testing",
+        "//packages/tddy-github/session-token:tddy-github-session-token",
+        "//packages/tddy-host-roster/api:api",
+        "//packages/tddy-host-service",
+        "//packages/tddy-projects",
+        "//packages/tddy-rpc",
+        "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-sandbox/contract:tddy-sandbox-contract",
+        "//packages/tddy-service",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-session-activity",
+        "//packages/tddy-session-lifecycle",
+        "//packages/tddy-session-split",
+        "//packages/tddy-spawn",
+        "//packages/tddy-subagent-worktree/api:api",
+        "//packages/tddy-task/api:api",
+        "//packages/tddy-terminal-rpc",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-workspace-bins",
+        "//packages/tddy-worktree-service",
+        "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
+        "//packages/tddy-credentials/api:api",
+        "//packages/tddy-credentials/testing:tddy-credentials-testing",
+        "//packages/tddy-workflow-recipes/api:api",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-workflow",
+        "//packages/tddy-workflow-engine/api:api",
+        "//packages/tddy-projects/api:api",
+        "//packages/tddy-changeset/format:tddy-changeset-format",
+        "//packages/tddy-task/contract:tddy-task-contract",
+        "//packages/tddy-usage/records:tddy-usage-records",
+        "//packages/tddy-service/acp:tddy-service-acp",
+        "//packages/tddy-service/replay:tddy-service-replay",
+    ],
+    # Host tools Bazel does not deliver (`tmux`): `bazel test --config=host-tools`, which forwards the host's `PATH`.
+    nonhermetic_tests = {
+        # tmux
+        "tests/claude_cli_tmux_reattach_acceptance.rs": "host-tools",
+        "tests/cli_harness_tmux_acceptance.rs": "host-tools",
+        "tests/yaml_only_agent_acceptance.rs": "host-tools",
+    },
+    # The suites share `tddy-session-lifecycle`'s fixtures with `#[path]`, so its tests directory compiles into them.
+    test_compile_data = ["//packages/tddy-session-lifecycle:tddy-session-lifecycle-cargo-files"],
+    # The suites find `tddy-acp-stub`, `tddy-demo-tui` and `tddy-tools` through `TDDY_WORKSPACE_BIN_DIR`, and a sandboxed
+    # session starts `tddy-sandbox-runner` in its jail: binaries of four packages, so a staged directory of all.
+    test_bins = {
+        "tddy-acp-stub": "//packages/tddy-acp-stub",
+        "tddy-demo-tui": "//packages/tddy-demo-tui",
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole",
+        "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
+    },
+    stage_test_bins = True,
+    # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under cargo; a Bazel
+    # test binary has no such sibling, so the staged directory above is named instead.
+    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-session-lifecycle/whole/cli-agent-tests/tddy-session-lifecycle-whole-cli-agent-tests-test-bin-dir"},
+)
