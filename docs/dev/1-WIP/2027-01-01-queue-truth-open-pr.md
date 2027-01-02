@@ -14,6 +14,7 @@
 - `tddy-tool-engine`
 - `tddy-daemon-rpc`
 - `tddy-tools`
+- `tddy-github` (the real client opens the draft)
 
 ## Related Feature Documentation
 
@@ -73,6 +74,8 @@ accurate; a file added later is added here.
 | `packages/tddy-tool-engine/src/{work_queue_tools.rs, work_queue_tools/{args,defs,caller_records}.rs, read_only.rs}` | edit — op, arguments, offered list | none |
 | `packages/tddy-tool-engine/tests/work_queue_tools_catalogue.rs`, `packages/tddy-daemon-rpc/whole/worktree-tests/tests/project_home_session_tools_acceptance.rs` | edit — the tool in each exact list | none |
 | `packages/tddy-agent-launch/src/project_home_prompt.md` | edit — the orchestrator prompt names the tool | none |
+| `packages/tddy-github/src/pr_api.rs`, `packages/tddy-github/tests/pr_api_create_pr_unit.rs` | edit/new — the real client opens a draft (`create_draft_pr`, `create_pr_payload`) | none |
+| `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools.rs` | edit — the recording client forwards `create_draft_pr`, with the `mod` line | P126/P128 (row 5), P151 (row 6) |
 | `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs` | edit — the new tool name (after P383 #1711, tool definitions stay in `tddy-tool-engine/src/` and no `tddy-tools/src` edit is needed) | P383 #1711 (needs) |
 | `packages/tddy-daemon-rpc/whole/wiring-tests/tests/stack_plan_tools_acceptance.rs` | edit — tool cases | verify |
 | `.agents/commands/{green-yolo,plan-streak,yolo-streak}.md` | edit — open PRs through the queue | none |
@@ -159,6 +162,12 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - **Offered with its handler (green).** The tool joins the owner's list after the group tools (before the git tools) in the same change as its handler; it is also in the project-home allowed list, as every stack tool is.
 - **Answer shape (green).** `{ item_id, pr: { number, url, head_branch } }`, as `work_item_assign_pr` answers, read back from the queue after the write. Alternative: the whole queue — rejected as every other queue write answers the item.
 - **Verification is CI only (green, 2027-01-02).** The host is under the disk floor for a local Bazel build; every gate below is read from the PR's checks.
+
+- **The real GitHub client opens drafts (validate-changes, 2027-01-02).** The contract's `create_draft_pr` refused by default and only test fakes implemented it, so the tool would have failed in production. `RealGithubPrApi` now posts `"draft": true` (`create_pr_payload`, unit-tested) and the daemon's recording client forwards it. Found by reading the diff, not by a test — `tddy-github` is a fifth package in the footprint.
+
+## Validation Results
+
+Stack gate: stack branch (standalone, base `master`); current on `origin/master`; leak check clean (this PR's commits only). Snapshot mode: full (off). Build/lint/tests: read from CI (disk floor). Boundaries respected: no assignment, PR-watch, `work_pr_read` or signal code changed.
 
 ## TODO
 

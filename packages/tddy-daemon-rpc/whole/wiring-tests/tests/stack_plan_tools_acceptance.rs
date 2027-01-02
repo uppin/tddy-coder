@@ -1018,7 +1018,11 @@ async fn work_item_open_pr_opens_the_items_draft_as_the_project_account_and_assi
     );
     let record = a.stacks().read(THIS_PROJECT, &queue_id).unwrap();
     assert_eq!(
-        record.stack.node("n1").and_then(|n| n.pr.as_ref()).map(|pr| pr.number),
+        record
+            .stack
+            .node("n1")
+            .and_then(|n| n.pr.as_ref())
+            .map(|pr| pr.number),
         Some(OPENED_PR)
     );
 }

@@ -118,11 +118,52 @@ impl RealGithubPrApi {
         }
     }
 
+    /// `POST pulls`: open a PR of `head` onto `base`, as a draft when `draft`; its number.
+    fn open_pr(
+        &self,
+        head: &str,
+        base: &str,
+        title: &str,
+        body: &str,
+        draft: bool,
+    ) -> Result<u64, WorkflowError> {
+        let payload = create_pr_payload(head, base, title, body, draft);
+        let token = self.require_token("RealGithubPrApi::create_pr")?;
+        let resp = github_rest_common::curl_github_post_json_with_token(
+            &*self.fs,
+            &self.api_base,
+            &self.repo,
+            "pulls",
+            &payload,
+            &token,
+        )?;
+        let v: serde_json::Value = serde_json::from_str(&resp)
+            .map_err(|e| WorkflowError::WriteFailed(format!("create_pr: JSON parse: {e}")))?;
+        v.get("number").and_then(|n| n.as_u64()).ok_or_else(|| {
+            WorkflowError::WriteFailed(format!("create_pr: missing number in response: {resp}"))
+        })
+    }
+
     /// [`Self::resolve_token`] as a `WorkflowError`, for the operations that fail closed.
     pub(crate) fn require_token(&self, op: &str) -> Result<String, WorkflowError> {
         self.resolve_token()
             .map_err(|reason| WorkflowError::WriteFailed(format!("{op}: {reason}")))
     }
+}
+
+/// The body of GitHub's `POST pulls` (`#queue-truth` 3/12): a draft carries `"draft": true`; a ready
+/// PR carries no `draft` key, as before.
+pub fn create_pr_payload(head: &str, base: &str, title: &str, body: &str, draft: bool) -> String {
+    let mut payload = serde_json::json!({
+        "head": head,
+        "base": base,
+        "title": title,
+        "body": body,
+    });
+    if draft {
+        payload["draft"] = serde_json::Value::Bool(true);
+    }
+    payload.to_string()
 }
 
 /// The body of GitHub's `PUT pulls/{n}/merge` for `merge_method` (`#queue-truth` 2/12): one of
@@ -690,27 +731,17 @@ impl GithubPrApi for RealGithubPrApi {
         title: &str,
         body: &str,
     ) -> Result<u64, WorkflowError> {
-        let payload = serde_json::json!({
-            "head": head,
-            "base": base,
-            "title": title,
-            "body": body,
-        })
-        .to_string();
-        let token = self.require_token("RealGithubPrApi::create_pr")?;
-        let resp = github_rest_common::curl_github_post_json_with_token(
-            &*self.fs,
-            &self.api_base,
-            &self.repo,
-            "pulls",
-            &payload,
-            &token,
-        )?;
-        let v: serde_json::Value = serde_json::from_str(&resp)
-            .map_err(|e| WorkflowError::WriteFailed(format!("create_pr: JSON parse: {e}")))?;
-        v.get("number").and_then(|n| n.as_u64()).ok_or_else(|| {
-            WorkflowError::WriteFailed(format!("create_pr: missing number in response: {resp}"))
-        })
+        self.open_pr(head, base, title, body, false)
+    }
+
+    fn create_draft_pr(
+        &self,
+        head: &str,
+        base: &str,
+        title: &str,
+        body: &str,
+    ) -> Result<u64, WorkflowError> {
+        self.open_pr(head, base, title, body, true)
     }
 
     fn disable_auto_merge(&self, number: u64) -> Result<(), WorkflowError> {

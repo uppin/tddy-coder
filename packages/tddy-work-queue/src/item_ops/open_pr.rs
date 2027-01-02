@@ -82,7 +82,10 @@ fn base_of(queue: &WorkQueue, item: &WorkItem, input: &OpenPrInput<'_>) -> Strin
         .map(str::to_string)
         .or_else(|| {
             let parent = item.parents.first()?;
-            queue.node(parent).and_then(head_branch_of).map(str::to_string)
+            queue
+                .node(parent)
+                .and_then(head_branch_of)
+                .map(str::to_string)
         })
         .unwrap_or_else(|| input.trunk.to_string())
 }
