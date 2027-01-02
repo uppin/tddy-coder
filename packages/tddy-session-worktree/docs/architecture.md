@@ -73,6 +73,14 @@ How a branch stands against its base — behind/ahead counts and whether taking 
 - A `<remote>/` prefix on the requested base is normalised off before probing — callers pass `ProjectEntry.main_branch_ref`, usually already `origin/master`.
 - **Nothing here fetches**, so the base is read as of the last fetch. Every failure is an `Err`, never a zeroed success: a comparison that could not be made arrives byte-identical to a healthy one, so collapsing it to a default would render "could not tell" as "clean".
 
+## The port (`api/session_worktree_git.rs`)
+
+`SessionWorktreeGit` is the git work on session worktrees for a caller that depends on the interface only: `base_sync_refs`,
+`compare_base_sync`, `chain_base` and `restore_worktree`, with their values `SpawnedBranch`, `ChainBaseQuestion` and
+`RestoredWorktree`. The git program and plumbing are passed on each call, because callers resolve them per use and refuse by name
+when the host has none. `HostSessionWorktreeGit { fs }` (`src/session_worktree_git.rs`) implements it, each method over this crate's
+function of the same work.
+
 ## Session chain (`session_chain`)
 
 Resolves the `origin/...` chain integration base from a parent workflow session, and
