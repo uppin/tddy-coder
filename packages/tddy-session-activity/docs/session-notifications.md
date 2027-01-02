@@ -380,7 +380,7 @@ Propagated { onto }, Refused { action, reason }, ScheduleFired { action }}` and
   and reads the reset time after `resets`. The shared hook mapping (`hook_request::session_status_request`,
   used by `tddy-tools session-hook` and a target's hook-log follower alike) reports it as the status
   `UsageLimited`; any other `StopFailure` reports nothing. The `ReportSessionStatus` handler raises an
-  `ATTENTION_REQUIRED` `ActivityStatus` notification (`notification_for_usage_limit`) whose text ends
+  `ATTENTION_REQUIRED` `ActivityStatus` notification (its text from `hook_request::usage_limit_notification_text`) that ends
   *— resets HH:MM* when the event gave the time, and `lifecycle_of` reads that status as
   `SessionLifecycle::UsageLimited { resets_at }`, which the queue records on the item as *stopped by a
   usage limit — resets HH:MM* (`danger`). The idle crossing the same status makes is not read as a

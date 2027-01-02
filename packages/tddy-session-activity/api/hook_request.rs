@@ -111,6 +111,26 @@ pub fn session_status_request(
     })
 }
 
+/// For a `UsageLimited` report, the reset time its `StopFailure` event gave (`Some(None)` when it
+/// gave none); `None` for every other report (`#queue-truth` 8/12). The hook reports the status and
+/// carries the event's fields; the daemon reads the time off them, as it reads a rotation's.
+pub fn usage_limit_reset(req: &ReportSessionStatusRequest) -> Option<Option<String>> {
+    if req.status != SessionActivityStatus::UsageLimited.as_wire() {
+        return None;
+    }
+    match classify_failure(&req.hook_event_name, &req.hook_fields) {
+        Some(StopFailureKind::UsageLimited { resets_at }) => Some(resets_at),
+        _ => Some(None),
+    }
+}
+
+/// The text of a `UsageLimited` status notification that names the reset time: the operator's line,
+/// ending *— resets HH:MM*, which the work queue reads back with
+/// [`resets_at_in`](tddy_session_activity_rules::usage_limit::resets_at_in) (`#queue-truth` 8/12).
+pub fn usage_limit_notification_text(label: &str, product: &str, resets_at: &str) -> String {
+    format!("⛔ Session {label}: {product} stopped by a usage limit — resets {resets_at}")
+}
+
 /// Antigravity's nested tool call object (`toolCall: { id, name, args }`).
 #[derive(Debug, Default, Deserialize)]
 struct AntigravityToolCall {

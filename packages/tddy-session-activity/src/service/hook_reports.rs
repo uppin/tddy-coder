@@ -6,6 +6,7 @@
 //! `docs/dev/todo/2026-10-19-restructure-extract-method-refused-under-async-trait.md`. Bodies are
 //! byte-identical apart from taking the already-unwrapped request.
 
+use crate::hook_request::{usage_limit_notification_text, usage_limit_reset};
 use crate::idle_transitions;
 use crate::pending_question_notice::question_notice_for;
 use crate::pending_question_record::pending_question_for_hook;
@@ -13,7 +14,6 @@ use crate::service::ActivityServiceImpl;
 use crate::session_notifications::{
     notification_for_activity_status, notification_for_agent_tool_call,
     notification_for_idle_transition, notification_for_pending_question,
-    notification_for_usage_limit,
 };
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
@@ -35,7 +35,6 @@ use tddy_service_interface::proto::activity::{
     ReportSessionStatusResponse,
 };
 use tddy_session_activity_rules::hook_status::SessionActivityStatus;
-use tddy_session_activity_rules::usage_limit::{classify_failure, StopFailureKind};
 use tddy_session_worktree_head::read_head_commit_on;
 
 /// The provenance label a hook row carries for a session that recorded no type of its
@@ -63,23 +62,24 @@ impl PendingChange {
         product: &str,
         now: u64,
     ) -> Option<SessionNotification> {
-        let status = || match usage_limit_reset(req) {
-            Some(resets_at) => Some(notification_for_usage_limit(
-                &req.session_id,
-                &req.os_user,
-                label,
-                product,
-                resets_at.as_deref(),
-                now,
-            )),
-            None => notification_for_activity_status(
+        let status = || {
+            let notification = notification_for_activity_status(
                 &req.session_id,
                 &req.os_user,
                 label,
                 product,
                 &req.status,
                 now,
-            ),
+            )?;
+            // A usage limit that named its reset says so in the notification's text, which the work
+            // queue reads back (`#queue-truth` 8/12).
+            Some(match usage_limit_reset(req).flatten() {
+                Some(time) => SessionNotification {
+                    text: usage_limit_notification_text(label, product, &time),
+                    ..notification
+                },
+                None => notification,
+            })
         };
         match self {
             Self::Recorded(question) => Some(notification_for_pending_question(
@@ -103,19 +103,6 @@ impl PendingChange {
             Self::Recorded(question) => question.request_id,
             Self::Kept(_) | Self::Plain => String::new(),
         }
-    }
-}
-
-/// For a `UsageLimited` report, the reset time its `StopFailure` event gave (`Some(None)` when it
-/// gave none); `None` for every other report (`#queue-truth` 8/12). The hook reports the status and
-/// carries the event's fields; the daemon reads the time off them, as it reads a rotation's.
-fn usage_limit_reset(req: &ReportSessionStatusRequest) -> Option<Option<String>> {
-    if req.status != SessionActivityStatus::UsageLimited.as_wire() {
-        return None;
-    }
-    match classify_failure(&req.hook_event_name, &req.hook_fields) {
-        Some(StopFailureKind::UsageLimited { resets_at }) => Some(resets_at),
-        _ => Some(None),
     }
 }
 
