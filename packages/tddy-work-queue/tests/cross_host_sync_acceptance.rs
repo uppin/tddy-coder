@@ -6,7 +6,7 @@
 //! in-memory disk). The route between them is an in-memory call that the test can cut, and time is a
 //! clock the test moves.
 //!
-//! PRD: `docs/ft/coder/1-WIP/PRD-2027-01-01-queue-truth-cross-host-sync.md`.
+//! Product: `docs/ft/coder/pr-stacking.md` § Item state across hosts.
 
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
