@@ -402,7 +402,7 @@ test //packages/tddy-session-lifecycle/whole/worktree-tests:test-session_branch_
 test //packages/tddy-session-lifecycle:test-session_ended_notification_acceptance
 test //packages/tddy-session-files/whole/wiring-tests:test-session_file_upload_rpc
 test //packages/tddy-session-files/whole/wiring-tests:test-session_files_service_acceptance
-test //packages/tddy-session-lifecycle:test-session_list_starts_acceptance
+test //packages/tddy-session-lifecycle/whole/worktree-tests:test-session_list_starts_acceptance
 test //packages/tddy-session-lifecycle:test-session_liveness_acceptance
 test //packages/tddy-session-lifecycle:test-session_notification_bus_unit
 test //packages/tddy-session-lifecycle:test-session_notification_label_unit
