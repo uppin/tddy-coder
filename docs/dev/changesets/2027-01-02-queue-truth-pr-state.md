@@ -13,6 +13,12 @@ re-arms every queue that carries a PR at daemon start. Documented in
 [architecture.md](../../../packages/tddy-work-queue/docs/architecture.md) and
 [session-notifications.md](../../../packages/tddy-session-activity/docs/session-notifications.md).
 
+The CI-slot hold `readiness-limits` (#1702) deferred is closed here: `ReadinessHoldsSync` counts the items
+whose `pr.checks` signal reads running (`pr_changes::items_with_running_checks`), and `QueuePrSync` asks for a
+holds refresh (`with_holds_refresh`) after each PR change it writes — wired in `tddy-daemon`'s `queue_pr.rs`
+through the `QueueSyncHost` that already implements `HoldsRefresh`. The todo record
+`2027-01-02-ci-slot-facts-from-the-inbox.md` and `TODO(readiness-limits)` in `queue_sync/holds.rs` are gone.
+
 Decisions kept: the inbox is followed by events — a reader per repository subscription and one consumer that
 reacts at once, a burst together, no timer and no GitHub request of its own — not by a drain loop; the port
 takes the edited queue so the daemon names no rules type; the assignment map is not persisted, the stored queues

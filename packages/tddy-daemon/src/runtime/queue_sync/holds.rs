@@ -7,9 +7,9 @@
 //! shutdown. Every item is taken to start on the queue's own host, which is the host the roster
 //! knows this daemon by.
 //!
-//! TODO(readiness-limits): the CI-slot count needs the GitHub inbox's running checks, which the
-//! per-queue inbox subscription of `#queue-truth` 7/12 (pr-state) brings; until it lands no item
-//! counts against the CI slots here.
+//! The CI-slot count is not read here: `ReadinessHoldsSync` counts the items whose `pr.checks`
+//! signal reads running, which the queue's PR sync writes (`queue_pr`) and re-evaluates the holds
+//! after (`#queue-truth` 7/12).
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};

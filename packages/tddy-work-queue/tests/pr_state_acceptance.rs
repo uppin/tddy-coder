@@ -10,14 +10,15 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_changeset_api::api::changeset::{BadgeTone, ItemSignal, WorkItem};
+use tddy_changeset_api::api::changeset::{BadgeTone, ItemSignal, QueueLimits, WorkItem};
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
 use tddy_fs_testing::mem_fs;
 use tddy_work_queue::api::state_sync::{
-    PrSnapshots, QueueActivity, QueueActivitySink, SessionItemRef,
+    HoldFactsSource, HoldsRefresh, PrSnapshots, QueueActivity, QueueActivitySink, SessionItemRef,
 };
-use tddy_work_queue::state_sync::{QueuePrSync, StoreStateSync};
+use tddy_work_queue::state_sync::{QueuePrSync, ReadinessHoldsSync, StoreStateSync};
 use tddy_work_queue_rules::pr_changes::{AssignedItemPr, PrChecks, PrSnapshot, PrState};
+use tddy_work_queue_rules::readiness_holds::HoldFacts;
 
 const OWNER: &str = "orchestrator";
 const REPO: &str = "uppin/tddy-coder";
@@ -69,7 +70,32 @@ fn an_open_pr_with(checks: PrChecks) -> PrSnapshot {
     }
 }
 
+/// The facts outside the queue the holds are evaluated against: none but the queue's own items.
+struct NothingOutside;
+
+#[async_trait]
+impl HoldFactsSource for NothingOutside {
+    async fn facts(&self, _owner: &str) -> Result<HoldFacts, String> {
+        Ok(HoldFacts::default())
+    }
+}
+
+/// What the daemon does after a PR change: re-evaluate the queue's holds.
+struct RefreshesHolds(ReadinessHoldsSync);
+
+#[async_trait]
+impl HoldsRefresh for RefreshesHolds {
+    async fn refresh_holds(&self, _os_user: &str, queue_owner_session_id: &str) {
+        self.0.refresh(queue_owner_session_id).await.unwrap();
+    }
+}
+
 fn a_queue_with_an_item() -> AQueue {
+    a_queue_of(None, &[])
+}
+
+/// A queue holding the item that carries the PR, and `others`; `limits` set when given.
+fn a_queue_of(limits: Option<QueueLimits>, others: &[&str]) -> AQueue {
     let fs = mem_fs();
     let queues = SessionWorkQueues::with_fs("/data/sessions", fs.clone());
     queues
@@ -77,25 +103,36 @@ fn a_queue_with_an_item() -> AQueue {
         .unwrap();
     queues
         .update(OWNER, |queue| {
-            queue.nodes.push(WorkItem {
-                node_id: ITEM.to_string(),
-                ..Default::default()
-            })
+            queue.limits = limits;
+            for id in std::iter::once(ITEM).chain(others.iter().copied()) {
+                queue.nodes.push(WorkItem {
+                    node_id: id.to_string(),
+                    ..Default::default()
+                });
+            }
         })
         .unwrap();
     let now = Arc::new(AtomicU64::new(START));
     let clock: Arc<dyn Fn() -> u64 + Send + Sync> = Arc::new(move || now.load(Ordering::SeqCst));
     let activities = Arc::new(Activities::default());
     let inbox = Arc::new(TheInbox::default());
-    let sync = QueuePrSync::new(
+    let door = Arc::new(StoreStateSync::new(
         SessionWorkQueues::with_fs("/data/sessions", fs.clone()),
-        Arc::new(StoreStateSync::new(
-            SessionWorkQueues::with_fs("/data/sessions", fs),
-            activities.clone(),
-            clock,
-        )),
+        activities.clone(),
+        clock.clone(),
+    ));
+    let holds = RefreshesHolds(ReadinessHoldsSync::new(
+        SessionWorkQueues::with_fs("/data/sessions", fs.clone()),
+        door.clone(),
+        Arc::new(NothingOutside),
+        clock,
+    ));
+    let sync = QueuePrSync::new(
+        SessionWorkQueues::with_fs("/data/sessions", fs),
+        door,
         inbox.clone(),
-    );
+    )
+    .with_holds_refresh(Arc::new(holds), "alice");
     AQueue {
         queues,
         inbox,
@@ -142,6 +179,28 @@ impl AQueue {
 
     fn signal(&self, key: &str) -> Option<ItemSignal> {
         self.item().signals.into_iter().find(|s| s.key == key)
+    }
+
+    /// The holds shown on `item_id`.
+    fn held(&self, item_id: &str) -> Vec<String> {
+        self.queues
+            .read(OWNER)
+            .unwrap()
+            .unwrap()
+            .queue
+            .nodes
+            .into_iter()
+            .find(|i| i.node_id == item_id)
+            .map(|i| i.signals)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|s| s.key.starts_with("limits."))
+            .map(|s| s.text)
+            .collect()
+    }
+
+    async fn the_pr_is_unassigned(&self) {
+        self.sync.unassigned(&the_item()).await.unwrap();
     }
 
     fn activities(&self) -> Vec<QueueActivity> {
@@ -341,4 +400,46 @@ async fn an_item_re_pointed_at_another_pr_follows_the_new_one() {
         queue.signal("pr.state").map(|s| s.text).as_deref(),
         Some("merged")
     );
+}
+
+fn one_ci_slot() -> Option<QueueLimits> {
+    Some(QueueLimits {
+        ci_slots: Some(1),
+        ..Default::default()
+    })
+}
+
+#[tokio::test]
+async fn an_items_running_checks_take_a_ci_slot_until_they_finish() {
+    // Given — one CI slot, and an item whose PR's checks are running
+    let queue = a_queue_of(one_ci_slot(), &["n8"]);
+    queue.github_reports(an_open_pr_with(PrChecks::Running));
+
+    // When — the PR is assigned
+    queue.the_pr_is_assigned().await;
+
+    // Then — the slot is taken, so the other ready item is held
+    assert_eq!(queue.held("n8"), vec!["held: CI slots 1/1".to_string()]);
+
+    // When — the checks pass and the inbox says so
+    queue.github_reports(an_open_pr_with(PrChecks::Passed));
+    queue.the_inbox_says_the_pr_changed().await;
+
+    // Then — the slot is free, and the hold is released without a timer
+    assert_eq!(queue.held("n8"), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn unassigning_a_pr_whose_checks_run_frees_its_ci_slot() {
+    // Given — n8 held behind the running checks of n7's PR
+    let queue = a_queue_of(one_ci_slot(), &["n8"]);
+    queue.github_reports(an_open_pr_with(PrChecks::Running));
+    queue.the_pr_is_assigned().await;
+    assert_eq!(queue.held("n8"), vec!["held: CI slots 1/1".to_string()]);
+
+    // When
+    queue.the_pr_is_unassigned().await;
+
+    // Then
+    assert_eq!(queue.held("n8"), Vec::<String>::new());
 }

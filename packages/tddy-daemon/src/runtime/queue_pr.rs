@@ -14,7 +14,9 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use tddy_changeset_api::api::changeset::WorkQueue;
 use tddy_github_inbox_api::api::{EventKind, GithubInboxReads, InboxEvent, RepoSlug, RowKey};
-use tddy_work_queue::api::state_sync::{PrSnapshots, QueuePrAssignments, QueuePrSyncs};
+use tddy_work_queue::api::state_sync::{
+    HoldsRefresh, PrSnapshots, QueuePrAssignments, QueuePrSyncs,
+};
 use tddy_work_queue::state_sync::QueuePrSync;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -90,7 +92,12 @@ impl Shared {
             return Some(Arc::clone(sync));
         }
         let (queues, door) = self.doors.local_queue_door(os_user)?;
-        let sync = Arc::new(QueuePrSync::new(queues, door, Arc::clone(&self.snapshots)));
+        // A PR change re-evaluates the queue's holds: running checks fill the CI slots.
+        let holds: Arc<dyn HoldsRefresh> = Arc::clone(&self.doors) as _;
+        let sync = Arc::new(
+            QueuePrSync::new(queues, door, Arc::clone(&self.snapshots))
+                .with_holds_refresh(holds, os_user),
+        );
         syncs.insert(os_user.to_string(), Arc::clone(&sync));
         Some(sync)
     }

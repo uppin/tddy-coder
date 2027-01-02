@@ -14,7 +14,7 @@ use async_trait::async_trait;
 use tddy_work_queue_rules::pr_changes::{assigned_prs, AssignedItemPr};
 
 use crate::api::state_sync::{
-    PrSnapshots, QueuePrAssignments, QueueStateSync, SessionItemRef, StateSyncError,
+    HoldsRefresh, PrSnapshots, QueuePrAssignments, QueueStateSync, SessionItemRef, StateSyncError,
 };
 
 /// The source PR state is written as.
@@ -28,6 +28,9 @@ pub struct QueuePrSync {
     assigned: Mutex<BTreeMap<(String, u64), SessionItemRef>>,
     /// The head each assigned PR was last read at, which a checks event names it by.
     heads: Mutex<BTreeMap<(String, u64), String>>,
+    /// Re-evaluates the queue's readiness holds after a PR change, as this OS user: a PR whose checks
+    /// start or finish takes or frees a CI slot.
+    holds: Option<(Arc<dyn HoldsRefresh>, String)>,
 }
 
 impl QueuePrSync {
@@ -42,7 +45,15 @@ impl QueuePrSync {
             snapshots,
             assigned: Mutex::new(BTreeMap::new()),
             heads: Mutex::new(BTreeMap::new()),
+            holds: None,
         }
+    }
+
+    /// After each PR change written to an item, re-evaluate its queue's holds through `holds`, as
+    /// `os_user`'s queue (`#queue-truth` 7/12: the CI-slot hold counts running checks).
+    pub fn with_holds_refresh(mut self, holds: Arc<dyn HoldsRefresh>, os_user: &str) -> Self {
+        self.holds = Some((holds, os_user.to_string()));
+        self
     }
 
     /// `item` now carries PR `number` of `repo`: read it and write its state. The PR stays
@@ -64,10 +75,12 @@ impl QueuePrSync {
     /// `item` no longer carries a PR: stop its sync and clear its `pr.*` signals.
     pub async fn unassigned(&self, item: &SessionItemRef) -> Result<(), StateSyncError> {
         self.forget(item);
-        self.door
+        let written = self
+            .door
             .apply(item, &cleared_pr_signals(), PR_STATE_SOURCE)
-            .await
-            .map(|_| ())
+            .await?;
+        self.holds_after(item, !written.is_empty()).await;
+        Ok(())
     }
 
     /// The inbox says PR `number` of `repo` changed; a PR no item carries is ignored.
@@ -188,10 +201,21 @@ impl QueuePrSync {
         if snapshot.state == PrState::Merged {
             self.mark_merged(item)?;
         }
-        self.door
+        let written = self
+            .door
             .apply(item, &pr_signals(&snapshot), PR_STATE_SOURCE)
-            .await
-            .map(|_| ())
+            .await?;
+        self.holds_after(item, !written.is_empty()).await;
+        Ok(())
+    }
+
+    /// A PR change was written to `item`: its queue's holds may have changed with it.
+    async fn holds_after(&self, item: &SessionItemRef, changed: bool) {
+        if let (true, Some((holds, os_user))) = (changed, &self.holds) {
+            holds
+                .refresh_holds(os_user, &item.queue_owner_session_id)
+                .await;
+        }
     }
 
     /// Record the item's PR as merged, which readiness counts as a met need.

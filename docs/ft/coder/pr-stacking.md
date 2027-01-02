@@ -399,8 +399,9 @@ warns; nothing stops or refuses a session.
   change.
 - **When it is evaluated.** On events only — a session's lifecycle change, a host-roster update (a host's
   disk and scheduled shutdown arrive on those) and an edit of the limits — never on a timer.
-- **Not yet.** The CI-slot count needs the GitHub inbox's running checks; until the per-queue inbox
-  subscription of `#queue-truth` 7/12 provides them, no item counts against the CI slots.
+- **CI slots count running checks.** An item whose PR's checks are running — its `pr.checks` signal reads
+  *checks running* (see *PR state on the item*) — takes a slot, so the queue's PR sync re-evaluates the holds
+  whenever it writes a PR change (checks starting, finishing, or the PR unassigned), with no timer.
 
 ### PR state on the item *(added 2027-01-02, `#queue-truth` 7/12)*
 

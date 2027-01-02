@@ -8,6 +8,8 @@ use crate::item_signals::{SignalValue, SignalWrite, MAX_SIGNAL_TEXT_CHARS};
 
 pub const PR_STATE_KEY: &str = "pr.state";
 pub const PR_CHECKS_KEY: &str = "pr.checks";
+/// What `pr.checks` reads while a PR has checks queued or running.
+pub const CHECKS_RUNNING_TEXT: &str = "checks running";
 pub const PR_REVIEW_KEY: &str = "pr.review";
 pub const PR_MERGEABLE_KEY: &str = "pr.mergeable";
 
@@ -86,7 +88,7 @@ fn state_signal(state: PrState) -> Option<SignalValue> {
 fn checks_signal(checks: &PrChecks) -> Option<SignalValue> {
     match checks {
         PrChecks::None => None,
-        PrChecks::Running => value("checks running", BadgeTone::Info),
+        PrChecks::Running => value(CHECKS_RUNNING_TEXT, BadgeTone::Info),
         PrChecks::Passed => value("checks passed", BadgeTone::Success),
         PrChecks::Failed { names } => value(failed_text(names), BadgeTone::Danger),
     }
@@ -176,4 +178,19 @@ pub fn repo_of_pr_url(url: &str) -> Option<String> {
     let owner = segments.next().filter(|owner| !owner.is_empty())?;
     let name = segments.next().filter(|name| !name.is_empty())?;
     Some(format!("{owner}/{name}"))
+}
+
+/// The items whose PR has checks running now, read from their `pr.checks` signal — what the CI-slot
+/// hold counts against the queue's slots.
+pub fn items_with_running_checks(queue: &WorkQueue) -> std::collections::BTreeSet<String> {
+    queue
+        .nodes
+        .iter()
+        .filter(|item| {
+            item.signals
+                .iter()
+                .any(|signal| signal.key == PR_CHECKS_KEY && signal.text == CHECKS_RUNNING_TEXT)
+        })
+        .map(|item| item.node_id.clone())
+        .collect()
 }

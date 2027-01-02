@@ -2,11 +2,12 @@
 //! (`#queue-truth` 7/12).
 
 use pretty_assertions::assert_eq;
-use tddy_changeset_format::changeset::{AssignedPr, BadgeTone, WorkItem, WorkQueue};
+use tddy_changeset_format::changeset::{AssignedPr, BadgeTone, ItemSignal, WorkItem, WorkQueue};
 use tddy_work_queue_rules::item_signals::{SignalValue, SignalWrite, MAX_SIGNAL_TEXT_CHARS};
 use tddy_work_queue_rules::pr_changes::{
-    assigned_prs, cleared_pr_signals, pr_signals, repo_of_pr_url, AssignedItemPr, PrChecks,
-    PrSnapshot, PrState, PR_CHECKS_KEY, PR_KEYS, PR_MERGEABLE_KEY, PR_REVIEW_KEY, PR_STATE_KEY,
+    assigned_prs, cleared_pr_signals, items_with_running_checks, pr_signals, repo_of_pr_url,
+    AssignedItemPr, PrChecks, PrSnapshot, PrState, PR_CHECKS_KEY, PR_KEYS, PR_MERGEABLE_KEY,
+    PR_REVIEW_KEY, PR_STATE_KEY,
 };
 
 fn an_open_pr() -> PrSnapshot {
@@ -198,5 +199,57 @@ fn a_queue_names_the_prs_its_items_carry() {
             repo: "acme/app".to_string(),
             number: 42
         }]
+    );
+}
+
+fn an_item_showing(id: &str, checks: PrChecks) -> WorkItem {
+    let snapshot = PrSnapshot {
+        checks,
+        ..an_open_pr()
+    };
+    WorkItem {
+        node_id: id.to_string(),
+        signals: pr_signals(&snapshot)
+            .into_iter()
+            .filter_map(|write| {
+                write.value.map(|SignalValue { text, tone }| ItemSignal {
+                    key: write.key,
+                    text,
+                    tone,
+                    source: "github-pr".to_string(),
+                    since_unix_ms: 0,
+                })
+            })
+            .collect(),
+        ..Default::default()
+    }
+}
+
+#[test]
+fn only_items_whose_pr_checks_read_running_take_a_ci_slot() {
+    let queue = WorkQueue {
+        nodes: vec![
+            an_item_showing("building", PrChecks::Running),
+            an_item_showing("green", PrChecks::Passed),
+            an_item_showing(
+                "red",
+                PrChecks::Failed {
+                    names: vec!["lint".to_string()],
+                },
+            ),
+            an_item_showing("no-checks", PrChecks::None),
+            WorkItem {
+                node_id: "no-pr".to_string(),
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    };
+
+    assert_eq!(
+        items_with_running_checks(&queue)
+            .into_iter()
+            .collect::<Vec<_>>(),
+        vec!["building".to_string()]
     );
 }

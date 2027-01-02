@@ -256,7 +256,9 @@ the ones it dropped and clears their signals — and of a PR's change through `o
 no item carries. `QueuePrSyncs::for_user` hands the daemon's assignment hooks the sync of a queue's OS user.
 The daemon composes it (`tddy-daemon`'s `queue_pr`: one sync per OS user, one inbox subscription per repository
 that has an assigned PR, each event handled as it arrives, a burst together) and `tddy-session-lifecycle`'s
-`svc_queue_pr_wiring` supplies the snapshots over the host's GitHub inbox.
+`svc_queue_pr_wiring` supplies the snapshots over the host's GitHub inbox. After each PR change it writes,
+`QueuePrSync` asks a `HoldsRefresh` (`with_holds_refresh`) to re-evaluate the queue's readiness holds, and
+`ReadinessHoldsSync` counts the items whose `pr.checks` reads running as the CI-slot hold's running checks.
 
 ### `state_sync/target.rs`, `rules/target_staleness.rs` — item state from a Coder target *(added 2027-01-01, `#queue-truth` 5/12)*
 

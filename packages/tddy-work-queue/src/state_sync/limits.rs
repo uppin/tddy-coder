@@ -8,6 +8,7 @@ use async_trait::async_trait;
 use tddy_work_queue_rules::item_signals::SessionLifecycle;
 
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
+use tddy_work_queue_rules::pr_changes::items_with_running_checks;
 use tddy_work_queue_rules::readiness_holds::{evaluate_readiness, hold_signals, ItemReadiness};
 
 use crate::api::state_sync::{
@@ -50,11 +51,15 @@ impl ReadinessHoldsSync {
             .ok_or_else(|| StateSyncError::NoQueue {
                 queue_owner_session_id: queue_owner_session_id.to_string(),
             })?;
-        let facts = self
+        let mut facts = self
             .facts
             .facts(queue_owner_session_id)
             .await
             .map_err(|reason| StateSyncError::Store(format!("hold facts: {reason}")))?;
+        // The queue's own items know whose PR has checks running (`#queue-truth` 7/12 writes it).
+        facts
+            .items_with_running_checks
+            .extend(items_with_running_checks(&record.queue));
         let readiness = evaluate_readiness(&record.queue, &facts, (self.clock)());
         for (item_id, readiness) in readiness {
             let holds = match readiness {
