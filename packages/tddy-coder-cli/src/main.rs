@@ -4,9 +4,9 @@ use std::sync::Arc;
 
 use clap::Parser;
 use tddy_coder::{
-    load_config, merge_config_into_args, run_main, Args, CoderArgs, RunGit, SpecializedAgentPorts,
+    load_config, merge_config_into_args, run_main, Args, CoderArgs, SpecializedAgentPorts,
 };
-use tddy_coder_cli::{wire_engines, LiveKitParticipantHost};
+use tddy_coder_cli::{wire_engines, wire_git, LiveKitParticipantHost};
 
 /// When Codex runs `BROWSER <url>` with `TDDY_CODEX_OAUTH_OUT` set (during `codex exec` or
 /// `codex login`), write the authorize URL and exit without starting the full CLI (see
@@ -70,11 +70,7 @@ fn main() {
     };
 
     run_main(
-        RunGit {
-            program: git,
-            plumbing: Arc::new(tddy_git::GitCli),
-            worktrees: tddy_core::git_session_worktree_setup,
-        },
+        wire_git(git),
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         args,
         Arc::new(LiveKitParticipantHost),

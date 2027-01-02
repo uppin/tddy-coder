@@ -559,7 +559,10 @@ mod tests {
         let dir = tempfile::tempdir().expect("a session dir");
 
         // When
-        let entries = crate::session_participant::session_service_entries(a_service_at(dir.path()));
+        let entries = crate::session_participant::session_service_entries(
+            a_service_at(dir.path()),
+            &crate::session_participant::UnusedSurfaces,
+        );
 
         // Then
         let registered: Vec<&str> = entries.iter().map(|entry| entry.name).collect();

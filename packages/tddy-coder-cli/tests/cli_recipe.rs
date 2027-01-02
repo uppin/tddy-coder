@@ -8,8 +8,29 @@ fn run_git() -> RunGit {
     RunGit {
         program: tddy_workspace_bins::git_stub::git_program(),
         plumbing: tddy_git_testing::no_git_plumbing(),
-        worktrees: tddy_core::git_session_worktree_setup,
+        recipes: std::sync::Arc::new(tddy_workflow_recipes::recipe_resolve::RecipeManifests {
+            worktrees: tddy_core::git_session_worktree_setup,
+        }),
+        reports: std::sync::Arc::new(tddy_workflow_recipes::goal_reports::ParsedGoalReports),
     }
+}
+
+#[test]
+fn resolver_matches_exported_function() {
+    let a = tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
+        &tddy_workspace_bins::git_stub::git_program(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
+        "tdd",
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+    )
+    .expect("tdd");
+    let b = WorkflowRecipeResolver::from_cli_name(&run_git(), &tddy_fs_testing::disk_fs(), "tdd")
+        .expect("tdd via resolver");
+    assert_eq!(a.name(), b.name());
 }
 
 /// CLI/config must resolve `bugfix` to BugfixRecipe (`name` = bugfix).

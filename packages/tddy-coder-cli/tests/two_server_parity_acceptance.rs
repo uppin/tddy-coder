@@ -78,6 +78,8 @@ use tddy_coder::session_participant::terminal_session_service::CoderTerminalRost
 use tddy_coder::session_participant::{
     session_service_entries, SessionConnectionService, ToolExecutor, ToolOutcome,
 };
+use tddy_coder_cli::session_terminals::ServedRoster;
+use tddy_coder_cli::ServiceSurfaces;
 use tddy_rpc::{Code, RpcMessage, RpcResult, ServiceEntry, Status};
 use tddy_terminal_rpc::api::TerminalControl;
 use tddy_terminal_rpc::proto::terminal_session::{
@@ -514,7 +516,10 @@ fn position_of(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 
 /// The coder participant's terminal coordinate, exactly as `run.rs` registers it.
 fn coder_participant_terminal_entry(svc: Arc<SessionConnectionService>) -> ServiceEntry {
-    tddy_coder::session_participant::coder_terminal_session_entry(svc)
+    tddy_coder::session_participant::coder_terminal_session_entry(
+        svc,
+        &ServiceSurfaces::new(tddy_fs_testing::disk_fs()),
+    )
 }
 
 /// The shared constructor `tddy-daemon` calls, over the *same* session.
@@ -534,7 +539,7 @@ fn daemon_constructor_terminal_entry(
         os_users: Arc::new(|_identity: &str| Some("ada-os".to_string())),
         terminals: Arc::new(CoderTerminalSessionStore::new(Arc::clone(manager))),
         control: Arc::new(ArbitratedControl::unheld()),
-        roster: Arc::new(CoderTerminalRoster::new(svc)),
+        roster: Arc::new(ServedRoster(Arc::new(CoderTerminalRoster::new(svc)))),
         recorded_history: Arc::new(tddy_terminal_rpc::NoRecordedHistory),
         main_reattach: Arc::new(tddy_terminal_rpc::NoMainReattach),
         tmux: Arc::new(tddy_terminal_rpc::NoTmux),
@@ -945,7 +950,10 @@ async fn the_exec_tool_coordinate_does_not_stream_a_terminal() {
         Arc::new(tddy_pty::NativePtySpawner),
     ));
     let exec_tools = Wiring::new(a_registered_entry(
-        session_service_entries(a_session_service(&manager, worktree.path())),
+        session_service_entries(
+            a_session_service(&manager, worktree.path()),
+            &ServiceSurfaces::new(tddy_fs_testing::disk_fs()),
+        ),
         EXEC_TOOL_SERVICE,
     ));
 
@@ -1043,7 +1051,10 @@ async fn the_exec_tool_coordinate_answers_the_sessions_tool_catalog() {
         Arc::new(tddy_pty::NativePtySpawner),
     ));
     let exec_tools = Wiring::new(a_registered_entry(
-        session_service_entries(a_session_service(&manager, worktree.path())),
+        session_service_entries(
+            a_session_service(&manager, worktree.path()),
+            &ServiceSurfaces::new(tddy_fs_testing::disk_fs()),
+        ),
         EXEC_TOOL_SERVICE,
     ));
 

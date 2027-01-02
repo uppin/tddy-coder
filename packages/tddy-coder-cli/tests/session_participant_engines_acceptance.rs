@@ -13,12 +13,16 @@ use tddy_coder::session_participant::{
     session_service_entries, CoderSessionToolExecutor, SessionConnectionService, ToolDef,
     ToolExecutor, ToolOutcome,
 };
+use tddy_coder_cli::session_terminals::ServedRoster;
+use tddy_coder_cli::ServiceSurfaces;
 use tddy_rpc::{Code, RequestMetadata, RpcMessage, RpcResult};
 use tddy_terminal_rpc::proto::terminal_session as pb;
 use tddy_terminal_rpc::{TerminalKind, TerminalLaunch, TerminalRoster};
 
 const TERM_SID: &str = "sess-aaaaaaaa-0000-4000-8000-000000000001";
 const TERM_TOKEN: &str = "caller-token";
+/// A session this participant does not run — the id a misaddressed (or hostile) request names.
+const ANOTHER_SID: &str = "sess-bbbbbbbb-0000-4000-8000-000000000002";
 
 /// Fake executor returning a canned success result.
 struct FakeExecutor;
@@ -123,10 +127,13 @@ async fn coder_session_tool_executor_runs_a_real_read_after_write_against_the_wo
 
 /// The participant's terminal coordinate, over a session whose worktree is `tool_calls_path`.
 fn a_terminal_entry(tool_calls_path: &std::path::Path) -> tddy_rpc::ServiceEntry {
-    session_service_entries(a_service(tool_calls_path))
-        .into_iter()
-        .find(|entry| entry.name == "terminal_session.TerminalSessionService")
-        .expect("the participant registers a terminal coordinate")
+    session_service_entries(
+        a_service(tool_calls_path),
+        &ServiceSurfaces::new(tddy_fs_testing::disk_fs()),
+    )
+    .into_iter()
+    .find(|entry| entry.name == "terminal_session.TerminalSessionService")
+    .expect("the participant registers a terminal coordinate")
 }
 
 /// Dispatch `method` at `entry`'s own registered coordinate, the way a transport does.
@@ -331,13 +338,189 @@ async fn stream_terminal_output_streams_a_started_shell_output() {
     }
 }
 
+/// The session id a started terminal is *filed under* is this participant's, never one the caller
+/// chose: it becomes the `session_id` of the PTY's registered task, the field auth scoping keys
+/// on. So a request naming another session is refused rather than quietly served as this one —
+/// which is also the answer the daemon's roster gives for a session it does not hold, and these
+/// two servers exist to answer alike.
+#[tokio::test]
+async fn start_terminal_session_refuses_a_request_naming_another_session() {
+    // Given a participant serving one session
+    let dir = tempfile::tempdir().unwrap();
+    let entry = a_terminal_entry(dir.path());
+
+    // When a caller asks it to start a terminal for a different session
+    let req = a_start_request(ANOTHER_SID, "", "");
+    let result = call(&entry, "StartTerminalSession", req.encode_to_vec()).await;
+
+    // Then it is refused, naming the session this participant does run
+    let RpcResult::Unary(Err(status)) = result else {
+        panic!("starting a terminal for another session must be refused");
+    };
+    assert_eq!(
+        (status.code(), status.message()),
+        (
+            Code::FailedPrecondition,
+            format!("this session participant runs session {TERM_SID}, not {ANOTHER_SID}").as_str()
+        )
+    );
+
+    // And nothing was started under either name
+    let listed = pb::ListTerminalSessionsResponse::decode(
+        &unary_ok(
+            call(
+                &entry,
+                "ListTerminalSessions",
+                pb::ListTerminalSessionsRequest {
+                    session_token: TERM_TOKEN.to_string(),
+                    session_id: TERM_SID.to_string(),
+                }
+                .encode_to_vec(),
+            )
+            .await,
+        )[..],
+    )
+    .expect("decode ListTerminalSessionsResponse");
+    assert_eq!(
+        listed
+            .terminals
+            .iter()
+            .map(|t| t.terminal_id.as_str())
+            .collect::<Vec<_>>(),
+        Vec::<&str>::new(),
+        "a refused start must leave the session with no terminals"
+    );
+}
+
+/// A session participant runs no CLI harness registry, so its terminals are login shells only: a
+/// start naming a harness is refused, never quietly answered with a shell the caller did not ask
+/// for.
+#[tokio::test]
+async fn start_terminal_session_refuses_an_agent_kind() {
+    // Given a session participant
+    let dir = tempfile::tempdir().unwrap();
+    let entry = a_terminal_entry(dir.path());
+
+    // When the web asks it for a Warp terminal
+    let req = a_start_request(TERM_SID, "warp-cli", "");
+    let result = call(&entry, "StartTerminalSession", req.encode_to_vec()).await;
+
+    // Then it is refused, saying what this session's terminals run
+    let RpcResult::Unary(Err(status)) = result else {
+        panic!("an agent terminal must be refused by a session participant");
+    };
+    assert_eq!(status.code(), Code::InvalidArgument);
+    assert!(
+        status.message().contains("bash only"),
+        "{}",
+        status.message()
+    );
+}
+
+/// A tool session has no tmux server of its own to attach to, so a `tmux` terminal is refused
+/// before anything spawns — never answered with a shell.
+#[tokio::test]
+async fn start_terminal_session_refuses_a_tmux_kind() {
+    // Given a session participant
+    let dir = tempfile::tempdir().unwrap();
+    let entry = a_terminal_entry(dir.path());
+
+    // When the web asks it for a tab attached to a tmux session
+    let req = a_start_request(TERM_SID, "tmux", "alpha");
+    let result = call(&entry, "StartTerminalSession", req.encode_to_vec()).await;
+
+    // Then it is refused as a precondition this host does not meet
+    let RpcResult::Unary(Err(status)) = result else {
+        panic!("a tmux terminal must be refused by a session participant");
+    };
+    assert_eq!(status.code(), Code::FailedPrecondition);
+    assert!(status.message().contains("tmux"), "{}", status.message());
+}
+
+#[tokio::test]
+async fn list_tmux_sessions_is_refused_by_a_tool_session() {
+    // Given a session participant
+    let dir = tempfile::tempdir().unwrap();
+    let entry = a_terminal_entry(dir.path());
+
+    // When the "+" menu asks it for the host's tmux sessions
+    let req = pb::ListTmuxSessionsRequest {
+        session_token: TERM_TOKEN.to_string(),
+        session_id: TERM_SID.to_string(),
+    };
+    let result = call(&entry, "ListTmuxSessions", req.encode_to_vec()).await;
+
+    // Then it is refused, saying tmux is not offered here
+    let RpcResult::Unary(Err(status)) = result else {
+        panic!("a tool session must refuse ListTmuxSessions");
+    };
+    assert_eq!(status.code(), Code::FailedPrecondition);
+    assert!(status.message().contains("tmux"), "{}", status.message());
+}
+
+#[tokio::test]
+async fn stop_terminal_session_rejects_the_main_terminal() {
+    // Given a session participant
+    let dir = tempfile::tempdir().unwrap();
+    let entry = a_terminal_entry(dir.path());
+
+    // When the web tries to stop the reserved main terminal
+    let req = pb::StopTerminalSessionRequest {
+        session_token: TERM_TOKEN.to_string(),
+        session_id: TERM_SID.to_string(),
+        terminal_id: "main".to_string(),
+        control_token: String::new(),
+    };
+    let result = call(&entry, "StopTerminalSession", req.encode_to_vec()).await;
+
+    // Then it is rejected with INVALID_ARGUMENT (main is stopped via Delete/Signal, not here)
+    match result {
+        RpcResult::Unary(Err(status)) => assert_eq!(
+            status.code(),
+            Code::InvalidArgument,
+            "stopping the main terminal must be INVALID_ARGUMENT, got: {}",
+            status.message()
+        ),
+        RpcResult::Unary(Ok(_)) => panic!("stopping the main terminal must not succeed"),
+        RpcResult::ServerStream(_) => panic!("StopTerminalSession is unary"),
+    }
+}
+
+#[tokio::test]
+async fn stream_terminal_output_is_server_streaming() {
+    // Given a session participant
+    let dir = tempfile::tempdir().unwrap();
+    let entry = a_terminal_entry(dir.path());
+
+    // When an output stream is opened for a terminal
+    let req = pb::StreamTerminalOutputRequest {
+        session_token: TERM_TOKEN.to_string(),
+        session_id: TERM_SID.to_string(),
+        terminal_id: "main".to_string(),
+        initial_cols: 80,
+        initial_rows: 24,
+        mode: pb::StreamReplayMode::Tail as i32,
+        from_offset: 0,
+        control_token: String::new(),
+    };
+    let result = call(&entry, "StreamTerminalOutput", req.encode_to_vec()).await;
+
+    // Then the RPC is served as a server stream (not a unary / unimplemented reply)
+    assert!(
+        matches!(result, RpcResult::ServerStream(_)),
+        "StreamTerminalOutput must be a server-streaming RPC"
+    );
+}
+
 /// A participant runs its own login shell and nothing else, and each other kind of tab is refused
 /// in words of its own. A client shows them as they are, so the code and the whole text are pinned.
 #[tokio::test]
 async fn every_terminal_kind_but_the_login_shell_is_refused_in_the_participants_words() {
     // Given the participant's roster
     let dir = tempfile::tempdir().unwrap();
-    let roster = CoderTerminalRoster::new(Arc::new(a_service(dir.path())));
+    let roster = ServedRoster(Arc::new(CoderTerminalRoster::new(Arc::new(a_service(
+        dir.path(),
+    )))));
     let named = || "warp-cli".to_string();
     let session = || "alpha".to_string();
 

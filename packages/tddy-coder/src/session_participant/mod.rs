@@ -45,6 +45,8 @@ use tokio::sync::watch;
 
 use tddy_rpc::ServiceEntry;
 
+use crate::rpc_surfaces::RpcSurfaces;
+
 /// Buffer size for the `StreamSessionActivity` server-stream bridge (snapshot rows + live tail).
 pub(crate) const AGENT_ACTIVITY_CHANNEL_CAPACITY: usize = 256;
 
@@ -114,7 +116,9 @@ pub async fn spawn_session_participant_with(
         // (the production coder participant) wires the live presenter channel directly.
         presenter_events: None,
     });
-    let multi = opts.surfaces.session(session_service_entries_from(svc));
+    let multi = opts
+        .surfaces
+        .session(session_service_entries_from(svc, &*opts.surfaces));
 
     let served = host
         .serve(
@@ -156,8 +160,11 @@ pub async fn spawn_session_participant_with(
 /// `exec_tools.ExecToolService`, which is the opposite of moving the family. All are built from
 /// the same `svc`, so they address one terminal manager, one lease and one transcript.
 #[must_use]
-pub fn session_service_entries(svc: SessionConnectionService) -> Vec<ServiceEntry> {
-    session_service_entries_from(Arc::new(svc))
+pub fn session_service_entries(
+    svc: SessionConnectionService,
+    surfaces: &dyn RpcSurfaces,
+) -> Vec<ServiceEntry> {
+    session_service_entries_from(Arc::new(svc), surfaces)
 }
 
 /// The spawner of the unit tests' terminal managers: none of them starts a terminal. The suites
@@ -180,11 +187,48 @@ impl tddy_pty_api::api::PtySpawner for UnusedPtySpawner {
     }
 }
 
+/// The surfaces of the unit tests: their terminal entry serves nothing. The suites that reach the
+/// terminal service live in `tddy-coder-cli`, the wiring that builds it.
+#[cfg(test)]
+pub(crate) struct UnusedSurfaces;
+
+#[cfg(test)]
+impl RpcSurfaces for UnusedSurfaces {
+    fn grpc(&self, _surface: crate::rpc_surfaces::GrpcSurface) -> tonic::service::Routes {
+        unreachable!("no unit test serves a gRPC port")
+    }
+    fn stdio(&self, _views: crate::rpc_surfaces::PresenterViews) -> Arc<dyn tddy_rpc::RpcService> {
+        unreachable!("no unit test serves stdio")
+    }
+    fn web(
+        &self,
+        _sign_in: Option<crate::rpc_surfaces::WebSignIn<'_>>,
+        _token_service: Option<ServiceEntry>,
+    ) -> tddy_rpc::MultiRpcService {
+        unreachable!("no unit test serves a web port")
+    }
+    fn room(&self, _surface: crate::rpc_surfaces::RoomSurface) -> tddy_rpc::MultiRpcService {
+        unreachable!("no unit test serves a room")
+    }
+    fn session(&self, entries: Vec<ServiceEntry>) -> tddy_rpc::MultiRpcService {
+        tddy_rpc::MultiRpcService::new(entries)
+    }
+    fn terminals(&self, _session: terminal_session_service::SessionTerminals) -> ServiceEntry {
+        ServiceEntry {
+            name: "terminal_session.TerminalSessionService",
+            service: Arc::new(tddy_rpc::MultiRpcService::new(Vec::new())),
+        }
+    }
+}
+
 /// [`session_service_entries`] over a service the caller already shares.
-fn session_service_entries_from(svc: Arc<SessionConnectionService>) -> Vec<ServiceEntry> {
+fn session_service_entries_from(
+    svc: Arc<SessionConnectionService>,
+    surfaces: &dyn RpcSurfaces,
+) -> Vec<ServiceEntry> {
     vec![
         exec_tool_service::coder_exec_tool_entry(Arc::clone(&svc)),
         activity_service::coder_activity_entry(Arc::clone(&svc)),
-        terminal_session_service::coder_terminal_session_entry(svc),
+        terminal_session_service::coder_terminal_session_entry(svc, surfaces),
     ]
 }

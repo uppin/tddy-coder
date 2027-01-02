@@ -9,6 +9,7 @@ use tddy_coder::participant_host::{
     ParticipantAuth, ParticipantJoin, ParticipantOptions, ServedParticipant, SessionParticipantHost,
 };
 use tddy_coder::rpc_surfaces::{GrpcSurface, PresenterViews, RoomSurface, RpcSurfaces, WebSignIn};
+use tddy_coder::session_participant::terminal_session_service::SessionTerminals;
 use tddy_coder::session_participant::{
     spawn_session_participant_with, SessionParticipantOptions, ToolDef, ToolExecutor, ToolOutcome,
 };
@@ -68,6 +69,12 @@ impl RpcSurfaces for SessionEntriesOnly {
     }
     fn session(&self, entries: Vec<tddy_rpc::ServiceEntry>) -> tddy_rpc::MultiRpcService {
         tddy_rpc::MultiRpcService::new(entries)
+    }
+    fn terminals(&self, _session: SessionTerminals) -> tddy_rpc::ServiceEntry {
+        tddy_rpc::ServiceEntry {
+            name: "terminal_session.TerminalSessionService",
+            service: Arc::new(tddy_rpc::MultiRpcService::new(Vec::new())),
+        }
     }
 }
 

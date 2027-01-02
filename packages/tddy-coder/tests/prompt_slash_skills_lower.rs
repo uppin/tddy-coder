@@ -1,8 +1,6 @@
 //! Lower-level integration tests for prompt slash / agent skills (PRD red phase).
 //! Targets `tddy_core::agent_skills` without full presenter workflow.
 
-mod common;
-
 use std::fs;
 use std::path::PathBuf;
 

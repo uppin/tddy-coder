@@ -5,10 +5,10 @@
 //! The repo has already been bitten by those two disagreeing — changeset
 //! `2026-08-02-activities-tail-first-autoscroll` records a session that "would have opened
 //! tail-first when reached over HTTP and head-first when reached over LiveKit" — so the handlers
-//! are not written here at all. [`tddy_terminal_rpc::build_terminal_session_entry`] is the same
-//! constructor `tddy-daemon` registers, and what this module supplies is only the three answers
-//! that are genuinely the coder's: which terminals it runs, who may drive them, and which OS user
-//! they belong to.
+//! are not written here at all. The binary builds the service, with the constructor `tddy-daemon`
+//! registers too, behind [`RpcSurfaces::terminals`], and what this module supplies
+//! ([`SessionTerminals`]) is only the three answers that are genuinely the coder's: which terminals
+//! it runs, who may drive them, and which OS user they belong to.
 //!
 //! # Eight of the nine
 //!
@@ -22,15 +22,49 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_rpc::{BidiStreamOutput, RpcMessage, RpcResult, RpcService, ServiceEntry, Status};
-use tddy_terminal_rpc::api::TerminalControl;
-use tddy_terminal_rpc::{
-    build_terminal_session_entry, ControlChange, ControlClaim, TerminalDescriptor, TerminalKind,
-    TerminalLaunch, TerminalRoster, TerminalSessionPorts,
+use tddy_terminal_rpc_api::api::{
+    ControlChange, ControlClaim, TerminalControl, TerminalSessionStore,
 };
 use tokio::sync::broadcast;
 
 use super::connection_service_participant::SessionConnectionService;
 use super::terminal_session_adapter::CoderTerminalSessionStore;
+use crate::rpc_surfaces::RpcSurfaces;
+
+/// Maps one name to another, or to nobody.
+pub type NameResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
+/// What the coder answers for its terminals; the handlers are the binary's.
+pub struct SessionTerminals {
+    /// A session token to the identity it is served as.
+    pub identities: NameResolver,
+    /// That identity to the OS user its terminals run as.
+    pub os_users: NameResolver,
+    pub terminals: Arc<dyn TerminalSessionStore>,
+    pub control: Arc<dyn TerminalControl>,
+    pub roster: Arc<CoderTerminalRoster>,
+}
+
+/// What a start asks this participant to run. It runs the login shell only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AskedTerminal<'a> {
+    LoginShell,
+    Agent(&'a str),
+    Tmux,
+    SandboxedShell,
+    SandboxedAgent(&'a str),
+    TargetShell,
+    TargetAgent(&'a str),
+    TargetTmux,
+}
+
+/// One running shell.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunningShell {
+    pub terminal_id: String,
+    pub kind: String,
+    pub pid: u32,
+}
 
 /// The identity every caller of this participant is served as.
 ///
@@ -63,21 +97,18 @@ const UNSERVED_METHODS: [&str; 1] = ["WatchTerminalControl"];
 /// some other user instead — a literal, a uid, "root" — would spawn a shell under an identity
 /// nobody asked for, which is worse than a refusal a caller can read.
 #[must_use]
-pub fn coder_terminal_session_entry(svc: Arc<SessionConnectionService>) -> ServiceEntry {
-    let served = build_terminal_session_entry(TerminalSessionPorts {
-        github_users: Arc::new(|_session_token: &str| Some(CODER_IDENTITY.to_string())),
+pub fn coder_terminal_session_entry(
+    svc: Arc<SessionConnectionService>,
+    surfaces: &dyn RpcSurfaces,
+) -> ServiceEntry {
+    let served = surfaces.terminals(SessionTerminals {
+        identities: Arc::new(|_session_token: &str| Some(CODER_IDENTITY.to_string())),
         os_users: Arc::new(|_identity: &str| super::terminal_manager::current_os_user()),
         terminals: Arc::new(CoderTerminalSessionStore::new(Arc::clone(
             &svc.terminal_manager,
         ))),
         control: Arc::new(CoderTerminalControl::new(Arc::clone(&svc))),
         roster: Arc::new(CoderTerminalRoster::new(Arc::clone(&svc))),
-        // A tool session's terminals are not recorded: its history ends with its process.
-        recorded_history: Arc::new(tddy_terminal_rpc::NoRecordedHistory),
-        main_reattach: Arc::new(tddy_terminal_rpc::NoMainReattach),
-        // A tool session offers no tmux: its terminals run bash only.
-        tmux: Arc::new(tddy_terminal_rpc::NoTmux),
-        initial_frame_bytes: tddy_terminal_rpc::bridge::DEFAULT_INITIAL_FRAME_BYTES,
     });
     ServiceEntry {
         name: served.name,
@@ -229,7 +260,8 @@ impl TerminalControl for CoderTerminalControl {
 /// belongs to the one session this process is running, and `stop` and `list` resolve by
 /// `terminal_id` alone (as does [`CoderTerminalSessionStore`]).
 /// [`start`](CoderTerminalRoster::start) is the one method that would *record* the id it is given,
-/// which is why it is the one that checks it against the session this participant serves.
+/// which is why it is the one that takes one, and checks it against the session this participant
+/// serves.
 pub struct CoderTerminalRoster {
     svc: Arc<SessionConnectionService>,
 }
@@ -239,10 +271,7 @@ impl CoderTerminalRoster {
     pub fn new(svc: Arc<SessionConnectionService>) -> Self {
         CoderTerminalRoster { svc }
     }
-}
 
-#[async_trait]
-impl TerminalRoster for CoderTerminalRoster {
     /// Started shells run in the session's worktree — the coder's own agent working directory —
     /// and as the coder's own OS user, because this process already *is* that user.
     ///
@@ -266,54 +295,57 @@ impl TerminalRoster for CoderTerminalRoster {
     /// A started terminal here is always the login shell: this participant runs no harness
     /// registry, so a launch naming a harness is refused with `INVALID_ARGUMENT` rather than
     /// answered with a shell the caller did not ask for.
-    async fn start(&self, session_id: &str, launch: &TerminalLaunch) -> Result<String, Status> {
+    pub async fn start(
+        &self,
+        session_id: &str,
+        asked: AskedTerminal<'_>,
+        login_shell: &str,
+    ) -> Result<String, Status> {
         let served = self.svc.session_id.trim();
         if session_id != served {
             return Err(Status::failed_precondition(format!(
                 "this session participant runs session {served}, not {session_id}"
             )));
         }
-        match &launch.kind {
-            TerminalKind::Bash => {}
-            TerminalKind::Agent(kind) | TerminalKind::TmuxWrappedAgent { agent: kind } => {
+        match asked {
+            AskedTerminal::LoginShell => {}
+            AskedTerminal::Agent(kind) => {
                 return Err(Status::invalid_argument(format!(
                     "this session's terminals run bash only, not {kind:?}"
                 )));
             }
-            TerminalKind::Tmux { .. } | TerminalKind::TmuxNew { .. } => {
+            AskedTerminal::Tmux => {
                 return Err(Status::failed_precondition(
                     "this session's terminals run bash only; tmux is not offered here",
                 ));
             }
             // A participant runs no jails: its terminals are its own process's, on its own host.
-            TerminalKind::SandboxedShell => {
+            AskedTerminal::SandboxedShell => {
                 return Err(Status::failed_precondition(
                     "this session's terminals run bash only; a sandbox tab is not offered here",
                 ));
             }
             // Nor does it run an agent, jailed or not (`#session-liveness` 7/8).
-            TerminalKind::SandboxedAgent { agent } => {
+            AskedTerminal::SandboxedAgent(agent) => {
                 return Err(Status::failed_precondition(format!(
                     "this session's terminals run bash only; {agent:?} in a sandbox tab is not \
                      offered here"
                 )));
             }
             // A participant reaches no target: its terminals run on its own host.
-            TerminalKind::TargetShell => {
+            AskedTerminal::TargetShell => {
                 return Err(Status::failed_precondition(
                     "this session's terminals run bash only; a tab on a target is not offered here",
                 ));
             }
             // Nor an agent on one (`#session-liveness` 8/8).
-            TerminalKind::TargetAgent { agent } => {
+            AskedTerminal::TargetAgent(agent) => {
                 return Err(Status::failed_precondition(format!(
                     "this session's terminals run bash only; {agent:?} in a tab on a target is not \
                      offered here"
                 )));
             } // Nor tmux on one (`#target-tmux` 2/2).
-            TerminalKind::TargetTmux { .. }
-            | TerminalKind::TargetTmuxNew { .. }
-            | TerminalKind::TargetTmuxAgent { .. } => {
+            AskedTerminal::TargetTmux => {
                 return Err(Status::failed_precondition(
                     "this session's terminals run bash only; a tmux tab on a target is not \
                      offered here",
@@ -322,29 +354,28 @@ impl TerminalRoster for CoderTerminalRoster {
         }
         self.svc
             .terminal_manager
-            .start_terminal(served, self.svc.worktree.clone(), &launch.login_shell)
+            .start_terminal(served, self.svc.worktree.clone(), login_shell)
             .await
             .map(|handle| handle.terminal_id.clone())
             .map_err(|e| Status::internal(format!("failed to start terminal: {e}")))
     }
 
-    async fn stop(&self, _session_id: &str, terminal_id: &str) -> bool {
+    pub async fn stop(&self, terminal_id: &str) -> bool {
         self.svc.terminal_manager.stop_terminal(terminal_id).await
     }
 
     /// The started shells only. The session's main terminal is the coder's *own* agent PTY, which
     /// this process serves on `terminal.TerminalService` and never registered as a tab.
-    async fn list(&self, _session_id: &str) -> Vec<TerminalDescriptor> {
+    pub async fn list(&self) -> Vec<RunningShell> {
         self.svc
             .terminal_manager
             .list_terminals()
             .await
             .iter()
-            .map(|handle| TerminalDescriptor {
+            .map(|handle| RunningShell {
                 terminal_id: handle.terminal_id.clone(),
                 kind: handle.kind.clone(),
                 pid: handle.pid,
-                tmux_session: None,
             })
             .collect()
     }

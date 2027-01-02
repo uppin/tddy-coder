@@ -21,7 +21,6 @@ use tddy_core::{
     CodingBackend, GoalId, PendingWorkflowStart, SharedBackend, WorkflowEngine, WorkflowRecipe,
 };
 use tddy_discovery_api::api::agent_def::AgentDefSource;
-use tddy_workflow_recipes::{parse_evaluate_response, parse_refactor_response};
 
 use crate::participant_host::{
     participant_join_from_cli, serve_until_ended, ParticipantHost, ParticipantJoin,
@@ -1996,8 +1995,10 @@ fn run_daemon(
             // `terminal_session.TerminalSessionService` and `activity.ActivityService` — over one
             // service object, so a terminal started on either is the same terminal, and the activity
             // this session reports is the activity it replays.
-            let mut session =
-                crate::session_participant::session_service_entries(session_connection_svc);
+            let mut session = crate::session_participant::session_service_entries(
+                session_connection_svc,
+                &*surfaces,
+            );
             // BSP-shaped build server for this session's worktree. Session-scoped like the
             // connection service; reads the same `<session_dir>/catalog.db` and repo root the
             // catalog populate above uses. Reflection over this surface picks it up automatically
@@ -3357,7 +3358,7 @@ fn run_full_workflow_tui(
         // service object, so a terminal started on either is the same terminal, and the activity
         // this session reports is the activity it replays.
         let session_entries =
-            crate::session_participant::session_service_entries(session_connection_svc);
+            crate::session_participant::session_service_entries(session_connection_svc, &*surfaces);
         let token_service = if has_key_secret {
             // Unauthenticated on purpose. This registration is served *inside*
             // `args.livekit_room` over the coder's own LiveKit participant, so every caller has
@@ -3682,13 +3683,13 @@ fn run_full_workflow_plain(
                     })
                     .unwrap_or(session_dir.clone());
                 if let Some(ref out) = output {
-                    if let Ok(refactor_out) = parse_refactor_response(out) {
+                    if let Some(refactor_out) = git.reports.refactor_report(out) {
                         if let Ok(eval_content) = tddy_fs_contract::Fs::read_to_string(
                             &**fs,
                             &session_dir_final.join("evaluation-report.md"),
                         ) {
-                            if let Ok(eval_out) = parse_evaluate_response(&eval_content) {
-                                println!("Evaluation: {}", eval_out.summary);
+                            if let Some(summary) = git.reports.evaluation_summary(&eval_content) {
+                                println!("Evaluation: {}", summary);
                             }
                         }
                         println!("{}", refactor_out.summary);
@@ -4327,6 +4328,20 @@ mod changeset_agent_resume_tests {
     use tddy_changeset_format::session_entries::append_session_and_update_state;
     use tddy_core::changeset::{write_changeset_on, Changeset};
     use tddy_core::WorkflowState;
+    use tddy_workflow_recipes_api::api::goal_reports::{GoalReports, RefactorReport};
+
+    /// A run that reads no goal report.
+    struct NoReports;
+
+    impl GoalReports for NoReports {
+        fn refactor_report(&self, _output: &str) -> Option<RefactorReport> {
+            None
+        }
+
+        fn evaluation_summary(&self, _report: &str) -> Option<String> {
+            None
+        }
+    }
 
     /// Backend `agent` should follow the plan session recorded in `changeset.yaml` on resume.
     #[test]
@@ -4408,7 +4423,8 @@ mod changeset_agent_resume_tests {
             &crate::recipe::RunGit {
                 program: tddy_workspace_bins::git_stub::git_program(),
                 plumbing: tddy_git_testing::no_git_plumbing(),
-                worktrees: tddy_core::git_session_worktree_setup,
+                recipes: std::sync::Arc::new(crate::recipe::one_goal_recipe::OneGoalRecipes),
+                reports: std::sync::Arc::new(NoReports),
             },
             &tddy_fs_testing::disk_fs(),
             &mut args,
@@ -4567,214 +4583,6 @@ mod post_tui_workflow_exit_tests {
             sid,
             err_s
         );
-    }
-}
-
-#[cfg(test)]
-mod start_goal_for_session_continue_contract_tests {
-    use std::sync::Arc;
-    use tddy_core::changeset::{Changeset, StateTransition};
-    use tddy_core::start_goal_for_session_continue;
-    use tddy_core::workflow::ids::WorkflowState;
-    use tddy_core::{GoalId, WorkflowRecipe};
-    use tddy_workflow_recipes::{BugfixRecipe, TddRecipe};
-
-    fn failed_after_green_implementing_tdd() -> Changeset {
-        let mut cs = Changeset::default();
-        cs.state.current = WorkflowState::new("Failed");
-        cs.state.history = vec![
-            StateTransition {
-                state: WorkflowState::new("RedTestsReady"),
-                at: "t1".into(),
-            },
-            StateTransition {
-                state: WorkflowState::new("GreenImplementing"),
-                at: "t2".into(),
-            },
-            StateTransition {
-                state: WorkflowState::new("Failed"),
-                at: "t3".into(),
-            },
-        ];
-        cs
-    }
-
-    #[test]
-    fn tdd_failed_after_green_implementing_resumes_green() {
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_core::git_session_worktree_setup(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
-                tddy_fs_testing::disk_fs(),
-            ),
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        ));
-        let g = start_goal_for_session_continue(
-            recipe.as_ref(),
-            &failed_after_green_implementing_tdd(),
-        );
-        assert_eq!(g, GoalId::new("green"));
-    }
-
-    #[test]
-    fn tdd_failed_empty_history_falls_back_to_start_goal() {
-        let mut cs = Changeset::default();
-        cs.state.current = WorkflowState::new("Failed");
-        cs.state.history.clear();
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_core::git_session_worktree_setup(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
-                tddy_fs_testing::disk_fs(),
-            ),
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        ));
-        let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
-        assert_eq!(g, GoalId::new("interview"));
-    }
-
-    /// `Planning` immediately before `Failed` (e.g. full workflow restarted plan) must not hide
-    /// an earlier `GreenImplementing` when choosing the resume goal.
-    #[test]
-    fn tdd_failed_skips_trailing_planning_for_earlier_green_implementing() {
-        let mut cs = Changeset::default();
-        cs.state.current = WorkflowState::new("Failed");
-        cs.state.history = vec![
-            StateTransition {
-                state: WorkflowState::new("RedTestsReady"),
-                at: "t1".into(),
-            },
-            StateTransition {
-                state: WorkflowState::new("GreenImplementing"),
-                at: "t2".into(),
-            },
-            StateTransition {
-                state: WorkflowState::new("Planning"),
-                at: "t3".into(),
-            },
-            StateTransition {
-                state: WorkflowState::new("Failed"),
-                at: "t4".into(),
-            },
-        ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_core::git_session_worktree_setup(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
-                tddy_fs_testing::disk_fs(),
-            ),
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        ));
-        let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
-        assert_eq!(g, GoalId::new("green"));
-    }
-
-    #[test]
-    fn tdd_failed_skips_trailing_planning_for_earlier_planned() {
-        let mut cs = Changeset::default();
-        cs.state.current = WorkflowState::new("Failed");
-        cs.state.history = vec![
-            StateTransition {
-                state: WorkflowState::new("Planned"),
-                at: "t1".into(),
-            },
-            StateTransition {
-                state: WorkflowState::new("Planning"),
-                at: "t2".into(),
-            },
-            StateTransition {
-                state: WorkflowState::new("Failed"),
-                at: "t3".into(),
-            },
-        ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_core::git_session_worktree_setup(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
-                tddy_fs_testing::disk_fs(),
-            ),
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        ));
-        let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
-        assert_eq!(g, GoalId::new("acceptance-tests"));
-    }
-
-    /// Manual `changeset.yaml` edits often append the right `history` tail but leave `current`
-    /// stale (e.g. still `Planning`). Resume must not use `next_goal_for_state(current)` in that case.
-    #[test]
-    fn tdd_history_tail_failed_resumes_green_even_when_current_stale_planning() {
-        let mut cs = Changeset::default();
-        cs.state.current = WorkflowState::new("Planning");
-        cs.state.history = vec![
-            StateTransition {
-                state: WorkflowState::new("RedTestsReady"),
-                at: "t1".into(),
-            },
-            StateTransition {
-                state: WorkflowState::new("GreenImplementing"),
-                at: "t2".into(),
-            },
-            StateTransition {
-                state: WorkflowState::new("Failed"),
-                at: "t3".into(),
-            },
-        ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_core::git_session_worktree_setup(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
-                tddy_fs_testing::disk_fs(),
-            ),
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        ));
-        let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
-        assert_eq!(g, GoalId::new("green"));
-    }
-
-    #[test]
-    fn tdd_green_implementing_not_failed_uses_next_goal() {
-        let mut cs = Changeset::default();
-        cs.state.current = WorkflowState::new("GreenImplementing");
-        cs.state.history.push(StateTransition {
-            state: WorkflowState::new("GreenImplementing"),
-            at: "t".into(),
-        });
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_core::git_session_worktree_setup(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
-                tddy_fs_testing::disk_fs(),
-            ),
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        ));
-        let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
-        assert_eq!(g, GoalId::new("green"));
-    }
-
-    #[test]
-    fn bugfix_failed_after_reproducing_resumes_reproduce() {
-        let mut cs = Changeset::default();
-        cs.state.current = WorkflowState::new("Failed");
-        cs.state.history = vec![
-            StateTransition {
-                state: WorkflowState::new("Reproducing"),
-                at: "t1".into(),
-            },
-            StateTransition {
-                state: WorkflowState::new("Failed"),
-                at: "t2".into(),
-            },
-        ];
-        let recipe: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
-            tddy_core::git_session_worktree_setup(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
-                tddy_fs_testing::disk_fs(),
-            ),
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        ));
-        let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
-        assert_eq!(g, GoalId::new("reproduce"));
     }
 }
 

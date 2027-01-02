@@ -24,7 +24,7 @@ use tokio::sync::{broadcast, mpsc, watch, RwLock};
 /// Re-exported from `tddy-terminal-rpc` rather than declared again: the reserved id is part of the
 /// terminal wire contract both this process and the daemon answer on, and two declarations of it
 /// are two things to keep equal.
-pub use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
+pub use tddy_terminal_rpc_api::api::MAIN_TERMINAL_ID;
 
 /// Handle to a running shell in a PTY.
 ///

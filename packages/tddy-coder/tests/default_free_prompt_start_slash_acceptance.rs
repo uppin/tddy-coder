@@ -4,12 +4,12 @@
 //! prompting, invalid `/start-` errors.
 
 use serial_test::serial;
-use tddy_coder::default_unspecified_workflow_recipe_cli_name;
-use tddy_workflow_recipes::{
-    approval_policy::supported_workflow_recipe_cli_names, feature_slash_menu_start_command_labels,
+use tddy_agent_skills_start_slash::{
+    feature_slash_menu_start_command_labels,
     next_session_recipe_cli_name_after_start_slash_structured_workflow_complete,
-    parse_feature_start_slash_line,
+    parse_feature_start_slash_line, SHIPPED_WORKFLOW_RECIPE_CLI_NAMES,
 };
+use tddy_coder::default_unspecified_workflow_recipe_cli_name;
 
 #[test]
 #[serial]
@@ -48,7 +48,7 @@ fn slash_menu_lists_start_recipe_commands() {
     let labels = feature_slash_menu_start_command_labels();
 
     // Then
-    for name in supported_workflow_recipe_cli_names() {
+    for name in SHIPPED_WORKFLOW_RECIPE_CLI_NAMES {
         let expected = format!("/start-{name}");
         assert!(
             labels.iter().any(|l| l == &expected),

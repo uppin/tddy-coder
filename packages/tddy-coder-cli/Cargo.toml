@@ -50,8 +50,12 @@ tonic = "0.12"
 # What the terminal UI port (`TerminalLocalTui`) answers with.
 anyhow = "1"
 tddy-service-interface = { path = "../tddy-service-interface" }
+# The terminal service of the coder's participant, and the recipes a run is handed.
+tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
+tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 
 [dev-dependencies]
+tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
@@ -68,5 +72,3 @@ uuid = { version = "1", features = ["v7"] }
 tempfile = "3"
 pretty_assertions = { workspace = true }
 tddy-core = { path = "../tddy-core" }
-tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
-tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
