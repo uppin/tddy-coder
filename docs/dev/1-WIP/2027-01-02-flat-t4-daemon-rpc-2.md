@@ -102,8 +102,8 @@ Each overlap is a field, a constructor line or a `mod` line.
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `tools/flat-dependencies/allowlist/P126.json` is deleted.
-- [ ] `//tools/flat-dependencies:all` with the row gone.
+- [x] Commit 2: `tools/flat-dependencies/allowlist/P126.json` is deleted.
+- [x] `//tools/flat-dependencies:all` with the row gone: see `## Decisions`, contract self-review.
 - No stubs are pushed.
 
 ## Green wave
@@ -261,7 +261,7 @@ re-pointed to `tddy_changeset_api::api::session_metadata::repo_root_for_session`
 
 **M3. `session_work_queue_files.rs`, 10 files.** Whole, from `tddy-changeset/src/` to `tddy-changeset/format/src/`, beside `session_work_queue`: it has its own error type and needs only the
 `Fs` port and `tddy-workflow`, both dependencies of the library. Callers, re-pointed to `tddy_changeset_format::session_work_queue_files`: the four of the table
-above, `whole/wiring-tests/tests/work_item_git_tools_acceptance.rs`, `tddy-changeset/tests/work_queue_files_store_acceptance.rs` (stays; its 12 tests are unchanged), and the comment in
+above, `whole/wiring-tests/tests/work_item_git_tools_acceptance.rs`, `tddy-changeset/tests/work_queue_files_store_acceptance.rs` (stays; its 13 tests are unchanged), and the comment in
 `tddy-work-queue/rules/src/item_files.rs`.
 
 **M4. `SpawnedBranch`, 8 files.** From `tddy-session-worktree/src/session_chain.rs` to the api module of § 3. Callers:
@@ -306,3 +306,6 @@ For the builder: no function over 7 parameters, a type alias for an `Arc<dyn Fn�
 - **A new port for the worktree's git work**, not more methods on `SessionWorktrees`: that one holds its git and has a test double in `tddy-telegram-control` that needs none of this.
 - **The executor lookup goes through the host** although `tddy-tool-engine` holds the same executor: reading it there would add a use to P151, which n85 cuts.
 - **The constructions stay in `tddy-session-lifecycle`** until n80, as the `SessionNames` adapter did in n59.
+- **Contract self-review.** With P126 deleted, `guard_test` fails on `tddy-daemon-rpc` → `tddy-coding-agent-specs` and on no other edge; the other three
+  tests of `//tools/flat-dependencies:all` pass. Nothing was compiled: the signatures are copied from the code or written against it, and the builder's
+  first build is their check. The row is no cascade: each of its uses has a treatment above.
