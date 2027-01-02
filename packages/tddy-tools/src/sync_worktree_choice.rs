@@ -3,7 +3,7 @@
 //! over the file budget (`packages/tddy-tools/docs/code-issues/oversized-file-server.md`).
 
 use serde_json::Value;
-use tddy_discovery::subagent::TurnRequest;
+use tddy_discovery_api::api::subagent::TurnRequest;
 
 /// The argument's name on the wire.
 pub(crate) const SYNC_WORKTREE_ARG: &str = "syncWorktree";

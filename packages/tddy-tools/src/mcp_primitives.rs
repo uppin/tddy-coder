@@ -19,16 +19,15 @@
 //! Three of the eight have since left, and with them the last edge that pointed back out of here.
 //! `env_non_empty` is `tddy_agent_backend_spawn_env::env_non_empty` — a rule about environment
 //! variables rather than about MCP, so it went to the library both sides can depend on.
-//! `seed_subagents_or_report` and the `subagents_from_env` it reads followed the roster to
-//! `tddy_discovery::roster`, where the seed belongs with the registry it seeds; and
-//! `subagent_error_json` followed the conversation runtime to
-//! `tddy_discovery::subagent_runtime`, which mints the same envelope for a turn that fails.
-//! What is left points one way: `tddy-tools` depends on `tddy-discovery`, and nothing in
-//! `tddy-discovery` names this crate.
+//! `seed_subagents_or_report` and the `subagents_from_env` it reads are [`crate::session_agents`]'s,
+//! where the seed belongs with the registry it seeds; and `subagent_error_json` is
+//! [`crate::subagent_runtime`]'s, which mints the same envelope for a turn that fails.
 
 use tddy_agent_backend_spawn_env::env_non_empty;
-use tddy_discovery::subagent::{CodebaseAccess, SubagentConfig, SubagentRegistry, SubagentSession};
-use tddy_discovery::subagent_runtime::ProviderQueue;
+use tddy_discovery_api::api::agent_def::SpecializedAgentDef;
+use tddy_discovery_api::api::subagent::{
+    CodebaseAccess, DefinedAgentConversation, SubagentError, SubagentSession,
+};
 
 // --- The spawn environment ---
 
@@ -40,7 +39,9 @@ pub(crate) fn subagent_access_is_managed() -> bool {
     match env_non_empty("TDDY_SUBAGENT_CODEBASE_ACCESS").as_deref() {
         Some("local") => false,
         Some("managed") => true,
-        _ => crate::session_tool_client::detect_session_tool_transport().is_some(),
+        _ => crate::session_ports::session_tool_client()
+            .detect_transport()
+            .is_some(),
     }
 }
 
@@ -66,54 +67,38 @@ fn subagent_codebase_access_from_env(
     }
 }
 
-/// Wrap [`crate::session_tool_client::dispatch_session_tool`] — or, for a conversation,
-/// [`crate::session_tool_client::dispatch_conversation_tool`] naming it — as a
-/// `CodebaseAccess::Managed` dispatch fn: the same proxy transport the exec-tool catalog already
-/// uses.
+/// Wrap the session tool client's `dispatch_session_tool` — or, for a conversation, its
+/// `dispatch_conversation_tool` naming it — as a `CodebaseAccess::Managed` dispatch fn: the same
+/// proxy transport the exec-tool catalog already uses.
 fn managed_codebase_access(conversation: Option<String>) -> CodebaseAccess {
     CodebaseAccess::managed(move |tool_name: String, args: serde_json::Value| {
         let conversation = conversation.clone();
         Box::pin(async move {
+            let client = crate::session_ports::session_tool_client();
             match conversation {
                 Some(conversation) => {
-                    crate::session_tool_client::dispatch_conversation_tool(
-                        &conversation,
-                        &tool_name,
-                        args,
-                    )
-                    .await
+                    client
+                        .dispatch_conversation_tool(&conversation, &tool_name, args)
+                        .await
                 }
-                None => crate::session_tool_client::dispatch_session_tool(&tool_name, args).await,
+                None => client.dispatch_session_tool(&tool_name, args).await,
             }
         })
     })
 }
 
-/// The admission gate every conversation this process opens queues at, one model call at a time
-/// per provider endpoint.
-///
-/// One queue for the whole process, because the contention is: this is one in-jail process serving
-/// exactly one session (the precondition `tddy_discovery::subagent_runtime::subagent_sessions`
-/// already states), and the agents attached to that session are precisely the ones that end up
-/// pointed at the same local endpoint. Session 01a0e200 was two of them on one Ollama; with one
-/// queue between them the second turn waits here, counted and bounded, instead of inside the
-/// provider's socket for 38 minutes.
-///
-/// Sharing it costs nothing where there is nothing to share: the queue is keyed by endpoint, so
-/// conversations on different providers never meet in it.
-fn provider_queue() -> ProviderQueue {
-    static QUEUE: std::sync::OnceLock<ProviderQueue> = std::sync::OnceLock::new();
-    QUEUE.get_or_init(ProviderQueue::new).clone()
-}
-
-/// The only things a caller supplies that a def cannot: how this process reaches the codebase, and
-/// which queue its model calls wait in. Endpoint, model, credential and turn budget come from the
-/// def itself.
+/// The only thing a caller supplies that a def cannot: how this process reaches the codebase.
+/// Endpoint, model, credential and turn budget come from the def itself, and the queue its model
+/// calls wait in is the installed runner's.
 pub(crate) fn subagent_config_from_env(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-) -> SubagentConfig {
-    SubagentConfig::new(subagent_codebase_access_from_env(fs, None))
-        .with_provider_queue(provider_queue())
+) -> DefinedAgentConversation {
+    DefinedAgentConversation {
+        access: subagent_codebase_access_from_env(fs, None),
+        system_prompt: None,
+        worktree_reset: None,
+        worktree_sync: None,
+    }
 }
 
 /// [`subagent_config_from_env`] for the conversation `conversation_id`: its `Managed` calls name
@@ -124,19 +109,32 @@ pub(crate) fn subagent_config_from_env(
 pub(crate) fn subagent_config_for_conversation(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     conversation_id: &str,
-) -> SubagentConfig {
-    let config = SubagentConfig::new(subagent_codebase_access_from_env(fs, Some(conversation_id)))
-        .with_provider_queue(provider_queue());
-    match subagent_access_is_managed() {
-        true => config
-            .with_worktree_reset(std::sync::Arc::new(
-                crate::worktree_reset_port::ConversationWorktreeResetPort::new(conversation_id),
-            ))
-            .with_worktree_sync(std::sync::Arc::new(
-                crate::worktree_sync_port::ConversationWorktreeSyncPort::new(conversation_id),
-            )),
-        false => config,
+) -> DefinedAgentConversation {
+    let mut config = DefinedAgentConversation {
+        access: subagent_codebase_access_from_env(fs, Some(conversation_id)),
+        system_prompt: None,
+        worktree_reset: None,
+        worktree_sync: None,
+    };
+    if subagent_access_is_managed() {
+        config.worktree_reset = Some(std::sync::Arc::new(
+            crate::worktree_reset_port::ConversationWorktreeResetPort::new(conversation_id),
+        ));
+        config.worktree_sync = Some(std::sync::Arc::new(
+            crate::worktree_sync_port::ConversationWorktreeSyncPort::new(conversation_id),
+        ));
     }
+    config
+}
+
+/// Open a conversation with the agent `def` defines, its turn loop in this process.
+pub(crate) fn open_defined_agent(
+    def: SpecializedAgentDef,
+    conversation: DefinedAgentConversation,
+) -> Result<Box<dyn SubagentSession>, SubagentError> {
+    crate::session_ports::defined_agents()
+        .map_err(SubagentError)?
+        .open(def, conversation)
 }
 
 // --- The shape of an MCP tool ---
@@ -260,9 +258,7 @@ pub(crate) async fn open_roster_agent_session(
         // run by a tool, and the def's own prompt is what it was written for.
         return open_remote_agent_session(&entry, "", None).await;
     };
-    let name = def.name.clone();
-    let session = SubagentRegistry::from_defs(vec![def])
-        .create(&name, subagent_config_from_env(fs))
+    let session = open_defined_agent(def, subagent_config_from_env(fs))
         .map_err(|e| format!("agent '{}': {e}", entry.agent_id))?;
     Ok(OpenedAgent {
         agent_id: entry.agent_id,
@@ -295,8 +291,8 @@ pub(crate) async fn cancel_remote_conversation(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::subagent_runtime::subagent_error_json;
     use serde_json::json;
-    use tddy_discovery::subagent_runtime::subagent_error_json;
 
     /// The server type a caller outside this module supplies to [`subagent_route`]. It is a bare
     /// marker on purpose: what the route needs of `S` is a type parameter, nothing more.

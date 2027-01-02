@@ -8,7 +8,7 @@
 //! ```
 //!
 //! It calls `PostSessionMessage` through the session and transport every session tool call uses
-//! ([`crate::session_tool_client::dispatch_session_tool`]) and prints the daemon's answer —
+//! (the session tool client's `dispatch_session_tool`) and prints the daemon's answer —
 //! `{ message_id, to_session_id, sent_at_unix_ms }` — as one JSON line. Nothing is typed into the
 //! recipient's terminal: it reads the message with `ReadSessionMessages`, or streams it with
 //! `tddy-tools monitor --kinds message`.
@@ -69,7 +69,8 @@ async fn send(args: SendArgs) -> Result<(), String> {
     if let Some(host) = args.daemon_instance_id {
         call["daemon_instance_id"] = json!(host);
     }
-    let dispatched = crate::session_tool_client::dispatch_session_tool("PostSessionMessage", call);
+    let client = crate::session_ports::session_tool_client();
+    let dispatched = client.dispatch_session_tool("PostSessionMessage", call);
     let answer = tokio::time::timeout(SEND_TIMEOUT, dispatched)
         .await
         .map_err(|_| "PostSessionMessage did not answer in 30 s: the call timed out".to_string())?;

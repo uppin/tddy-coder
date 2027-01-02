@@ -28,7 +28,10 @@ tddy-graph = { path = "../tddy-graph" }
 # Cargo manifest names no interface, so none is listed here.
 # `NO_AGENT_SESSION_TYPE`: the session type `remote start-session` asks for. Dependency-free.
 tddy-workflow = { path = "../tddy-workflow" }
-tddy-discovery = { path = "../tddy-discovery" }
+# The agent and subagent vocabulary and the defined-agent port are `tddy-discovery`'s interface
+# (`tddy_discovery_api`), and the session tool client port is `tddy-session-tool-client`'s; both have
+# their Bazel form alone. The codec of the roster seed is the library part beside discovery.
+tddy-discovery-roster-seed = { path = "../tddy-discovery/roster-seed" }
 uuid = { version = "1", features = ["v4"] }
 tddy-code-restructuring = { path = "../tddy-code-restructuring" }
 # The `TasksFactory` port a cold restructure run starts its language servers behind; the CLI
@@ -61,9 +64,11 @@ tokio = { version = "1", features = ["full"] }
 bytes = "1"
 # daemon-rpc: Connect-protocol RPC client used by session-hook (default-on).
 tddy-service-interface = { path = "../tddy-service-interface" }
-# Reaching this session's daemon: transport detection and tool dispatch over the sandbox socket,
-# daemon HTTP or the installed room transport.
-tddy-session-tool-client = { path = "../tddy-session-tool-client" }
+# `session_id_from`, from the sandbox `:api` (`//packages/tddy-sandbox/api` in BUILD.bazel), and the
+# usage binding model (`//packages/tddy-usage/api`): a Cargo manifest names no interface, so the
+# packages stand in for them.
+tddy-sandbox = { path = "../tddy-sandbox" }
+tddy-usage = { path = "../tddy-usage" }
 # The hook payload-to-request mapping (the interface's, `api:api` — no Cargo package of its own)
 # and the pure Antigravity guard: `session-hook` reports with the one, decides with the other; a
 # target session's hook-log follower shares both.

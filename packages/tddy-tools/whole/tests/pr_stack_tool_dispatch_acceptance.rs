@@ -155,6 +155,10 @@ fn work_queue_tools_among(tools: Vec<rmcp::model::Tool>) -> Vec<String> {
 #[serial]
 async fn the_plan_and_read_stack_tools_are_dispatched_to_the_daemon() {
     // Given a server with no daemon to dispatch to, and one inside a session's jail
+    // As `tddy-tools` installs it at startup; a second install in this process is no error here.
+    let _ = tddy_tools::session_ports::install_session_tool_client(std::sync::Arc::new(
+        tddy_session_tool_client::SessionToolFacilitatingDaemon,
+    ));
     clear_session_tool_transport_env();
     let without_a_daemon = PermissionServer::new(tddy_fs_testing::disk_fs(), agent_tool_defs());
     std::env::set_var(

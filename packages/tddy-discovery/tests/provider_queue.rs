@@ -19,7 +19,7 @@
 //! Feature: docs/ft/coder/managed-codebase-subagents.md (this behaviour has no section there yet)
 
 use std::time::Duration;
-use tddy_discovery::subagent_runtime::{ProviderQueue, ProviderQueueError};
+use tddy_discovery::provider_queue::{ProviderQueue, ProviderQueueError};
 
 /// The endpoint the incident ran on, and a second one standing in for any other provider.
 const OLLAMA: &str = "http://127.0.0.1:11434";

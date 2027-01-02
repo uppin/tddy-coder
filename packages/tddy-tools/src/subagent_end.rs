@@ -7,10 +7,10 @@
 //! (`packages/tddy-tools/docs/code-issues/oversized-file-server.md`).
 
 use crate::mcp_primitives::{schema_object, subagent_access_is_managed};
-use crate::session_tool_client::{conversation_worktree, ConversationWorktreeOp};
 use crate::subagent_pull::{bound, pull_range};
+use crate::subagent_runtime::{subagent_error_json, subagent_sessions};
 use crate::worktree_route::ConversationHost;
-use tddy_discovery::subagent_runtime::{subagent_error_json, subagent_sessions};
+use tddy_session_tool_client_api::api::ConversationWorktreeOp;
 
 /// The tool as advertised.
 pub(crate) fn subagent_end_tool_definition() -> rmcp::model::Tool {
@@ -74,7 +74,7 @@ pub(crate) async fn host_of(session_id: &str) -> Result<ConversationHost, String
 }
 
 fn host_in(
-    sessions: &tddy_discovery::subagent_runtime::SubagentConversations,
+    sessions: &crate::subagent_runtime::SubagentConversations,
     session_id: &str,
 ) -> Result<ConversationHost, String> {
     let conversation = sessions
@@ -119,7 +119,9 @@ pub(crate) async fn discard_conversation_worktree(session_id: &str) {
     if !subagent_access_is_managed() {
         return;
     }
-    let answer = conversation_worktree(session_id, ConversationWorktreeOp::Remove).await;
+    let answer = crate::session_ports::session_tool_client()
+        .conversation_worktree(session_id, ConversationWorktreeOp::Remove)
+        .await;
     let failed = serde_json::from_str::<serde_json::Value>(&answer)
         .map(|body| body.get("is_error") == Some(&serde_json::Value::Bool(true)))
         .unwrap_or(true);

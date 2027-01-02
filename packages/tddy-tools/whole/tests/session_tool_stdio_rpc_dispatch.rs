@@ -1,7 +1,7 @@
 //! Unit tests for the sandbox tool-IPC migration (`dispatch_via_sandbox_ipc` — an unframed
 //! single-`read()`/`write_all()` JSON-over-Unix-socket protocol) onto `tddy-rpc`/`tddy-stdio`.
 //!
-//! Production API under test: `tddy_tools::session_tool_client::dispatch_via_rpc_transport(client,
+//! Production API under test: `tddy_session_tool_client::dispatch_via_rpc_transport(client,
 //! envelope, tool_name, args) -> String`, taking an already-connected
 //! `Arc<dyn tddy_rpc::RpcClientTransport>`
 //! (dependency-injected, unlike `dispatch_via_sandbox_ipc`'s socket path — this is what makes it
@@ -19,8 +19,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
+use tddy_session_tool_client::SessionToolEnvelope;
 use tddy_stdio::{spawn_child_endpoint, ChildEndpoint};
-use tddy_tools::session_tool_client::SessionToolEnvelope;
 use tokio::process::Command;
 use tokio::sync::mpsc;
 
@@ -87,7 +87,7 @@ async fn dispatches_a_tool_call_over_stdio_rpc_and_returns_the_result_json() {
     let args = serde_json::json!({"path": "README.md"});
     // No wall-clock budget on the call: the fixture is already serving, and a dead fixture
     // ends the stdio channel, which ends this await with the transport's own error.
-    let result = tddy_tools::session_tool_client::dispatch_via_rpc_transport(
+    let result = tddy_session_tool_client::dispatch_via_rpc_transport(
         &client,
         &SessionToolEnvelope::default(),
         "Read",
@@ -110,7 +110,7 @@ async fn round_trips_a_payload_larger_than_a_single_socket_read_without_truncati
     let args = serde_json::json!({"content": large_value});
 
     // When dispatching a tool call through the new stdio-RPC path
-    let result = tddy_tools::session_tool_client::dispatch_via_rpc_transport(
+    let result = tddy_session_tool_client::dispatch_via_rpc_transport(
         &client,
         &SessionToolEnvelope::default(),
         "Write",

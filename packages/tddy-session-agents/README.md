@@ -53,7 +53,7 @@ An allowlist that no longer matches the served coordinate fails **closed** — s
 
 ## Related Packages
 - [tddy-service](../tddy-service/docs/) — owns `session_agents.proto`, `types.proto` and `IN_JAIL_RELAYABLE`
-- [tddy-discovery](../tddy-discovery/docs/roster-and-subagent-runtime.md) — the subagent conversation runtime and `LiveAgentRoster` this crate serves in front of
+- [tddy-tools](../tddy-tools/docs/roster-and-subagent-runtime.md) — the subagent conversation runtime and `LiveAgentRoster` this crate serves in front of
 - [tddy-daemon](../tddy-daemon/docs/connection-service.md) — the host: its ports, its peer routing, and `StartSession`, which seeds the roster
 - [tddy-sandbox-runner](../tddy-sandbox-runner/docs/) — the in-jail relay that reads the allowlist
 - [tddy-session-sync](../tddy-session-sync/docs/) — the mirror algorithm a clone runs in-process

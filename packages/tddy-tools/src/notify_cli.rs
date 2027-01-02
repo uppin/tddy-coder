@@ -227,7 +227,11 @@ async fn call_over_socket(
 ) -> anyhow::Result<Vec<u8>> {
     let context = format!("{ACTIVITY_SERVICE}/{method} over {}", socket.display());
     let call = async {
-        let client = tddy_session_tool_client::connect_sandbox_ipc(socket)
+        let transport = tddy_session_tool_client_api::api::SessionToolTransport::SandboxIpc {
+            socket_path: socket.to_path_buf(),
+        };
+        let (client, _) = crate::session_ports::session_tool_client()
+            .connect(&transport)
             .await
             .map_err(|e| anyhow::anyhow!("{context}: {e}"))?;
         client

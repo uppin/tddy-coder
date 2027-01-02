@@ -17,14 +17,14 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use prost::Message;
-use tddy_discovery::subagent::{StopReason, SubagentSession};
+use tddy_discovery_api::api::subagent::{StopReason, SubagentSession};
 use tddy_rpc::{RpcClientTransport, Status};
 use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, CancelAgentConversationRequest, OpenAgentConversationRequest,
     OpenAgentConversationResponse, PromptAgentConversationRequest, ResumeAgentConversationRequest,
 };
+use tddy_session_tool_client_api::api::SessionToolEnvelope;
 use tddy_tools::session_agents::AgentConversationLink;
-use tddy_tools::session_tool_client::SessionToolEnvelope;
 use tokio::sync::mpsc;
 
 // ---------------------------------------------------------------------------
@@ -282,7 +282,7 @@ fn assert_refused_naming<T: std::fmt::Debug>(result: Result<T, String>, fragment
     );
 }
 
-fn joined_text(outcome: &tddy_discovery::subagent::PromptOutcome) -> String {
+fn joined_text(outcome: &tddy_discovery_api::api::subagent::PromptOutcome) -> String {
     outcome
         .content
         .iter()
@@ -654,8 +654,8 @@ async fn a_resume_carries_the_callers_permission_answer() {
     // When the main agent answers it
     let outcome = session
         .take_turn(
-            tddy_discovery::subagent::TurnRequest::resuming().with_permission_answer(
-                tddy_discovery::subagent::PermissionAnswer::Selected {
+            tddy_discovery_api::api::subagent::TurnRequest::resuming().with_permission_answer(
+                tddy_discovery_api::api::subagent::PermissionAnswer::Selected {
                     request_id: "perm-1".to_string(),
                     option_id: "allow-once".to_string(),
                 },

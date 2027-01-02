@@ -212,5 +212,5 @@ Product behaviour:
 - [agent-session-status.md](./agent-session-status.md) — the *other* meaning of agent status, which travels with this crate but is read only by `ListSessions`
 - [docs/ft/daemon/session-agent-roster.md](../../../docs/ft/daemon/session-agent-roster.md) — the feature
 - [docs/ft/coder/specialized-subagents.md](../../../docs/ft/coder/specialized-subagents.md) — where the agent defs come from
-- [tddy-discovery](../../tddy-discovery/docs/roster-and-subagent-runtime.md) — the conversation runtime this crate serves in front of
+- [tddy-tools](../../tddy-tools/docs/roster-and-subagent-runtime.md) — the conversation runtime this crate serves in front of
 - [`tddy-session-lifecycle` session-service.md](../../tddy-session-lifecycle/docs/session-service.md) — the session RPC host this crate stayed beside

@@ -5,9 +5,8 @@
 
 use crate::mcp_primitives::{schema_object, subagent_access_is_managed};
 use crate::subagent_end::host_of;
+use crate::subagent_runtime::subagent_error_json;
 use crate::worktree_route::{has_its_own_worktree, ConversationHost};
-use tddy_discovery::subagent_runtime::subagent_error_json;
-use tddy_session_tool_client::diff_conversation_worktree;
 
 /// The tool as advertised.
 pub(crate) fn subagent_diff_tool_definition() -> rmcp::model::Tool {
@@ -57,7 +56,9 @@ pub(crate) async fn subagent_diff_tool(args: serde_json::Value) -> String {
             "subagent session {session_id} has no worktree: without a daemon its tools cannot write"
         ));
     }
-    let answer = diff_conversation_worktree(session_id, bound("from"), bound("to")).await;
+    let answer = crate::session_ports::session_tool_client()
+        .diff_conversation_worktree(session_id, bound("from"), bound("to"))
+        .await;
     let mut answer: serde_json::Value = match serde_json::from_str(&answer) {
         Ok(answer) => answer,
         Err(e) => {

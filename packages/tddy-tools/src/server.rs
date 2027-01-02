@@ -1,9 +1,14 @@
 //! Permission server implementing the approval_prompt MCP tool and GitHub PR REST tools.
 
 use crate::exec_tool_admission::{admitted_exec_tool_names, static_exec_tool_names, ExecCatalog};
+use crate::github_pr::{
+    create_pull_request_via_rest_api, update_pull_request_via_rest_api, CreatePullRequestParams,
+    UpdatePullRequestParams,
+};
 use crate::mcp_primitives::{
     cancel_remote_conversation, schema_object, subagent_route, RemoteToolDef,
 };
+use crate::session_agents::seed_subagents_or_report;
 use rmcp::{
     handler::server::{router::tool::ToolRouter, wrapper::Parameters},
     model::{ServerCapabilities, ServerInfo},
@@ -12,20 +17,14 @@ use rmcp::{
 use serde::Deserialize;
 use serde_json::Value;
 use std::path::PathBuf;
-use tddy_discovery::roster::seed_subagents_or_report;
-use tddy_discovery::subagent::{
+use tddy_discovery_api::api::subagent::{
     resolve_replaced_tools_for_defs, TurnRequest, SUBAGENT_MAX_TURNS_CEILING, SUBAGENT_MIN_TURNS,
 };
+use tddy_session_tool_client_api::api::APPROVAL_CLIENT_BOUND;
 use tddy_tool_engine_api::api::agent_tools::AgentToolDefs;
 // The conversation runtime the seven `subagent_*` tools drive: the table of open conversations, the
-// turns that outlived the calls that started them, and the accounting of both. It moved to
-// `tddy-discovery` with the roster at `#unbundle` node 5 — it is logic over that crate's own
-// session types — while the tool bodies, their schemas and the router stayed here.
-use crate::github_pr::{
-    create_pull_request_via_rest_api, update_pull_request_via_rest_api, CreatePullRequestParams,
-    UpdatePullRequestParams,
-};
-use tddy_discovery::subagent_runtime::{
+// turns that outlived the calls that started them, and the accounting of both.
+use crate::subagent_runtime::{
     conversation_listing, pending_turn_json, report_local_conversation_state, run_turn,
     subagent_error_json, subagent_sessions, wait_for_turn, write_accounting_file, DeferredTurn,
 };
@@ -169,7 +168,10 @@ impl PermissionServer {
         // dynamic exec-tool catalog too, so Claude Code sees Read/Write/Shell/etc.
         // alongside the 3 static tools. Both transport variants use the same static
         // catalog today (see exec_tool_catalog doc comment for why).
-        if crate::session_tool_client::detect_session_tool_transport().is_some() {
+        if crate::session_ports::session_tool_client()
+            .detect_transport()
+            .is_some()
+        {
             // Server-side enforcement of subagent tool replacement: a tool a configured subagent
             // declares it `replaces` is delegated to that subagent, so this server must not
             // advertise it — a direct call must be impossible at the tool server too, not only
@@ -584,13 +586,10 @@ impl PermissionServer {
                         .build()
                         .map_err(|e| format!("could not start the approval runtime: {e}"))?;
                     runtime.block_on(async {
+                        let client = crate::session_ports::session_tool_client();
                         match tokio::time::timeout(
-                            crate::session_tool_client::APPROVAL_CLIENT_BOUND,
-                            crate::session_tool_client::request_approval(
-                                conversation_id,
-                                tool_name,
-                                input,
-                            ),
+                            APPROVAL_CLIENT_BOUND,
+                            client.request_approval(conversation_id, tool_name, input),
                         )
                         .await
                         {
@@ -956,11 +955,11 @@ pub async fn build_dynamic_tool_list(
 
 /// Dispatch a call to a dynamic (non-static) tool via the session daemon.
 ///
-/// Uses [`crate::session_tool_client::dispatch_session_tool`] — sandbox IPC when
+/// Uses the session tool client's `dispatch_session_tool` — sandbox IPC when
 /// `TDDY_SANDBOX_TOOL_IPC` is set, otherwise HTTP to `TDDY_REMOTE_DAEMON_URL`. When
 /// `TDDY_CONVERSATION_ID` names the conversation a managed coding agent runs on,
-/// [`crate::session_tool_client::dispatch_conversation_tool`] instead, so the daemon runs the call
-/// in that conversation's worktree.
+/// its `dispatch_conversation_tool` instead, so the daemon runs the call in that conversation's
+/// worktree.
 ///
 /// A tool the session's **live** roster has withdrawn is refused here rather than run. This is the
 /// second of the two enforcement layers in docs/ft/daemon/session-agent-roster.md § Enforced at two
@@ -973,12 +972,14 @@ pub async fn dispatch_dynamic_tool(tool_name: &str, args: serde_json::Value) -> 
         log::info!(target: "tddy_tools::server", "refusing {tool_name}: {refusal}");
         return serde_json::json!({"error": refusal.to_string(), "is_error": true}).to_string();
     }
+    let client = crate::session_ports::session_tool_client();
     match crate::mcp_primitives::exec_conversation_from_env() {
         Some(conversation) => {
-            crate::session_tool_client::dispatch_conversation_tool(&conversation, tool_name, args)
+            client
+                .dispatch_conversation_tool(&conversation, tool_name, args)
                 .await
         }
-        None => crate::session_tool_client::dispatch_session_tool(tool_name, args).await,
+        None => client.dispatch_session_tool(tool_name, args).await,
     }
 }
 
@@ -1096,9 +1097,10 @@ fn replacement_of(
         return Ok(request);
     };
     let encoded = serde_json::to_string(raw).map_err(|e| format!("replacement: {e}"))?;
-    let replacement = serde_json::from_str::<tddy_discovery::subagent::Replacement>(&encoded)
-        .map_err(|e| format!("replacement is not a {{tool, arguments, result}} object: {e}"))?;
-    tddy_discovery::subagent::validate_replacement(&replacement)?;
+    let replacement =
+        serde_json::from_str::<tddy_discovery_api::api::subagent::Replacement>(&encoded)
+            .map_err(|e| format!("replacement is not a {{tool, arguments, result}} object: {e}"))?;
+    tddy_discovery_api::api::subagent::validate_replacement(&replacement)?;
     request = request.with_replacement(replacement);
     Ok(request)
 }
@@ -1686,9 +1688,9 @@ fn yield_conditions_of(
     };
     let encoded = serde_json::to_string(raw).map_err(|e| format!("yieldConditions: {e}"))?;
     let conditions =
-        serde_json::from_str::<Vec<tddy_discovery::subagent::YieldCondition>>(&encoded)
+        serde_json::from_str::<Vec<tddy_discovery_api::api::subagent::YieldCondition>>(&encoded)
             .map_err(|e| format!("yieldConditions is not a list of conditions: {e}"))?;
-    tddy_discovery::subagent::validate_yield_conditions(&conditions)?;
+    tddy_discovery_api::api::subagent::validate_yield_conditions(&conditions)?;
     Ok(request.with_yield_conditions(conditions))
 }
 
@@ -2303,92 +2305,6 @@ mod tests {
         );
     }
 
-    // ─── server-side enforcement of subagent tool replacement ───────────────────────
-    //
-    // Claude's --allowedTools/--disallowedTools gate the main agent, but the MCP server itself
-    // still advertised the full exec catalog. A tool a subagent `replaces` must be unreachable at
-    // the server too: the server must not advertise it, so no client can invoke it directly.
-
-    const IPC_SOCKET_ENV: &str = "TDDY_SANDBOX_TOOL_IPC";
-
-    /// Set the env that makes the server advertise exec tools (a session-tool transport) and wire a
-    /// single subagent whose `replaces` set is `replaced`, run `f`, then restore the env. Serial
-    /// tests only — these vars are process-global.
-    fn with_subagent_replacing<R>(replaced: &[&str], f: impl FnOnce() -> R) -> R {
-        let defs = format!(
-            r#"[{{"name":"explorer","model":"m","base_url":"http://127.0.0.1:1","replaces":[{}]}}]"#,
-            replaced
-                .iter()
-                .map(|t| format!("\"{t}\""))
-                .collect::<Vec<_>>()
-                .join(",")
-        );
-        std::env::set_var(IPC_SOCKET_ENV, "/tmp/tddy-test-ipc.sock");
-        std::env::set_var("TDDY_SUBAGENT", "explorer");
-        std::env::set_var("TDDY_SUBAGENTS_JSON", defs);
-        let result = f();
-        std::env::remove_var(IPC_SOCKET_ENV);
-        std::env::remove_var("TDDY_SUBAGENT");
-        std::env::remove_var("TDDY_SUBAGENTS_JSON");
-        result
-    }
-
-    /// A tool a subagent declares it `replaces` must not appear in the MCP server's advertised tool
-    /// list — the server refuses to serve it, so a direct call is impossible regardless of Claude's
-    /// own allow/disallow lists.
-    #[test]
-    #[serial]
-    fn mcp_server_omits_replaced_exec_tools_from_its_advertised_catalog() {
-        // Given / When
-        let tools = with_subagent_replacing(&["Grep", "Glob", "SemanticSearch"], || {
-            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).tool_names()
-        });
-
-        // Then
-        for replaced in ["Grep", "Glob", "SemanticSearch"] {
-            assert!(
-                !tools.contains(&replaced.to_string()),
-                "replaced tool {replaced} must not be advertised by the MCP server; got: {tools:?}"
-            );
-        }
-    }
-
-    /// Replacement removes only the replaced tools — every other exec tool the subagent did not
-    /// claim stays advertised.
-    #[test]
-    #[serial]
-    fn mcp_server_keeps_advertising_exec_tools_a_subagent_did_not_replace() {
-        // Given / When
-        let tools = with_subagent_replacing(&["Grep", "Glob", "SemanticSearch"], || {
-            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).tool_names()
-        });
-
-        // Then
-        for kept in ["Read", "Write", "Shell"] {
-            assert!(
-                tools.contains(&kept.to_string()),
-                "non-replaced tool {kept} must still be advertised; got: {tools:?}"
-            );
-        }
-    }
-
-    /// With a subagent that replaces nothing, the full exec catalog stays advertised — enforcement
-    /// must not gratuitously drop tools.
-    #[test]
-    #[serial]
-    fn mcp_server_advertises_the_full_exec_catalog_when_nothing_is_replaced() {
-        // Given / When
-        let tools = with_subagent_replacing(&[], || {
-            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).tool_names()
-        });
-
-        // Then
-        assert!(
-            tools.contains(&"Grep".to_string()),
-            "Grep must be advertised when nothing is replaced; got: {tools:?}"
-        );
-    }
-
     /// `spawn_conversation` refuses to act when there is no `TDDY_SOCKET` to relay over — a plain
     /// (non-managed) session cannot spawn a follow-up conversation. In test builds the socket is
     /// disabled unless `TDDY_TOOLS_TEST_ALLOW_SOCKET=1`, so this exercises the guard deterministically.
@@ -2752,7 +2668,7 @@ mod tests {
 
         // Then the open was attempted and failed for want of a daemon, not refused for the prompt
         assert!(
-            the_refusal_in(&result).contains(tddy_discovery::roster::NO_TRANSPORT),
+            the_refusal_in(&result).contains(crate::session_agents::NO_TRANSPORT),
             "the override must reach the daemon that runs the agent; got: {result}"
         );
     }

@@ -74,6 +74,7 @@ tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-session-files = { path = "../../../tddy-session-files" }
 tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
 tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
+tddy-tools = { path = "../../../tddy-tools" }
 tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 tddy-session-agents = { path = "../../../tddy-session-agents" }

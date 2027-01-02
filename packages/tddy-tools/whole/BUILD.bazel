@@ -12,10 +12,14 @@ tddy_rust_crate(
     ],
     # `session_action_jobs_acceptance` runs jobs on the real action runtime, which this part injects;
     # `github_credential_acceptance` and `list_models_catalog` give the library its real adapters.
+    # The suites that read the session-tool transport install the real session tool client.
     dev_deps = [
         "//packages/tddy-actions",
+        "//packages/tddy-coding-agent-specs/files:tddy-coding-agent-specs-files",
         "//packages/tddy-core",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-session-tool-client",
         "//packages/tddy-stdio-testing",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-tools",

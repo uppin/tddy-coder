@@ -36,4 +36,9 @@ tddy-tool-engine = { path = "../../tddy-tool-engine" }
 clap = { version = "4", features = ["derive"] }
 tddy-stdio-testing = { path = "../../tddy-stdio-testing" }
 tempfile = "3"
-tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "net"] }
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "net", "io-util"] }
+# The suites that moved here from `tddy-tools` install the real session tool client.
+tddy-coding-agent-specs-files = { path = "../../tddy-coding-agent-specs/files" }
+tddy-service-interface = { path = "../../tddy-service-interface" }
+tddy-session-tool-client = { path = "../../tddy-session-tool-client" }
+pretty_assertions = { workspace = true }

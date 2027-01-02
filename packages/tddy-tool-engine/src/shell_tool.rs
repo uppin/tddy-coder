@@ -87,7 +87,7 @@ pub(crate) async fn tool_shell(
     let block_until_ms = args
         .get("block_until_ms")
         .and_then(|v| v.as_i64())
-        // default: block 30s. Mirrored by `tddy_tools::session_tool_client::
+        // default: block 30s. Mirrored by `tddy_session_tool_client::
         // REMOTE_ENGINE_DEFAULT_BLOCK_MS`, whose remote ceiling is pinned *below* it by a
         // compile-time assert — lowering this without lowering that ceiling breaks the build there.
         .unwrap_or(30_000);
@@ -165,7 +165,7 @@ pub(crate) async fn tool_await(args: &serde_json::Value, tasks: &dyn Tasks) -> T
         .get("timeout_ms")
         .or_else(|| args.get("block_until_ms"))
         .and_then(|v| v.as_i64())
-        // Mirrored by `tddy_tools::session_tool_client::REMOTE_ENGINE_DEFAULT_BLOCK_MS` (the crates
+        // Mirrored by `tddy_session_tool_client::REMOTE_ENGINE_DEFAULT_BLOCK_MS` (the crates
         // cannot import each other), whose remote ceiling is pinned *below* it by a compile-time
         // assert — lowering this without lowering that ceiling breaks the build there.
         .unwrap_or(30_000);

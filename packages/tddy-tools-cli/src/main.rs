@@ -311,20 +311,25 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
     tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
         .expect("the stdio framing is installed once, at startup");
-    tddy_tools::session_tool_client::install_stdio_framing(tddy_stdio::framing())
+    tddy_session_tool_client::install_stdio_framing(tddy_stdio::framing())
         .expect("the stdio framing is installed once, at startup");
 
     // Once, before anything dispatches: a split session's tool calls, roster and conversation calls
     // all join their room through the tool client's transport.
-    tddy_tools::session_tool_client::install_room_connector(Arc::clone(&connector))
+    tddy_session_tool_client::install_room_connector(Arc::clone(&connector))
         .expect("the room transport is installed once, at startup");
 
-    // Once, before anything follows the roster: how the roster and conversation RPCs reach the
-    // session's facilitating daemon.
-    tddy_discovery::roster::install_facilitating_daemon(Arc::new(
+    // Once, before anything asks the session's daemon or follows the roster: the way to it.
+    tddy_tools::session_ports::install_session_tool_client(Arc::new(
         tddy_session_tool_client::SessionToolFacilitatingDaemon,
     ))
-    .expect("the facilitating-daemon link is installed once, at startup");
+    .expect("the session tool client is installed once, at startup");
+
+    // Once, before anything opens a conversation with an agent defined in this process.
+    tddy_tools::session_ports::install_defined_agents(Arc::new(
+        tddy_discovery::subagent::QueuedDefinedAgents::default(),
+    ))
+    .expect("the defined-agent runner is installed once, at startup");
 
     // Once, before anything asks the session's host or reads a session directory's actions.
     let disk: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::DiskFs);
@@ -458,7 +463,7 @@ async fn run_mcp_server() -> Result<()> {
     // main agent back every tool the session's agents took over, with no line anywhere naming the
     // cause. A security control that turns itself off on version skew is worse than one that
     // refuses to start.
-    let seed = tddy_discovery::roster::subagents_from_env().map_err(|e| anyhow::anyhow!(e))?;
+    let seed = tddy_tools::session_agents::subagents_from_env().map_err(|e| anyhow::anyhow!(e))?;
     log::info!(
         target: "tddy_tools::server",
         "spawn seed carries {} specialized agent def(s)",
@@ -469,7 +474,7 @@ async fn run_mcp_server() -> Result<()> {
     // seed when it does not decode — a start the daemon meant to carry a roster must not quietly
     // run without it.
     if let Some(roster) =
-        tddy_discovery::roster::roster_seed_from_env().map_err(|e| anyhow::anyhow!(e))?
+        tddy_tools::session_agents::roster_seed_from_env().map_err(|e| anyhow::anyhow!(e))?
     {
         log::info!(
             target: "tddy_tools::server",
@@ -492,8 +497,7 @@ async fn run_mcp_server() -> Result<()> {
     announcer.serving_starts();
     // Keep the agent's session token alive while this server runs: it lives 24 h and the agent has
     // no other way to get a new one (orchestrator 01a20f10 lost every tool when it expired).
-    let _token_renewal =
-        tddy_tools::session_tool_client::session_token::spawn_session_token_renewal();
+    let _token_renewal = tddy_session_tool_client::session_token::spawn_session_token_renewal();
     let service = PermissionServer::new(std::sync::Arc::new(tddy_fs::DiskFs), agent_tool_defs());
     let server = service.serve(rmcp::transport::stdio()).await?;
     announcer.attach(server.peer().clone());

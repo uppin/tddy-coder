@@ -15,14 +15,14 @@ use async_trait::async_trait;
 use prost::Message;
 use serde_json::{json, Value};
 use serial_test::serial;
-use tddy_discovery::subagent_runtime::{subagent_sessions, SubagentConversation};
 use tddy_rpc::{RpcClientTransport, Status};
 use tddy_service_interface::proto::session_agents_svc::{
     ResumeAgentConversationRequest, SessionAgentEntry, SessionAgentRoster,
 };
+use tddy_session_tool_client_api::api::SessionToolEnvelope;
 use tddy_tools::server::{subagent_await_tool, subagent_resume_tool};
 use tddy_tools::session_agents::{session_agent_roster, AgentConversationLink};
-use tddy_tools::session_tool_client::SessionToolEnvelope;
+use tddy_tools::subagent_runtime::{subagent_sessions, SubagentConversation};
 use tokio::sync::mpsc;
 
 /// The sending end of one resume's frame stream.

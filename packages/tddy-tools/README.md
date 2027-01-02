@@ -40,7 +40,8 @@ owns its domain —
 `tddy_code_restructuring::restructure_cli`, `tddy_workflow_recipes::schema`,
 `tddy_toolcall::toolcall` — and each MCP tool's implementation likewise, in
 `tddy_tool_engine`, `tddy_lsp_executor_api::api::lsp_tools` and
-`tddy_discovery::{roster, subagent_runtime}`. What this crate contributes is the *shape* those
+this crate's own `session_agents` and `subagent_runtime`, over the
+subagent vocabulary of `tddy_discovery_api`. What this crate contributes is the *shape* those
 things take on the wire: the clap surface, the `#[tool]` advertisement, and the router that assembles
 them into one server. The six `restructure_*` tool definitions are in `restructure_tools.rs`, merged by
 `PermissionServer::new` only when `TDDY_RESTRUCTURE_TOOLS` is set by the host.
@@ -66,9 +67,12 @@ the PR-stack functions behind those tools, the relay behind those flags, and the
 behind that list are not.
 
 The consequence is a small crate with a wide reach: thirteen public modules over 24 `src` files,
-most of them thin shapes over another crate's domain. `session_tool_client` and `session_agents` are re-exports of
-`tddy_session_tool_client` and `tddy_discovery::roster`, kept at the paths they were reached by when
-they lived here.
+most of them thin shapes over another crate's domain. `session_agents` is the live agent roster this
+server follows and `subagent_runtime` the table of open conversations ([the roster and the
+runtime](./docs/roster-and-subagent-runtime.md)). What reaches the host is handed in by the program:
+`session_ports::install_session_tool_client` (the session tool client) and
+`session_ports::install_defined_agents` (what opens a conversation with a defined agent). This crate
+links neither `tddy-session-tool-client` nor `tddy-discovery`, only their interfaces.
 
 ## The MCP surface
 
@@ -209,7 +213,7 @@ regardless of which crate implements it.
 
 ## Related packages
 - [`tddy-session-tool-client`](../tddy-session-tool-client/README.md) — how a tool call reaches this session's daemon
-- [`tddy-discovery`](../tddy-discovery/docs/roster-and-subagent-runtime.md) — the live agent roster and the subagent conversation runtime
+- [the live agent roster and the subagent conversation runtime](./docs/roster-and-subagent-runtime.md)
 - [`tddy-tool-engine`](../tddy-tool-engine/README.md) — the exec-tool catalog and its execution
 - [`tddy-workflow-recipes`](../tddy-workflow-recipes/docs/workflow-schemas.md) — `goals.json`, the schemas, and the PR-stack functions
 - [`tddy-toolcall`](../tddy-toolcall/README.md), [`tddy-session-actions`](../tddy-session-actions/README.md), [`tddy-agent-backend`](../tddy-agent-backend/README.md) — the toolcall wire, session actions, and the model backends, whose interfaces this crate names

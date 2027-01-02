@@ -53,8 +53,10 @@ always answers with a non-empty JSON document.
 
 `SessionToolFacilitatingDaemon` (`src/facilitating_daemon.rs`) implements the `FacilitatingDaemon` port of
 `api/`: the transport the spawn environment names, and a connection over it with the envelope its requests
-carry. `tddy-tools-cli` installs it with `tddy_discovery::roster::install_facilitating_daemon` before anything
-follows the agent roster.
+carry. It also implements
+`SessionToolClient` and `ConversationWorktrees`: the tool dispatch, the approval requests and the
+conversation-worktree calls. `tddy-tools-cli` installs it with
+`tddy_tools::session_ports::install_session_tool_client` before anything follows the agent roster.
 
 ## The daemon-HTTP client
 
@@ -122,9 +124,8 @@ use this crate.
 
 | Crate | How |
 |---|---|
-| `tddy-tools` | `[dependencies]`, re-exported as `tddy_tools::session_tool_client` — the path it was reached by before this crate existed. It installs the room connector (LiveKit's, behind its default-on `livekit` feature) |
-| `tddy-discovery` | the `:api` alone — the `FacilitatingDaemon` port and the transport values |
-| `tddy-tools-cli` | `[dependencies]` — installs `SessionToolFacilitatingDaemon` |
+| `tddy-tools` | the `:api` alone — the `SessionToolClient` port and the transport values |
+| `tddy-tools-cli` | `[dependencies]` — installs `SessionToolFacilitatingDaemon`, the stdio framing and the room connector (LiveKit's, behind its default-on `livekit` feature) |
 | `tddy-daemon` | `[dev-dependencies]`. Its sandboxed-session suite drives dispatch end to end through env detection |
 | `tddy-sandbox-app` | `[dev-dependencies]`, default features |
 | `tddy-daemon-sandbox`, `tddy-sandbox-darwin`, `tddy-daemon-rpc` `whole/wiring-tests` | `[dev-dependencies]` — the suites that drive the real client |

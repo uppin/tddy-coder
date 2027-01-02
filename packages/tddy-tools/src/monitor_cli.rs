@@ -25,7 +25,7 @@
 //! an orchestrator.
 //!
 //! The session and the transport are the ones every session tool call uses
-//! ([`crate::session_tool_client::dispatch_session_tool`]).
+//! (the session tool client's `dispatch_session_tool`).
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-11-17-session-watch-monitor.md
 
@@ -323,7 +323,8 @@ async fn call_tool(
     args: Value,
     deadline: std::time::Duration,
 ) -> Result<Value, String> {
-    let dispatched = crate::session_tool_client::dispatch_session_tool(tool_name, args);
+    let client = crate::session_ports::session_tool_client();
+    let dispatched = client.dispatch_session_tool(tool_name, args);
     let answer = tokio::time::timeout(deadline, dispatched)
         .await
         .map_err(|_| LAPSED.to_string())?;
