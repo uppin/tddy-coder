@@ -490,6 +490,26 @@ daemon now sees the stop and marks the item.
 - **Other agents.** Only Claude Code has the hook; a session of Codex, Cursor or Muse Code stopped by a limit still
   ends as a finished turn.
 
+### An item's worktree, its size and whether it can be cleaned *(added 2027-01-02, `#queue-truth` 10/12)*
+
+An item carries the worktree its session works in, so the queue answers *which worktrees may I clean?* without the
+orchestrator walking directories.
+
+- **What is recorded.** `worktree` on the item: the daemon holding it (empty for the queue's own host), its path, its
+  size on disk and when that was measured, and its cleanup state. The same facts read as the `worktree.state` signal,
+  *21 GiB · clean and pushed*, which the row shows as an ordinary signal chip.
+- **Cleanup state.** One state per worktree, by precedence: *removed* (the directory is gone) → *in use* (its session's
+  agent lives) → *dirty* (uncommitted changes) → *unpushed* (commits no remote holds) → *clean and pushed*. Only *clean
+  and pushed* is cleanable — removing it loses nothing. `worktree.state` reads *removed* without a size, *in use* and
+  the others with one.
+- **When it is read.** Only on events, never on a timer: when the item's session starts living or ends, when the
+  worktree service removes, cleans or restores a checkout, and once when the daemon starts, from the queues it stores.
+  The turns between a session's start and end change nothing and read nothing. An unchanged read writes nothing — not
+  even a new measurement time — so it is not a queue change and announces nothing.
+- **Not recorded.** The worktree of a Coder-target session lives on its target and is not read here. A worktree that
+  grows while its session works shows its size from when the session started until it ends.
+- **No cleanup action.** The queue shows the state; removing a worktree is the existing project-home worktree tools'.
+
 ### A queue's lineage: line edges and dependency edges *(added 2026-11-23)*
 
 A queue's structure has **two kinds of edge**, never conflated:

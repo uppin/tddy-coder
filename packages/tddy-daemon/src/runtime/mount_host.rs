@@ -228,7 +228,9 @@ impl BuildContext {
             .with_session_rooms(
                 Arc::clone(shared_session_rooms) as Arc<dyn tddy_daemon_extensions::SessionRooms>
             )
-            .with_git_key_gate(Arc::clone(&git_key_gate));
+            .with_git_key_gate(Arc::clone(&git_key_gate))
+            // A checkout removed, cleaned or restored is recorded on its item (`#queue-truth` 10/12).
+            .with_worktree_changes(shared.queue_sync.worktree_changes());
             if let Some(ref tracker) = idle_tracker {
                 worktree_service = worktree_service.with_idle_tracker(tracker.clone());
             }

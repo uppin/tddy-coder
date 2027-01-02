@@ -24,3 +24,23 @@ no install of its own. A crate the daemon merely calls does not get a
 framing installed for it: each deep crate that opens channels through free
 functions holds its own slot and fails loudly (`NoStdioFraming`) until its
 binary or wiring installs one.
+
+## The work queue's item worktrees (`runtime/queue_sync/worktrees.rs`)
+
+`QueueSyncHost` keeps the worktree of each work item's session on the item (`#queue-truth` 10/12), through the queue's
+own door. `SessionWorktreeFacts` is the `WorktreeFactsSource` the queue's `QueueWorktreeSync` reads: the worktree the
+session's changeset records, whether it exists, its size (`directory_size_bytes_best_effort`) and what removing it would
+lose (`read_local_worktree_loss`, against the changeset's integration base), off the async runtime. A Coder-target
+session's worktree lives on its target and is not read.
+
+Nothing runs on a timer. A worktree is read again on:
+
+- a session starting to live or ending — the lifecycle recorder `recorder_for` builds is wrapped in
+  `WorktreeRefreshedAfterLifecycle`, whose `AliveSessions` also tells the facts whether the session is running;
+- the worktree service removing, cleaning or restoring a checkout — `worktree_changes()` is the `WorktreeChanges`
+  listener installed on the service (`with_worktree_changes`); a removed or cleaned path is found among the items'
+  sessions' changesets;
+- the daemon starting — `sweep_worktrees` reads every item of every queue the mapped OS users store, one after the
+  other, in the background.
+
+A session of no item, or whose queue is held by another daemon, records nothing here.

@@ -15,6 +15,7 @@
 
 mod holds;
 mod target_state;
+mod worktrees;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
@@ -34,7 +35,7 @@ use tddy_work_queue::api::state_sync::{
 };
 use tddy_work_queue::state_sync::{
     retry_delay, HoldsRefreshedAfterLifecycle, RemoteSignalsService, RoutedLifecycleSync,
-    RoutedStateSync, SessionKeyedDoor, StoreStateSync, SyncOutbox,
+    RoutedStateSync, SessionKeyedDoor, StoreStateSync, SyncOutbox, WorktreeRefreshedAfterLifecycle,
 };
 
 /// The outbox file, in an OS user's sessions base.
@@ -55,6 +56,8 @@ pub(super) struct QueueSyncHost {
     remote: Mutex<HashMap<String, Arc<RemoteSignalsService>>>,
     /// What holds a ready item back: the roster the facts come from and the queues evaluated.
     holds: holds::HoldsState,
+    /// What the items' worktrees are read with, and which sessions live.
+    worktrees: worktrees::WorktreesState,
 }
 
 impl QueueSyncHost {
@@ -71,6 +74,7 @@ impl QueueSyncHost {
             routed: Mutex::new(HashMap::new()),
             remote: Mutex::new(HashMap::new()),
             holds: holds::HoldsState::default(),
+            worktrees: worktrees::WorktreesState::default(),
         })
     }
 
@@ -96,11 +100,18 @@ impl QueueSyncHost {
         let fs: Arc<dyn Fs> = Arc::new(tddy_fs::DiskFs);
         let items = Arc::new(ChangesetItemResolver::new(fs, sessions_base));
         let recorder = Arc::new(RoutedLifecycleSync::new(routed, items.clone()));
-        Some(Arc::new(HoldsRefreshedAfterLifecycle::new(
+        let recorder = Arc::new(HoldsRefreshedAfterLifecycle::new(
             recorder,
             items as Arc<dyn SessionItemResolver>,
             Arc::clone(self) as Arc<dyn HoldsRefresh>,
             os_user,
+        ));
+        // A session that starts living or ends changes whether its worktree is in use
+        // (`#queue-truth` 10/12).
+        Some(Arc::new(WorktreeRefreshedAfterLifecycle::new(
+            recorder,
+            Arc::clone(&self.worktrees.alive),
+            self.worktree_refresh_for(os_user),
         )))
     }
 

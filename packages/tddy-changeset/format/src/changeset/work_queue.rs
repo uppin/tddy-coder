@@ -3,6 +3,7 @@
 //! A data model of its own, unrelated to [`super::model::Changeset`] beyond being stored
 //! alongside it — which is why it was the first seam the 964-line file offered.
 
+use super::item_worktree::ItemWorktree;
 use super::model::{GithubPrStatus, PrInternalStatus};
 use std::collections::BTreeMap;
 use tddy_workflow::ids::WorkflowState;
@@ -241,6 +242,9 @@ pub struct WorkItem {
     /// The operator's answers about this item, oldest first (`#queue-truth` 9/12).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub decisions: Vec<ItemDecision>,
+    /// The worktree the item's session works in, as last measured (`#queue-truth` 10/12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktree: Option<ItemWorktree>,
 }
 
 /// A question the queue's owner asks the operator about an item (`#queue-truth` 9/12).

@@ -236,6 +236,11 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // `target_state.rs` — no RPC method, no session state, called only through
         // `runtime::queue_sync`.
         "runtime/queue_sync/holds.rs",
+        // `#queue-truth` 10/12's item worktrees: the facts read off the disk and git, the listener
+        // the worktree service announces its removes, cleans and restores to, and the sweep at
+        // start. Wiring by the same criterion as `holds.rs` — no RPC method, no session state,
+        // called only through `runtime::queue_sync`.
+        "runtime/queue_sync/worktrees.rs",
         "runtime/mount_socket.rs",
         // `#queue-truth` 4/12's composition of the queue's item state: the per-OS-user routing door,
         // its outbox and delivery loop, and the applier of what a peer sends. Wiring by the same

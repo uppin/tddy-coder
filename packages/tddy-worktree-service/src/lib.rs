@@ -35,3 +35,4 @@ mod worktree_stats_cache;
 
 pub use service::{NoSessionRooms, WorktreeHostPorts, WorktreeRoomCloser, WorktreeServiceImpl};
 pub use stream::{worktree_file_frames, MpscResultStream, MpscWorktreeStatsStream};
+pub use worktree_sizes::directory_size_bytes_best_effort;

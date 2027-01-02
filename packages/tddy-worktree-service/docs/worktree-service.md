@@ -55,6 +55,9 @@ implements the ports and re-exports the interface at `tddy_worktree_service::api
 | `worktree_inspection::ListedWorktrees` | `WorktreeServiceImpl` | `tddy-daemon`, into code navigation and code sessions |
 | `host_worktrees::ProjectWorktreeSizes` | `worktrees::WorktreeSizeCalculator` | `tddy-daemon`, into the session host (`with_worktree_size_calculator`) |
 | `host_worktrees::RoomGit` (`WorktreeMeasurement`, `BoundedGit`) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session room registry of `tddy-daemon-livekit` (`SessionRoomRegistry::new`) |
+| `worktree_changes::WorktreeChanges` (told of a `WorktreeChange` — user, project, and the path or the session — after a successful `RemoveWorktree`, `CleanWorktree` or `RestoreSessionWorktree`; it must not block) | none here: a listener | `tddy-daemon`, through `WorktreeServiceImpl::with_worktree_changes`; it records the worktree on the work item of the session that works in it |
+
+`directory_size_bytes_best_effort` — the directory walk behind the size calculator — is public so a caller sizes one worktree without a project.
 
 A session host given no `HostWorktrees` refuses by name (`no_worktree_operations`). A removal is never
 skipped: a delete of a session that records a worktree of its own is refused before anything is removed,

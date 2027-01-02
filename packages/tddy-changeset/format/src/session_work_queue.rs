@@ -174,6 +174,15 @@ impl SessionWorkQueues {
         &self,
         project_id: &str,
     ) -> Result<Vec<SessionWorkQueueRecord>, SessionWorkQueueError> {
+        Ok(self
+            .list_all()?
+            .into_iter()
+            .filter(|record| record.project_id == project_id)
+            .collect())
+    }
+
+    /// Every queue owned by a session on this host.
+    pub fn list_all(&self) -> Result<Vec<SessionWorkQueueRecord>, SessionWorkQueueError> {
         let entries = match self.fs.read_dir(&self.sessions_dir) {
             Ok(entries) => entries,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -187,9 +196,7 @@ impl SessionWorkQueues {
         let mut found = Vec::new();
         for entry_path in entries {
             if let Some(record) = read_record(&*self.fs, &entry_path.join(WORK_QUEUE_FILE))? {
-                if record.project_id == project_id {
-                    found.push(record);
-                }
+                found.push(record);
             }
         }
         Ok(found)

@@ -664,9 +664,33 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
 impl Fleet {
     /// Block until A has discovered every peer, so an attach is not racing discovery.
     async fn await_peers_discovered(&self, expected: usize) {
-        // 45s: matches the discovery wait the existing multi-host suite uses. Asked through
-        // `host.HostService` against A's own roster, so what this waits on is what the attach then
-        // routes against.
+        self.await_roster_of_a(|listed| {
+            self.peers
+                .iter()
+                .filter(|p| listed.contains(&p.instance_id))
+                .count()
+                == expected
+        })
+        .await;
+    }
+
+    /// Block until A's roster lists exactly the fleet peers named in `present` — each of them, and
+    /// none of the others. Naming the peers, not counting them, is what keeps a peer that is not
+    /// listed *yet* from standing in for one that is no longer listed.
+    async fn await_peer_roster(&self, present: &[&str]) {
+        self.await_roster_of_a(|listed| {
+            self.peers.iter().all(|p| {
+                listed.contains(&p.instance_id) == present.contains(&p.instance_id.as_str())
+            })
+        })
+        .await;
+    }
+
+    /// Block until `holds` is true of the daemon ids A's roster lists. Asked through
+    /// `host.HostService` against A's own roster, so what this waits on is what the attach then
+    /// routes against.
+    async fn await_roster_of_a(&self, holds: impl Fn(&[String]) -> bool) {
+        // 45s: matches the discovery wait the existing multi-host suite uses.
         let (config, eligible, user_resolver) = self.a.routing_view();
         let hosts_a = tddy_host_service::HostServiceImpl::new(
             config,
@@ -677,29 +701,28 @@ impl Fleet {
         .with_eligible_daemon_source(eligible);
         tokio::time::timeout(Duration::from_secs(45), async {
             loop {
-                let daemons = tddy_service::proto::host::HostService::list_eligible_daemons(
-                    &hosts_a,
-                    Request::direct(tddy_service::proto::host::ListEligibleDaemonsRequest {
-                        session_token: TEST_TOKEN.to_string(),
-                    }),
-                )
-                .await
-                .expect("ListEligibleDaemons")
-                .into_inner()
-                .daemons;
-                let discovered = self
-                    .peers
-                    .iter()
-                    .filter(|p| daemons.iter().any(|d| d.instance_id == p.instance_id))
-                    .count();
-                if discovered == expected {
+                let listed: Vec<String> =
+                    tddy_service::proto::host::HostService::list_eligible_daemons(
+                        &hosts_a,
+                        Request::direct(tddy_service::proto::host::ListEligibleDaemonsRequest {
+                            session_token: TEST_TOKEN.to_string(),
+                        }),
+                    )
+                    .await
+                    .expect("ListEligibleDaemons")
+                    .into_inner()
+                    .daemons
+                    .into_iter()
+                    .map(|d| d.instance_id)
+                    .collect();
+                if holds(&listed) {
                     return;
                 }
                 tokio::time::sleep(Duration::from_millis(400)).await;
             }
         })
         .await
-        .expect("timeout waiting for peer daemons to be discovered");
+        .expect("timeout waiting for A's roster of peer daemons");
     }
 }
 
@@ -1699,7 +1722,7 @@ async fn fails_only_the_agents_of_a_daemon_that_goes_away() {
             .await
             .expect("daemon C's participant is absent from the room");
     }
-    fleet.await_peers_discovered(1).await;
+    fleet.await_peer_roster(&[DAEMON_B]).await;
 
     // Then — B's agent still answers
     let conversation = fleet
@@ -1720,7 +1743,9 @@ async fn fails_only_the_agents_of_a_daemon_that_goes_away() {
     let answer = collect_prompt(&fleet, &conversation, "are you there?").await;
     assert!(answer.content.contains("still here"));
 
-    // and C's agent fails naming the daemon
+    // and C's agent fails naming the daemon — A's roster names B and not C at the moment it is
+    // asked, whatever B's exchange took
+    fleet.await_peer_roster(&[DAEMON_B]).await;
     let status = fleet
         .a
         .session_agents_service()

@@ -74,6 +74,8 @@ impl BuildContext {
             Arc::clone(&queue_activity_bus),
             tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config(config),
         );
+        // The worktrees the items show are read with the daemon's git (`#queue-truth` 10/12).
+        queue_sync.attach_worktrees(self.git.clone());
         let queue_lifecycle = Arc::new(
             tddy_session_lifecycle::queue_state_sync::SessionLifecycleSubscriber::new(
                 queue_sync.recorders(),

@@ -292,6 +292,9 @@ impl BuildContext {
             Arc::clone(&served.host_roster),
             Arc::clone(&mount.config_arc),
         );
+        // The worktree each item's session works in is read once now, from the queues stored here
+        // (`#queue-truth` 10/12); after this it is read on the events that change it.
+        shared.queue_sync.sweep_worktrees(&mount.config_arc);
         // An edit of a queue's limits evaluates its holds again, from the tool and from the RPC.
         hosted
             .rpc_handlers

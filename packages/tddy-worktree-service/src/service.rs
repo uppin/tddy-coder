@@ -30,6 +30,7 @@ use tddy_task_idle::IdleTimeoutTracker;
 use tddy_worktree_service_api::api::git_key_gate::GitKeyGate;
 use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
 use tddy_worktree_service_api::api::target_shells::TargetShells;
+use tddy_worktree_service_api::api::worktree_changes::ChangedWorktree;
 use tddy_worktree_service_rules::sizes::{WorktreeDiffRow, WorktreeSizeStatus};
 
 use crate::service_helpers::{
@@ -98,6 +99,9 @@ pub struct WorktreeServiceImpl {
     pull_requests: Arc<OnceLock<Arc<dyn SessionPullRequests>>>,
     /// Settles a remote's SSH key before Pull and Push run git (`#key-unlock` 5/7).
     git_key_gate: Option<Arc<dyn GitKeyGate>>,
+    /// Told of each checkout removed, cleaned or restored (`#queue-truth` 10/12).
+    worktree_changes:
+        Option<Arc<dyn tddy_worktree_service_api::api::worktree_changes::WorktreeChanges>>,
     /// The per-user path layout (`#flat-ports` p10): the kernel's real resolver, built and
     /// injected by the wiring crate.
     user_dirs: Arc<dyn UserDirs>,
@@ -264,6 +268,7 @@ impl WorktreeService for WorktreeServiceImpl {
         match removed {
             Ok(()) => {
                 self.worktree_stats_cache.invalidate_project(project_id);
+                self.announce_change(&os_user, project_id, ChangedWorktree::Path(worktree_path));
                 Ok(Response::new(RemoveWorktreeResponse {
                     ok: true,
                     message: String::new(),
@@ -312,6 +317,7 @@ impl WorktreeService for WorktreeServiceImpl {
         match cleaned {
             Ok(()) => {
                 self.worktree_stats_cache.invalidate_project(project_id);
+                self.announce_change(&os_user, project_id, ChangedWorktree::Path(worktree_path));
                 Ok(Response::new(CleanWorktreeResponse {
                     ok: true,
                     message: String::new(),
@@ -385,6 +391,11 @@ impl WorktreeService for WorktreeServiceImpl {
             Ok(path) => {
                 forget_a_recorded_removal(self.fs.as_ref(), &session_dir)?;
                 self.worktree_stats_cache.invalidate_project(project_id);
+                self.announce_change(
+                    &os_user,
+                    project_id,
+                    ChangedWorktree::Session(session_id.to_string()),
+                );
                 Ok(Response::new(RestoreSessionWorktreeResponse {
                     ok: true,
                     message: String::new(),

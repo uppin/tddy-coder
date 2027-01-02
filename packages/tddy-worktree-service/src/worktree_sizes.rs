@@ -412,7 +412,7 @@ pub(crate) fn persist_worktree_size(
     }
 }
 
-pub(crate) fn directory_size_bytes_best_effort(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> u64 {
+pub fn directory_size_bytes_best_effort(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> u64 {
     let walk_root = path.to_path_buf();
     let mut total = 0u64;
     // `metadata_follow`, as before: the question stays about the file itself.

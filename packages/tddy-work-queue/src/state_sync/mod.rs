@@ -21,6 +21,7 @@ mod routed_lifecycle;
 mod service;
 mod session_keyed;
 mod target;
+mod worktree_source;
 
 pub use decisions::{OperatorDecisions, OPERATOR_DECISIONS_SOURCE};
 pub use door::StoreStateSync;
@@ -37,3 +38,6 @@ pub use session_keyed::SessionKeyedDoor;
 pub use target::{TargetStateParts, TargetStateReconciler, TARGET_STATE_SOURCE};
 /// The delay before the delivery loop's `attempt`th retry, for the daemon that drives the loop.
 pub use tddy_work_queue_rules::sync_retry::retry_delay;
+pub use worktree_source::{
+    AliveSessions, QueueWorktreeSync, WorktreeRefreshedAfterLifecycle, WORKTREE_SOURCE,
+};
