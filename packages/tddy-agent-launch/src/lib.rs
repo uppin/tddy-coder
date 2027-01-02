@@ -51,6 +51,7 @@ mod session_hooks_worktree;
 pub mod target_messages;
 pub use opencode_cli_spawn::restore_tabs;
 pub mod follow_pacing;
+mod hook_feed;
 pub mod log_follower;
 pub mod operator_start;
 mod orchestrator_start;

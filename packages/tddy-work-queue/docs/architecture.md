@@ -245,6 +245,21 @@ doubling to 60 s) and `RouteHealth` (`failed(now)` announces `NowFailing` once a
 delivery, `RouteError`), `QueueHostRoutes` (the route for an OS user), `RemoteSignalsApplier` (the host's
 side, per OS user), `RoutedItemResolver`, `RouteAnnouncer`.
 
+### `state_sync/target.rs`, `rules/target_staleness.rs` — item state from a Coder target *(added 2027-01-01, `#queue-truth` 5/12)*
+
+`TargetStateReconciler` is one followed target session's pass: it reads the session's item-state file and
+the hook log's size through a `TargetFiles` port (one bounded command each), takes the bytes the follower has
+delivered from a `FollowerProgress` port, and writes through a `QueueStateSync` door as `target-state`.
+`rules::target_staleness::FeedWatch` decides when the feed counts as stalled — the follower more than 60 s
+behind the log, or reads failing for more than 2 minutes — and tells a stall and its end once each; the
+reconciler shows it as the `session.events` signal, in a batch of its own so a state file the door refuses
+cannot hide a stall, and hands the change to a `FeedAnnouncer`. It remembers what it last applied and writes
+only a change, because for a queue on another daemon every write is a batch in the outbox; `RoutedItemDoor`
+adapts the routing door to the one item. The file's format and parser are
+`tddy-changeset-format`'s `target_item_state`. The daemon side — the port implementations over the remote
+shell and the hook-log follower, and the per-session monitors — is `tddy-session-lifecycle`'s
+`queue_state_sync`.
+
 ### `internal_status.rs`, `op_journal.rs`
 
 `internal_status`: `derive_internal_status` / `reconcile_internal_status` — a node's action-needed

@@ -28,6 +28,7 @@ pub mod session_participant_metadata;
 pub mod session_target;
 pub mod session_work_queue;
 pub mod tab_roster;
+pub mod target_item_state;
 pub mod work_queue_store;
 
 pub use session_metadata::SessionMetadata;

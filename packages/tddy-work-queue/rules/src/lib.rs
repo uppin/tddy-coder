@@ -18,4 +18,5 @@ pub mod pull_numbers;
 pub mod schedule;
 pub mod sync_retry;
 pub mod sync_wire;
+pub mod target_staleness;
 pub mod waves;

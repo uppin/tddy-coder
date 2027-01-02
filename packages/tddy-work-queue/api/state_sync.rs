@@ -217,3 +217,46 @@ pub trait RemoteSignalsApplier: Send + Sync {
 pub trait QueueHostRoutes: Send + Sync {
     fn route_for(&self, os_user: &str) -> Option<std::sync::Arc<dyn QueueHostRoute>>;
 }
+
+// ── `#queue-truth` 5/12: item state from a Coder target, where no daemon runs ───────────────────
+
+/// Short, independent reads of a target session's files, each bounded in time — never the hook-log
+/// follower's long-lived stream. The daemon fills it from the session's remote shell.
+#[async_trait]
+pub trait TargetFiles: Send + Sync {
+    /// The item-state file's text; `None` when the target has written none.
+    async fn read_state_file(&self) -> Result<Option<String>, String>;
+    /// The hook log's size in bytes.
+    async fn hook_log_size(&self) -> Result<u64, String>;
+}
+
+/// How far the daemon's hook-log follower has read the target's hook log, in bytes.
+pub trait FollowerProgress: Send + Sync {
+    fn offset(&self) -> u64;
+}
+
+/// A target session's event feed stalled, or recovered — for the operator.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FeedAnnouncement {
+    Stalled {
+        session_id: String,
+        since_unix_ms: u64,
+        reason: String,
+    },
+    Recovered {
+        session_id: String,
+    },
+}
+
+/// Where a stalled feed is announced; the daemon raises it as an operator notification.
+#[async_trait]
+pub trait FeedAnnouncer: Send + Sync {
+    async fn announce(&self, announcement: FeedAnnouncement);
+}
+
+/// One pass over a target session's state: the daemon runs it every 15 s and on every line the
+/// session's follower delivers.
+#[async_trait]
+pub trait TargetReconcile: Send + Sync {
+    async fn reconcile(&self) -> Result<(), StateSyncError>;
+}

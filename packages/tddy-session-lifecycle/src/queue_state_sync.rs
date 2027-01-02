@@ -12,6 +12,13 @@
 //!   change on the bus, as an activity of the owner session.
 //! - [`ChangesetItemResolver`] finds a session's item: the session's changeset names its
 //!   orchestrator, whose queue lists the item.
+//! - [`TargetMonitors`] is the second bus subscriber (`#queue-truth` 5/12): it keeps one
+//!   [`TargetReconcile`](tddy_work_queue_api::api::state_sync::TargetReconcile) running per followed
+//!   Coder-target session, which reads the target's item-state file and the follower's progress
+//!   through [`RemoteShellTargetFiles`] and [`HookFeedProgress`]. No daemon runs on a target, so
+//!   the daemon holding the session reads it. The follower's own stalls — stalled, unreachable,
+//!   resumed — stay `fix/remote-session-events-relay`'s; this adds the item's `session.events`
+//!   signal and a measure of the follower that needs no stream to end.
 //!
 //! Queues live in one OS user's sessions directory, so the composition root builds the recorder
 //! (the queue's door, this sink and this resolver) per OS user ([`LifecycleRecorders`]). A session
@@ -22,8 +29,14 @@ mod lifecycle_of;
 mod publisher;
 mod resolver;
 mod subscriber;
+mod target_feed_notice;
+mod target_files;
+mod target_monitors;
 
 pub use lifecycle_of::lifecycle_of;
 pub use publisher::{QueueActivityPublisher, RouteNoticePublisher, SharedBus};
 pub use resolver::ChangesetItemResolver;
 pub use subscriber::{LifecycleRecorders, SessionLifecycleSubscriber};
+pub use target_feed_notice::LoggedFeedAnnouncer;
+pub use target_files::{HookFeedProgress, RemoteShellTargetFiles, READ_DEADLINE};
+pub use target_monitors::{FollowedFeeds, TargetMonitors, TargetReconcilers, RECONCILE_EVERY};

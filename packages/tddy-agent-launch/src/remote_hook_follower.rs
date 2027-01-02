@@ -28,6 +28,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_remote_shell::{ExecRequest, FileMode, RemoteShell, RemoteShellError};
 
+pub use crate::hook_feed::HookFeed;
 pub use crate::log_follower::offset::FollowOffset;
 pub(crate) use crate::log_follower::shell_quote;
 use crate::log_follower::{FileFollower, FollowedFile, LineSink};
@@ -259,6 +260,22 @@ impl RemoteHookFollowers {
     /// inbox to land in. A transcript-only session does not.
     pub fn has_hook_follower(&self, session_id: &str) -> bool {
         self.inbox_of(session_id).is_some()
+    }
+
+    /// What `session_id`'s registered hook follower reads, for a reader that measures the log
+    /// against the follower: the shell and worktree the log lives on, the log's path, and the
+    /// offset the follower has delivered. `None` for a session with no hook follower.
+    pub fn hook_feed_of(&self, session_id: &str) -> Option<HookFeed> {
+        let entries = self
+            .entries
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        let hooks = entries.get(session_id)?.hooks.as_ref()?;
+        Some(HookFeed::new(
+            Arc::clone(&hooks.shell),
+            hooks.worktree.clone(),
+            hooks.follower.offset.clone(),
+        ))
     }
 
     /// Whether `session_id` has a follower registered: its hook log's or its transcript's.

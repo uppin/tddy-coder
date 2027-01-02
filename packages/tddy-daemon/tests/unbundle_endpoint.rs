@@ -226,6 +226,11 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // criterion as the `mount*` files — no RPC method, no session state, called only by
         // `runtime::mount_host`.
         "runtime/mount_host/host_readers.rs",
+        // `#queue-truth` 5/12's Coder-target item-state monitors: the bus subscriber and the
+        // reconciler it runs, built from the daemon's follower registry and the queue's routing
+        // door. Wiring by the same criterion as `host_readers.rs` — no RPC method, no session
+        // state, called only through `runtime::queue_sync`.
+        "runtime/queue_sync/target_state.rs",
         "runtime/mount_socket.rs",
         // `#queue-truth` 4/12's composition of the queue's item state: the per-OS-user routing door,
         // its outbox and delivery loop, and the applier of what a peer sends. Wiring by the same

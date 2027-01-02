@@ -79,6 +79,10 @@ impl BuildContext {
                 queue_sync.recorders(),
             ),
         );
+        // Reads the item state of the Coder-target sessions whose hook logs this daemon follows
+        // (`#queue-truth` 5/12); it writes through the same routing door as the lifecycle, so a queue on another daemon is
+        // reached the same way.
+        let target_monitors = Arc::new(queue_sync.target_monitors(target_hook_followers.clone()));
         let session_notification_bus = {
             let bus = tddy_session_lifecycle::session_notifications::SessionNotificationBus::new()
                 .with_subscriber(Arc::new(
@@ -101,6 +105,7 @@ impl BuildContext {
             let bus = bus.with_subscriber(Arc::new(wake_trigger));
             let bus = bus.with_subscriber(Arc::new(automation_trigger));
             let bus = bus.with_subscriber(Arc::clone(&queue_lifecycle));
+            let bus = bus.with_subscriber(Arc::clone(&target_monitors));
             // The subscribers an embedding host registered, after both built-ins in registration order.
             let bus = self
                 .options
