@@ -546,8 +546,8 @@ through another crate's `pub use` is left as written with a note, because it sti
   included, and each is resolved to the crate that **defines** what it reaches rather than to the
   first crate that re-exports it. `crate::`, `super::` and the file's own `mod` names are left
   alone: a test binary already is its own crate root, so they mean the same thing in the
-  destination. A path continuing into a group or a glob (`origin::{a, b}`) is refused — split the
-  declaration first. String literals are never rewritten, so a `CARGO_MANIFEST_DIR`-relative path to
+  destination. A grouped `use` (`use origin::{a, b};`) is split where its members come from different
+  crates; a glob of the origin (`origin::*`) is refused — name the paths the test uses. String literals are never rewritten, so a `CARGO_MANIFEST_DIR`-relative path to
   a sibling crate's source is a hand edit after the move. `tests/common/mod.rs` is not a test binary
   and is refused as an anchor; it is a module of whichever binaries declare it.
 

@@ -53,10 +53,15 @@ walk stops at a crate that defines the module itself, at one this workspace does
 dependency (a published crate's re-export is not ours to follow), and at one already visited, which
 a pair of crates re-exporting each other would otherwise loop through.
 
-A path whose second segment is a group or a glob — `tddy_daemon::{a, b}` — is **refused**. Which
-crate defines a group has as many answers as the group has members and they need not agree;
-splitting the declaration is the plan author's call. A bare `use tddy_daemon;` names no module, so
-there is nothing to resolve.
+A **grouped `use`** of the origin, `use tddy_daemon::{a, b::C};`, is read member by member
+(`crate_move/test_binary/grouped_use.rs`) and rewritten by the rule every other move uses
+([facades.md](facades.md)). A group one crate defines whole keeps its shape and gets that crate's name.
+Otherwise what the origin defines stays in the group, and every other member gets a `use` of its own.
+Each crate reached becomes a dev-dependency.
+
+A glob of the origin, `tddy_daemon::*`, alone or in a group, is **refused**: it does not say which names
+the test uses. So is a group that must be split under an attribute or doc comment, and one with a comment
+between its members. A bare `use tddy_daemon;` names no module, so there is nothing to resolve.
 
 ### What `defining_crate` has to see to answer this
 
@@ -135,7 +140,9 @@ closing quote follows one character or one escape.
 | `plan is malformed: …cannot write a facade…` | `reexport` on a test-binary move — nothing can reference a test binary |
 | `plan is malformed: …needs \`to\`…` | no destination crate directory |
 | the anchor is not `<crate>/tests/<name>.rs` | a module path, or `tests/common/mod.rs` |
-| a path opening with the origin and continuing into a group or a glob | ambiguous defining crate; split the declaration |
+| `` `<origin>::*` is everything `<origin>` passes on … `` | a glob of the origin; name the paths the test uses |
+| `` … is a `use` this operation cannot read … `` | a grouped `use` of the origin with a comment between its members |
+| `` … this `use` group carries an attribute or doc comment … `` | a grouped `use` that must be split, and would repeat what is above it |
 | a named crate neither the origin's manifest nor its build file declares | the plan read a manifest the test does not compile against |
 | `operation N moves <crate>/tests/<name>.rs, which git does not track …` (`UntrackedMoveSource`) | the test binary is not in git's index; `git add` it and apply the same plan again. Refused before anything is written, by `apply`, `apply --dry-run`, `check --deep` and static `check` alike (see [readiness-and-gates.md](readiness-and-gates.md#the-untracked-move-preflight)) |
 | `the tree does not compile before the plan runs: \`cargo check --all-targets -p <destination> -p <origin>\` fails` | the destination (or the origin) did not compile before the plan; nothing is written. The baseline covers the destination's package because the moved binary becomes one of its targets (see [readiness-and-gates.md](readiness-and-gates.md#the-compile-gate)) |
