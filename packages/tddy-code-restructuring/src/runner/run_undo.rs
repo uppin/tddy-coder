@@ -14,6 +14,7 @@
 //! What it remembers is in this process's memory. A process killed outright restores nothing; its
 //! journal is what the next run resumes from ([`crate::journal::Journal::resume_decision`]).
 
+use std::collections::btree_map::Entry;
 use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::panic::{catch_unwind, resume_unwind, AssertUnwindSafe};
@@ -91,9 +92,9 @@ impl RunUndo {
             .into_iter()
             .chain([LOCK_FILE.to_string()])
         {
-            if !self.files.contains_key(&path) {
-                let before = bytes_of(fs, &root.join(&path))?;
-                self.files.insert(path, before);
+            if let Entry::Vacant(untouched) = self.files.entry(path) {
+                let before = bytes_of(fs, &root.join(untouched.key()))?;
+                untouched.insert(before);
             }
         }
         // In the order the edit is applied in: creations first, renames last.

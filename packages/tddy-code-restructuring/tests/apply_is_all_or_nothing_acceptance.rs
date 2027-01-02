@@ -215,12 +215,12 @@ async fn a_run_stopped_during_its_last_check_is_undone() {
     // Then the run says it was stopped, its check was killed, and everything is as it was
     assert_eq!(outcome, Err(RestructureError::CallerStopped.to_string()));
     let processes = spawns.processes();
-    let checks = processes
+    let last_check = processes
         .iter()
-        .filter(|(start, _)| start.program == "cargo");
+        .rfind(|(start, _)| start.program == "cargo");
     assert!(
         matches!(
-            checks.last(),
+            last_check,
             Some((_, Some(ProcessOutcome::Signalled { .. })))
         ),
         "{processes:?}"
