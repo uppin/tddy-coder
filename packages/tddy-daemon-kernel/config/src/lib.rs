@@ -260,6 +260,11 @@ pub struct DaemonConfig {
     /// (`#hard-stop` 4/5). Absent = [`FreezeWatchdogConfig::default`]: on, 50 minutes.
     #[serde(default)]
     pub freeze_watchdog: FreezeWatchdogConfig,
+
+    /// `deploy:` — the deployment target kinds this host offers (`#remote-deploy` 2/9, see
+    /// [`DeployConfig`]). Absent = none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deploy: Option<DeployConfig>,
 }
 
 /// 64 MiB — comfortably above a screenshot, a PDF spec or a log excerpt, well below anything that
@@ -313,6 +318,7 @@ impl Default for DaemonConfig {
             max_attachment_bytes: default_max_attachment_bytes(),
             session_stop: SessionStopConfig::default(),
             freeze_watchdog: FreezeWatchdogConfig::default(),
+            deploy: None,
         }
     }
 }
@@ -369,6 +375,7 @@ pub mod access;
 pub mod agent_cli;
 pub mod daemon_hook_urls;
 mod daemon_methods;
+pub mod deploy;
 pub mod env_overrides;
 pub mod first_login_enrolment;
 pub mod freeze_watchdog;
@@ -390,6 +397,7 @@ pub use agent_cli::{find_real_harness_on_host, is_wrapper_shim_dir, resolve_harn
 pub use removed_agent_keys::{refuse_removed_agent_keys, RemovedAgentConfigError, RemovedAgentKey};
 
 use crate::access::AllowedTool;
+pub use crate::deploy::{DeployConfig, DeployTargetKind};
 #[cfg(test)]
 use crate::sandbox_paths::resolve_sandbox_config_path_with;
 pub use crate::sandbox_paths::{

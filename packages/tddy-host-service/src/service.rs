@@ -41,8 +41,8 @@ use tddy_service_interface::proto::host::{
     SetHostShutdownRequest,
 };
 use tddy_service_interface::proto::host::{
-    ListCrossHostGrantsRequest, ListCrossHostGrantsResponse, RevokeCrossHostGrantRequest,
-    RevokeCrossHostGrantResponse,
+    ListCrossHostGrantsRequest, ListCrossHostGrantsResponse, ListDeployTargetsRequest,
+    ListDeployTargetsResponse, RevokeCrossHostGrantRequest, RevokeCrossHostGrantResponse,
 };
 use tddy_task_idle::IdleTimeoutTracker;
 
@@ -113,6 +113,9 @@ pub struct HostServiceImpl {
     /// The grants behind `ListCrossHostGrants` and `RevokeCrossHostGrant` (`#remote-deploy` 1/9).
     /// `None` until the daemon wires one; both RPCs then refuse.
     cross_host_approvals: Option<Arc<dyn crate::cross_host_approval::CrossHostApproval>>,
+    /// What this host can be deployed to, behind `ListDeployTargets` (`#remote-deploy` 2/9).
+    /// `None` until the daemon wires one; the RPC then refuses.
+    deploy_targets: Option<Arc<crate::deploy_targets::DeployTargets>>,
     /// The prompt keys peers published, pinned (`#vault-prompt` 4/5): the store encrypts a peer's
     /// answer only under a key that stands first-sight or matching there.
     host_key_pins: Arc<HostKeyPins>,
@@ -236,6 +239,14 @@ impl HostService for HostServiceImpl {
         request: Request<RevokeCrossHostGrantRequest>,
     ) -> Result<Response<RevokeCrossHostGrantResponse>, Status> {
         self.revoke_cross_host_grant_impl(request).await
+    }
+
+    /// What this host can be deployed to (`#remote-deploy` 2/9).
+    async fn list_deploy_targets(
+        &self,
+        request: Request<ListDeployTargetsRequest>,
+    ) -> Result<Response<ListDeployTargetsResponse>, Status> {
+        self.list_deploy_targets_impl(request).await
     }
 
     async fn list_known_hosts(
@@ -515,4 +526,6 @@ mod host_roster;
 mod host_shutdown;
 
 mod cross_host_grants;
+
+mod deploy_targets;
 pub use derived_host_resolution::{DerivedHostResolutionError, ResolvedDerivedHost};

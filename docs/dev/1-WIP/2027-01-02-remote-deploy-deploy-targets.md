@@ -3,10 +3,11 @@
 **Date**: 2027-01-02
 **Status**: 🚧 In Progress
 **Type**: Feature
-**Complexity**: 3 — config block, an `adb` lister beside the existing simulator lister, one RPC, one advertisement field; no UI
+**Complexity**: 3 — config block, an `adb` lister beside the existing simulator lister, one RPC; no UI, no advertisement field (dropped at the contract, see Contract decisions)
 **Snapshot mode:** full
-**Planned PR title**: `feat(host-service,daemon-livekit): hosts announce what they can be deployed to (#remote-deploy 2/9)`
-**Branch**: `feature/remote-deploy/deploy-targets` · work item n193
+**PR title**: `feat(host-service,daemon-kernel): hosts announce what they can be deployed to (#remote-deploy 2/9)`
+**Branch**: `feature/remote-deploy/deploy-targets`
+**PR**: [#1748](https://github.com/uppin/tddy-coder/pull/1748) (draft) · work item n193
 
 ## Initial Discovery
 
@@ -25,7 +26,6 @@
 - `tddy-daemon-kernel`
 - `tddy-host-service`
 - `tddy-service-interface`
-- `tddy-daemon-livekit`
 - `tddy-daemon`
 
 ## Related feature documentation
@@ -35,14 +35,15 @@
 
 ## Summary
 
-A host declares, in an opt-in `deploy:` block of its config, which deployment target kinds it offers (`ios_simulator`, `android_emulator`). `HostService.ListDeployTargets` lists the concrete targets of each enabled kind — booted simulators, `adb` devices — and the common-room advertisement carries the enabled kinds so a host picker can filter without a call.
+A host declares, in an opt-in `deploy:` block of its config, which deployment target kinds it offers (`ios_simulator`, `android_emulator`). `HostService.ListDeployTargets` lists the concrete targets of each enabled kind — booted simulators, `adb` devices; a host picker learns which hosts offer which kinds by asking each.
 
 ## Responsibility
 
 - `deploy:` in the daemon config (`tddy-daemon-kernel` config): `ios_simulator: bool`, `android_emulator: bool`, both default `false`. An absent block offers nothing.
 - `HostService.ListDeployTargets` (`host.proto`): per enabled kind, the targets (`kind`, `target_id`, `label`, `state`) or the kind marked unavailable with a reason (no `xcrun`, no `adb`). Addressed by `daemon_instance_id` like `GetHostTooling`.
 - A new module `tddy-host-service/src/deploy_targets.rs`: reuses `ios_simulators::SimulatorLister`, plus a new `adb_devices.rs` lister that runs `adb devices -l`.
-- `DaemonAdvertisement.deploy_kinds` (`tddy-daemon-livekit`), filled from config only.
+- ~~`DaemonAdvertisement.deploy_kinds`~~: dropped at the contract (see Contract decisions).
+- The daemon wires `DeployTargets` from its `deploy:` block into `HostServiceImpl::with_deploy_targets` (`tddy-daemon`).
 
 ## Boundaries
 
@@ -69,7 +70,7 @@ This node depends on no node of the streak.
 
 The first push of this PR — never its deliverable:
 
-- The `deploy:` config type and `resolve` helpers; `ListDeployTargets` request and response in `host.proto`; `deploy_kinds` on `DaemonAdvertisement`.
+- The `deploy:` config type and `resolve` helpers; `ListDeployTargets` request and response in `host.proto`.
 - `tddy_host_service::deploy_targets::{DeployTargets, DeployTargetKind}` and `adb_devices::{AdbLister, parse_adb_devices}`, with bodies `// TODO(deploy-targets): implement`.
 - Failing tests below, with stub `adb` and `tddy-ios-emulator --list-devices` executables on a test `PATH`.
 
@@ -125,6 +126,7 @@ Integration tests at the crate boundary with in-memory transports (room testkit,
 | `an_enabled_android_kind_lists_each_adb_device_by_serial_and_model` | the adb lister |
 | `a_kind_whose_tool_is_missing_is_listed_unavailable_with_the_reason` | no silent empty list |
 | `a_disabled_kind_is_not_listed_even_when_its_devices_exist` | config decides |
+| `the_host_service_lists_its_deploy_targets` | `ListDeployTargets` over `DeployTargets` |
 
 **`packages/tddy-host-service/src/adb_devices.rs (unit)`**
 
@@ -132,18 +134,14 @@ Integration tests at the crate boundary with in-memory transports (room testkit,
 |---|---|
 | `parse_adb_devices_reads_serial_state_and_model` | the `adb devices -l` format, offline and unauthorized devices included |
 
-**`packages/tddy-daemon-livekit/tests/advertisement_deploy_kinds.rs`**
-
-| Test | Validates |
-|---|---|
-| `the_advertisement_carries_the_enabled_deploy_kinds` | config → metadata |
-| `an_advertisement_without_deploy_kinds_parses_as_none` | older peers |
-
-**`packages/tddy-daemon-kernel/tests/deploy_config.rs`**
+**`packages/tddy-daemon-kernel/config/tests/deploy_config.rs`**
 
 | Test | Validates |
 |---|---|
 | `a_deploy_block_parses_and_every_kind_defaults_off` | config shape |
+| `a_config_without_a_deploy_block_offers_nothing` | opt-in default |
+| `offered_kinds_lists_the_enabled_kinds_ios_first` | `DeployConfig::offered_kinds` |
+| `an_unknown_deploy_key_is_refused` | a misspelt kind is an error, not silence |
 
 ## Technical debt & production readiness
 
@@ -157,6 +155,28 @@ _(populated during development)_
 - **Verification** (orchestrator, operator rule): no local Bazel builds on the Mac; contracts are verified on CI (`#forcebuild` once per draft, a CI slot asked first); `[G]`/`[W]`/`[F]` run on the Linux host remote-loop.
 - **Stack order n1 before n2** (orchestrator): both wave 1 with the same dependents; n1 (approval) first because neither node's pass 2 waits, and approval is the more general surface.
 - **No `1-OVERVIEW.md` edit**: `docs/ft/daemon/` has no overview file; the PRD is linked from the changeset, and the wrap moves it into the feature doc.
+
+
+### Contract decisions (pass 2, 2027-01-02)
+
+- **Dropped `DaemonAdvertisement.deploy_kinds`.** `DaemonAdvertisement` has no `Default`, and it is
+  built as a full struct literal at about 15 sites in 6 crates (`tddy-daemon-livekit`,
+  `tddy-room-testkit`, `tddy-daemon`, and the `tddy-daemon-rpc` wiring tests that #flat-t4 is
+  rewriting). A field would touch all of them. `ListDeployTargets`, fanned out per host by n4's
+  `ListDeployTargets` tool, answers the same question: which hosts offer which kinds.
+  - Rejected: editing every literal. It is churn across #flat-t4's seam for a filter a fan-out
+    already gives.
+  - Rejected: a `#[serde(flatten)]` side field, as `host_id` has. That grows the same debt
+    `docs/dev/todo/2026-09-06-host-id-should-become-a-field-of-daemonadvertisement.md` describes.
+  - Both Step 2b records on the advertisement no longer apply to this node.
+- **The simulators reuse `SimulatorLister`.** It is a trait, so the acceptance tests inject a
+  double. Android gets the same shape: an `AdbDeviceLister` trait and an `AdbCommandLister` that
+  runs `<adb> devices -l`. Its tests run a stub `adb` script, so they pass on Linux CI with no
+  emulator.
+- **`DeployConfig` and `DeployTargetKind` live in `tddy-daemon-kernel-config`**, beside the other
+  config sections. `offered_kinds()` is the stubbed behaviour.
+- **Verification:** as on n1 (#1746). The build, lint and the failing Rust tests run on CI once the
+  orchestrator names a slot. No local Bazel.
 
 ## Refactoring needed
 
@@ -172,10 +192,10 @@ _(populated by the validation commands)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
+- [x] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

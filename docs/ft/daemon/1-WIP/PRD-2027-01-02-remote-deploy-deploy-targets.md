@@ -14,7 +14,7 @@
 
 ## Summary
 
-A host declares, in an opt-in `deploy:` block of its config, which deployment target kinds it offers (`ios_simulator`, `android_emulator`). `HostService.ListDeployTargets` lists the concrete targets of each enabled kind — booted simulators, `adb` devices — and the common-room advertisement carries the enabled kinds so a host picker can filter without a call.
+A host declares, in an opt-in `deploy:` block of its config, which deployment target kinds it offers (`ios_simulator`, `android_emulator`). `HostService.ListDeployTargets` lists the concrete targets of each enabled kind — booted simulators, `adb` devices; a host picker learns which hosts offer which kinds by asking each.
 
 ## Background
 
@@ -25,7 +25,6 @@ The operator wants a session on one host (e.g. the Linux daemon mantas-udoo-ros)
 - `deploy:` in the daemon config (`tddy-daemon-kernel` config): `ios_simulator: bool`, `android_emulator: bool`, both default `false`. An absent block offers nothing.
 - `HostService.ListDeployTargets` (`host.proto`): per enabled kind, the targets (`kind`, `target_id`, `label`, `state`) or the kind marked unavailable with a reason (no `xcrun`, no `adb`). Addressed by `daemon_instance_id` like `GetHostTooling`.
 - A new module `tddy-host-service/src/deploy_targets.rs`: reuses `ios_simulators::SimulatorLister`, plus a new `adb_devices.rs` lister that runs `adb devices -l`.
-- `DaemonAdvertisement.deploy_kinds` (`tddy-daemon-livekit`), filled from config only.
 
 **Staying the same:**
 
@@ -37,7 +36,7 @@ The operator wants a session on one host (e.g. the Linux daemon mantas-udoo-ros)
 ## Impact analysis
 
 - **Users:** agents gain the capability above; nothing changes for sessions that do not use it.
-- **Technical:** packages `tddy-daemon-kernel`, `tddy-host-service`, `tddy-service-interface`, `tddy-daemon-livekit`, `tddy-daemon`.
+- **Technical:** packages `tddy-daemon-kernel`, `tddy-host-service`, `tddy-service-interface`, `tddy-daemon`.
 - **Security:** no new authority; scoped to the caller's own session or host config.
 
 ## Acceptance criteria
@@ -48,8 +47,8 @@ The operator wants a session on one host (e.g. the Linux daemon mantas-udoo-ros)
 - [ ] a kind whose tool is missing is listed unavailable with the reason
 - [ ] a disabled kind is not listed even when its devices exist
 - [ ] parse adb devices reads serial state and model
-- [ ] the advertisement carries the enabled deploy kinds
-- [ ] an advertisement without deploy kinds parses as none
+- [ ] the host service lists its deploy targets
+- [ ] an unknown deploy key is refused
 - [ ] a deploy block parses and every kind defaults off
 
 ## Decisions

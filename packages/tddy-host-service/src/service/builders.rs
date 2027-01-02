@@ -126,6 +126,7 @@ impl HostServiceImpl {
             user_resolver,
             caller_resolver: None,
             cross_host_approvals: None,
+            deploy_targets: None,
             config,
         }
     }
@@ -172,6 +173,17 @@ impl HostServiceImpl {
         approvals: Arc<dyn crate::cross_host_approval::CrossHostApproval>,
     ) -> Self {
         self.cross_host_approvals = Some(approvals);
+        self
+    }
+
+    /// What this host can be deployed to, behind `ListDeployTargets` (builder; `#remote-deploy`
+    /// 2/9).
+    #[must_use]
+    pub fn with_deploy_targets(
+        mut self,
+        targets: Arc<crate::deploy_targets::DeployTargets>,
+    ) -> Self {
+        self.deploy_targets = Some(targets);
         self
     }
 

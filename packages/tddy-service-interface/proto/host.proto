@@ -183,6 +183,11 @@ service HostService {
   rpc ListCrossHostGrants(ListCrossHostGrantsRequest) returns (ListCrossHostGrantsResponse);
   // Revoke one grant. The next action it covered asks the operator again.
   rpc RevokeCrossHostGrant(RevokeCrossHostGrantRequest) returns (RevokeCrossHostGrantResponse);
+
+  // Deployment targets (#remote-deploy 2/9): per kind this host's `deploy:` block enables, its
+  // targets — booted simulators, adb devices — or why the kind cannot be listed here. Routed by
+  // `daemon_instance_id`, like GetHostTooling: the devices are attached to one machine.
+  rpc ListDeployTargets(ListDeployTargetsRequest) returns (ListDeployTargetsResponse);
 }
 
 // Why an add did not put a key in the agent. Every arm is something an operator can act on.
@@ -1072,4 +1077,42 @@ message RevokeCrossHostGrantRequest {
 message RevokeCrossHostGrantResponse {
   // False when no such grant was held (never granted, or already revoked).
   bool revoked = 1;
+}
+
+// A kind of deployment target (#remote-deploy 2/9).
+enum DeployTargetKind {
+  DEPLOY_TARGET_KIND_UNSPECIFIED = 0;
+  DEPLOY_TARGET_KIND_IOS_SIMULATOR = 1;
+  DEPLOY_TARGET_KIND_ANDROID_EMULATOR = 2;
+}
+
+message ListDeployTargetsRequest {
+  string session_token = 1;
+  // The host whose targets are listed. Empty means the daemon serving the call.
+  string daemon_instance_id = 2;
+}
+
+// One device an app can be deployed to.
+message DeployTarget {
+  DeployTargetKind kind = 1;
+  // The simulator's UDID, or the adb serial.
+  string target_id = 2;
+  // For an operator: name and runtime, or model.
+  string label = 3;
+  // As the lister reports it: `booted`, or adb's `device` / `offline` / `unauthorized`.
+  string state = 4;
+}
+
+// One enabled kind: its targets, or why it cannot be listed on this host.
+message DeployTargetKindListing {
+  DeployTargetKind kind = 1;
+  repeated DeployTarget targets = 2;
+  // Empty when the kind was listed (possibly with no targets). Otherwise why not: no `adb` on PATH,
+  // no Xcode, not macOS. For an operator, not for parsing.
+  string unavailable_reason = 3;
+}
+
+message ListDeployTargetsResponse {
+  // One entry per kind the host's `deploy:` block enables, iOS first; none when it enables none.
+  repeated DeployTargetKindListing kinds = 1;
 }

@@ -7,6 +7,7 @@
 //! it here cuts the `host_tooling ⇄ ssh_agent` cycle as a side effect.
 
 // Encrypting an answer for the peer that raised the prompt (#vault-prompt 4/5).
+pub mod adb_devices;
 pub mod answer_encryption;
 pub mod askpass;
 pub mod coder_derived_hosts;
@@ -14,6 +15,7 @@ pub mod coder_lifecycle;
 pub mod coder_rest;
 pub mod coder_workspaces;
 pub mod cross_host_approval;
+pub mod deploy_targets;
 pub mod derived_hosts;
 pub mod github_cli;
 pub mod host_desktop_targets;
