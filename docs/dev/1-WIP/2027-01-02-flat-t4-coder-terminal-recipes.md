@@ -93,8 +93,9 @@ One builder. P82 first, then P85: each leaves the tree building.
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `P82.json` and `P85.json` are deleted.
-- [ ] `//tools/flat-dependencies:all` with the two files deleted: `guard_test` fails on exactly these two edges.
+- [x] Commit 2: `P82.json` and `P85.json` are deleted.
+- [x] `//tools/flat-dependencies:all` with the two files deleted: `guard_test` fails on exactly these two edges (1 of its 65 tests); the
+  other three targets pass.
 - No stubs are pushed.
 
 ## Plan
