@@ -13931,6 +13931,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-deploy"
+version = "0.1.0"
+dependencies = [
+ "jsonschema 0.26.2",
+ "serde",
+ "serde_json",
+ "serde_yaml",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tempfile",
+]
+
+[[package]]
 name = "tddy-desktop"
 version = "0.1.0"
 dependencies = [
@@ -14351,6 +14364,7 @@ dependencies = [
  "tddy-daemon-extensions",
  "tddy-daemon-kernel-config",
  "tddy-daemon-kernel-privilege",
+ "tddy-deploy",
  "tddy-fs-contract",
  "tddy-fs-mem",
  "tddy-fs-testing",
