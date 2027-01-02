@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use pretty_assertions::assert_eq;
 use serde_json::Value;
 use tddy_service_interface::proto::session::StartSessionRequest;
-use tddy_tool_engine::start_session_args::{
+use tddy_tool_engine_api::api::start_session_args::{
     start_session_schema, start_session_schema_without_choices, AgentChoice, HostChoice,
     SessionTypeChoice, StartChoices, StartContext, StartSessionArgs,
 };

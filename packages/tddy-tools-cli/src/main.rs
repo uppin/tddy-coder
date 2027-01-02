@@ -9,6 +9,7 @@ use anyhow::Result;
 use clap::Parser;
 use rmcp::ServiceExt;
 use tddy_room_client::RoomConnector;
+use tddy_tool_engine::agent_tool_defs::agent_tool_defs;
 use tddy_tools::server::PermissionServer;
 use tddy_tools::{
     cli, index_client, monitor_cli, notify_cli, pty_relay, remote_cli, rename_session_cli,
@@ -345,11 +346,13 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         }
         Some(Subcommand::ListTools(s)) => cli::run_list_tools(
             &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+            agent_tool_defs(),
             s,
         )?,
         Some(Subcommand::CallTool(s)) => {
             cli::run_call_tool(
                 &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+                agent_tool_defs(),
                 s,
             )
             .await?
@@ -476,7 +479,7 @@ async fn run_mcp_server() -> Result<()> {
     // no other way to get a new one (orchestrator 01a20f10 lost every tool when it expired).
     let _token_renewal =
         tddy_tools::session_tool_client::session_token::spawn_session_token_renewal();
-    let service = PermissionServer::new(std::sync::Arc::new(tddy_fs::DiskFs));
+    let service = PermissionServer::new(std::sync::Arc::new(tddy_fs::DiskFs), agent_tool_defs());
     let server = service.serve(rmcp::transport::stdio()).await?;
     announcer.attach(server.peer().clone());
     server.waiting().await?;

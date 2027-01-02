@@ -130,4 +130,7 @@ tddy_rust_crate(
         "TDDY_RG_BINARY": "$(rootpath //bazel:ripgrep)",
         "TDDY_TOOLCHAIN_DIR": "packages/tddy-daemon-rpc/whole/worktree-tests/tddy-daemon-rpc-whole-worktree-tests-test-bin-dir",
     },
+    deps = [
+        "//packages/tddy-tool-engine/api:api",
+    ],
 )

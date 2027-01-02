@@ -13,10 +13,10 @@ use tddy_service_interface::proto::exec_tools::{
     ListExecToolsRequest, ListExecToolsResponse, ToolDef,
 };
 use tddy_tool_engine::project_home_tools::session_offered_catalog_for;
-use tddy_tool_engine::start_session_args::{HostChoice, StartChoices};
 use tddy_tool_engine::work_queue_tools::caller_records::{
     with_work_and_group_session_tools_offered_to, with_work_tools_offered_to,
 };
+use tddy_tool_engine_api::api::start_session_args::{HostChoice, StartChoices};
 
 /// What `StartSession`'s schema offers on this daemon: every eligible host on `routing`'s roster,
 /// every workflow recipe this daemon supports, and every coding agent `agents` starts.
@@ -47,7 +47,7 @@ pub fn start_choices(
             .filter_map(|spec| {
                 let session_type = agents.session_type_of(&spec.id)?.to_string();
                 agents.for_session_type(&session_type).map(|_| {
-                    tddy_tool_engine::start_session_args::AgentChoice {
+                    tddy_tool_engine_api::api::start_session_args::AgentChoice {
                         session_type,
                         label: spec
                             .agent
@@ -67,7 +67,7 @@ pub fn start_choices(
             .session_types()
             .into_iter()
             .map(
-                |declared| tddy_tool_engine::start_session_args::SessionTypeChoice {
+                |declared| tddy_tool_engine_api::api::start_session_args::SessionTypeChoice {
                     session_type: declared.session_type.clone(),
                     label: declared.label.clone(),
                 },

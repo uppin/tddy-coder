@@ -123,9 +123,9 @@ pub struct StartOptions {
 
 /// The coding agent among `agents` that `session_type` starts, when it is one's.
 fn agent_of_session_type<'a>(
-    agents: &'a [crate::start_session_args::AgentChoice],
+    agents: &'a [tddy_tool_engine_api::api::start_session_args::AgentChoice],
     session_type: &str,
-) -> Option<&'a crate::start_session_args::AgentChoice> {
+) -> Option<&'a tddy_tool_engine_api::api::start_session_args::AgentChoice> {
     agents
         .iter()
         .find(|choice| !choice.session_type.is_empty() && choice.session_type == session_type)
@@ -138,7 +138,7 @@ fn agent_of_session_type<'a>(
 /// reason when there is none.
 pub fn provider_harness(
     query: &StartOptionsQuery,
-    agents: &[crate::start_session_args::AgentChoice],
+    agents: &[tddy_tool_engine_api::api::start_session_args::AgentChoice],
 ) -> Result<String, String> {
     let session_type = query.session_type.trim();
     let agent = query.agent.trim();
@@ -170,7 +170,7 @@ pub fn provider_harness(
 /// coding agent's (one of `agents`). The reason when neither names one.
 pub fn models_agent(
     query: &StartOptionsQuery,
-    agents: &[crate::start_session_args::AgentChoice],
+    agents: &[tddy_tool_engine_api::api::start_session_args::AgentChoice],
 ) -> Result<String, String> {
     let agent = query.agent.trim();
     if !agent.is_empty() {

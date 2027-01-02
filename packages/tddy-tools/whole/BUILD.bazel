@@ -17,6 +17,7 @@ tddy_rust_crate(
         "//packages/tddy-fs-testing",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-tools",
+        "//packages/tddy-tool-engine",
     ],
     test_bins = {"execute-tool-stdio-fixture": ":tddy-tools-whole"},
 )

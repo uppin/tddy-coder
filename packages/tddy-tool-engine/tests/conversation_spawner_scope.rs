@@ -8,7 +8,7 @@ use tddy_tool_engine::project_home_tools::{
     is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, session_offered_catalog_for,
     SessionToolRole,
 };
-use tddy_tool_engine::start_session_args::StartChoices;
+use tddy_tool_engine_api::api::start_session_args::StartChoices;
 
 #[test]
 fn read_session_activity_is_the_spawners_one_scoped_tool() {

@@ -38,3 +38,19 @@ crate), out of `tddy-session-lifecycle/src/coding_agent_launcher/headless_tests.
 async fn the_start_up_sweep_removes_what_this_daemon_planned_and_leaves_another_daemons_files() { .. }
 async fn a_headless_plan_tags_its_conversations_files_with_this_daemons_durable_id() { .. }
 ```
+
+#1711 moved three inline tests by hand, out of `tddy-tools/src/exec_tool_admission.rs` into the suite
+`tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. `check --deep` was run for each, one item a
+plan, and answered each with:
+
+```
+tddy-tools: the index daemon refused this run (InvalidArgument): plan is malformed: `tddy_tools_whole`
+is in `tddy_tools_whole`, and the anchor is in `tddy_tools`: `move_item` stays inside one crate
+```
+
+```rust
+#[test]
+fn a_project_home_session_is_advertised_its_read_only_tools_and_the_project_home_tools() { .. }
+fn an_ordinary_session_is_advertised_the_exec_catalog_without_the_project_home_tools() { .. }
+fn an_admitted_answer_is_advertised_exactly_as_the_daemon_gave_it() { .. }
+```

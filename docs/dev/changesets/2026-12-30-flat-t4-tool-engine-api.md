@@ -18,8 +18,8 @@ edge to `tddy-tool-engine`, without a behaviour change.
   so what the daemon installs at startup stands.
 - The macOS seatbelt suites that dial a jail install the port; they were built and not run.
 
-`P383` (`tddy-tools` → `tddy-tool-engine`) is not cut and its row is unchanged: see
-[the todo entry](../todo/2026-12-30-tddy-tools-reads-the-tool-catalogue-from-the-engine.md).
+`P383` (`tddy-tools` → `tddy-tool-engine`) is not cut here and its row is unchanged; #1711 cuts it
+([2027-01-01](2027-01-01-flat-t4-tools-tool-engine.md)).
 
 Durable reference: [`tddy-tool-engine` README](../../../packages/tddy-tool-engine/README.md),
 [`flat-dependencies.md`](../guides/flat-dependencies.md).

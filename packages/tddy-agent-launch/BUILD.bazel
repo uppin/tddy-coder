@@ -66,6 +66,7 @@ tddy_rust_crate(
         "//packages/tddy-workflow-recipes/api:api",
         "//packages/tddy-worktree-service/api:api",
         "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
+        "//packages/tddy-tool-engine/api:api",
     ],
     dev_deps = [
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",

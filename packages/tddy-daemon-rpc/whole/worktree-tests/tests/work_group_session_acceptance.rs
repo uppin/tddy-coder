@@ -37,7 +37,7 @@ use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_tool_engine::start_ledger::{StartHandle, StartLedgerRecord, StartState};
-use tddy_tool_engine::start_session_args::StartSessionArgs;
+use tddy_tool_engine_api::api::start_session_args::StartSessionArgs;
 
 /// The session the recorded start answers with: the one the group then records.
 const THE_GROUP_SESSION: &str = "group-session";

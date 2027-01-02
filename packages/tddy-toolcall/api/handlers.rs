@@ -18,7 +18,7 @@ pub trait ConversationSpawnHandler: Send + Sync {
     ) -> Result<String, String>;
 
     /// Start a session of any type, on any eligible host, from `StartSession`'s own arguments
-    /// (`args_json`, the `tddy_tool_engine::start_session_args::StartSessionArgs` shape), linked to
+    /// (`args_json`, the `tddy_tool_engine_api::api::start_session_args::StartSessionArgs` shape), linked to
     /// the calling session as its orchestrator. Returns the start's handle as JSON
     /// (`{start_id, task_id, daemon_instance_id}`) once it is under way (`#start-parity` 9/9).
     ///

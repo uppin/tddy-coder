@@ -26,7 +26,7 @@ pub struct SpawnConversationRequestWire {
 #[derive(Debug, Deserialize)]
 pub struct StartConversationRequestWire {
     pub r#type: String,
-    /// `tddy_tool_engine::start_session_args::StartSessionArgs`, left as JSON: this crate does not
+    /// `tddy_tool_engine_api::api::start_session_args::StartSessionArgs`, left as JSON: this crate does not
     /// depend on the tool engine, and the handler that starts the session parses it.
     pub args: serde_json::Value,
 }

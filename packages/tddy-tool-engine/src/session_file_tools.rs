@@ -204,8 +204,10 @@ mod tests {
     fn the_attachment_parses_as_a_start_session_attachment() {
         let attachment = attachment_for(&the_orchestrator(), "host-a", "brief.md");
 
-        let parsed: Result<crate::start_session_args::HostDocumentAttachment, _> =
-            serde_json::from_value(attachment);
+        let parsed: Result<
+            tddy_tool_engine_api::api::start_session_args::HostDocumentAttachment,
+            _,
+        > = serde_json::from_value(attachment);
 
         assert!(parsed.is_ok(), "{parsed:?}");
     }

@@ -4,7 +4,7 @@
 //! | Tool | Does |
 //! |---|---|
 //! | `ListProjectSessions` | every other session of the project on every host, with its host, status and worktree |
-//! | `StartSession` | starts a session in the project with any New-session option, on any eligible host, linked to the caller as its orchestrator ([`crate::start_session_args`]); it returns a handle at once ([`crate::start_ledger`]) |
+//! | `StartSession` | starts a session in the project with any New-session option, on any eligible host, linked to the caller as its orchestrator ([`tddy_tool_engine_api::api::start_session_args`]); it returns a handle at once ([`crate::start_ledger`]) |
 //! | `GetSessionStart` | a start's state, step, and on success its session, branch, worktree and the base commit it was cut from, or its failure |
 //! | `CancelSessionStart` | cancels a start still running, on whichever host runs it |
 //! | `DescribeSessionStartOptions` | the agents, models, provider routes, SSH hosts, subagents, branches and stack parents a start may choose on a host ([`crate::start_options`]) |
@@ -65,8 +65,8 @@ use crate::start_ledger::{
     StartHandle, StartLedgerRecord, CANCEL_SESSION_START, GET_SESSION_START,
 };
 use crate::start_options::{StartOptions, StartOptionsQuery, DESCRIBE_SESSION_START_OPTIONS};
-use crate::start_session_args::{StartSessionArgs, START_SESSION};
 use crate::ToolOutcome;
+use tddy_tool_engine_api::api::start_session_args::{StartSessionArgs, START_SESSION};
 
 pub const LIST_PROJECT_SESSIONS: &str = "ListProjectSessions";
 pub const READ_SESSION_WORKTREE: &str = "ReadSessionWorktree";

@@ -1,6 +1,7 @@
 use crate::cli::ListToolsArgs;
 use anyhow::{Context, Result};
 use clap::Parser;
+use tddy_tool_engine_api::api::agent_tools::AgentToolDefs;
 
 /// The Bash CLI subcommands the agent invokes via `Bash(tddy-tools <cmd> …)` — not MCP tools, but
 /// part of the session's real toolset, so the Inspector lists them alongside the MCP/exec tools.
@@ -41,15 +42,17 @@ pub(super) struct ListToolsEntry {
 /// the Bash CLI subcommands. Pure — safe to call without a live session/socket.
 pub(super) fn all_session_tools(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    tools: AgentToolDefs,
 ) -> Vec<ListToolsEntry> {
-    let mut out: Vec<ListToolsEntry> = crate::server::PermissionServer::advertised_tool_defs(fs)
-        .into_iter()
-        .map(|t| ListToolsEntry {
-            name: t.name,
-            description: t.description,
-            input_schema_json: t.input_schema_json,
-        })
-        .collect();
+    let mut out: Vec<ListToolsEntry> =
+        crate::server::PermissionServer::advertised_tool_defs(fs, tools)
+            .into_iter()
+            .map(|t| ListToolsEntry {
+                name: t.name,
+                description: t.description,
+                input_schema_json: t.input_schema_json,
+            })
+            .collect();
     for (name, description) in CLI_SUBCOMMAND_TOOLS {
         out.push(ListToolsEntry {
             name: (*name).to_string(),
@@ -63,9 +66,10 @@ pub(super) fn all_session_tools(
 /// `list-tools`: print the full session toolset as a JSON array (see [`ListToolsArgs`]).
 pub fn run_list_tools(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    tools: AgentToolDefs,
     _args: ListToolsArgs,
 ) -> Result<()> {
-    println!("{}", serde_json::to_string(&all_session_tools(fs))?);
+    println!("{}", serde_json::to_string(&all_session_tools(fs, tools))?);
     Ok(())
 }
 
@@ -86,6 +90,7 @@ pub struct CallToolArgs {
 
 pub async fn run_call_tool(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    tools: AgentToolDefs,
     args: CallToolArgs,
 ) -> Result<()> {
     let raw = args.data.clone().unwrap_or_default();
@@ -168,7 +173,7 @@ pub async fn run_call_tool(
     }
     // MCP workflow tool: invoke it in-process against the PermissionServer, exactly as the agent
     // would over MCP (relay tools still relay over TDDY_SOCKET from inside their methods).
-    let server = crate::server::PermissionServer::new(fs.clone());
+    let server = crate::server::PermissionServer::new(fs.clone(), tools);
     match server.call_tool_by_name(&args.name, value).await {
         Ok(out) => {
             println!("{out}");

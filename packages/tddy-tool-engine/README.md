@@ -22,6 +22,8 @@ The api holds types, values and one port:
 | `watch` | `WATCH_KINDS`, `MAX_EVENTS_PER_WAIT` |
 | `inbox` | `MAX_WAIT_MS` (the project notification wait) |
 | `exec_tools` | the `ExecTools` port, `execute(ExecToolCall) -> ToolOutcome` |
+| `start_session_args` | `StartSession`'s arguments, its schema and its mapping onto the request |
+| `agent_tools` | `AgentToolDefs`, the definitions an agent's tool server is given (filled by this crate's `agent_tool_defs()`) |
 
 `EngineExecTools` (this crate) implements the port over `execute_tool_with_env`, and the program's
 wiring injects it: the daemon and the session host's builder install it into `tddy-daemon-sandbox`
@@ -77,7 +79,7 @@ session's project, worktree, branch, base ref and activity, which
 naming the reason; the role gate is the daemon's. `session_offered_catalog(is_project_home, choices)`
 is the one answer to "which exec tools is this session offered" (the project-home catalog for a
 project-home session, its `StartSession` schema offering the daemon's eligible hosts and recipes;
-`tool_catalog()` otherwise). `start_session_args` holds `StartSession`'s arguments — every
+`tool_catalog()` otherwise). `api::start_session_args` holds `StartSession`'s arguments — every
 `StartSessionRequest` field the New-session form can send, under its proto name — the generated schema
 (`start_session_schema`, in `start_session_args/schema.rs`), the mapping onto the request (`StartSessionArgs::into_request`), and the
 tables of fields the caller's context fills or the tool withholds. `project_home_diff` takes the worktree's diff
