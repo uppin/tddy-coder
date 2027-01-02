@@ -74,8 +74,9 @@ None on an API; n31b (#1711) has landed. Files shared with the sibling 69b (`fea
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `tools/flat-dependencies/allowlist/P373.json` is deleted.
-- [ ] `//tools/flat-dependencies:all` with the row gone: `guard_test` fails on exactly this edge, in the crate and its test targets.
+- [x] Commit 2: `tools/flat-dependencies/allowlist/P373.json` is deleted.
+- [x] `//tools/flat-dependencies:all` with the row gone: `guard_test` fails on exactly this edge, `tddy-tools` → `tddy-core`, in the crate and its
+  test targets (39 lines). `api_diamond_wiring_test`, `api_unit_tests_test` and `lines_test` pass.
 - No stubs are pushed.
 
 ## Green wave
@@ -203,3 +204,5 @@ Build the test targets of `tddy-tools` (and `whole`), `tddy-tools-cli`, `tddy-to
 - **`SessionDirActions` is a new trait** rather than methods on `SessionActionEngine`: that port takes a repository and a data directory the daemon knows, and its fakes need not answer for a directory alone.
 - **The session pointer is a library part**, not an interface: it is a file format and its reader over the `Fs` contract. The alias in `tddy-agent-backend` replaces a module at the same path; nothing new is re-exported.
 - **Hand moves (operator, engine under investigation):** the seven of § 4 and the five of § 5.
+- **Self-review of the contract against this document:** one row, one edge in the guard's output, and every `tddy_core` name in `tddy-tools/src` and `tddy-tools/tests` has a row in the table above.
+  No part is a cascade: nothing needs an edge that is not allowed today, so no follow-up node is cut. Remove from `tddy-changeset`, `tddy-toolcall` and `tddy-agent-backend` any dependency the moves leave unused.
