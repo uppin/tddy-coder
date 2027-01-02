@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_service_acp::proto::{
     acp_agent_message, content_block, session_update, AcpAgentMessage, ContentChunk,
 };
@@ -28,15 +28,18 @@ pub(super) async fn session_activity(
     let session_dir = session_dir(sessions_base, target);
     let fs = std::sync::Arc::clone(fs);
     tokio::task::spawn_blocking(move || {
-        let metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir)
-            .map_err(|e| anyhow::anyhow!("reading the session's record failed: {e}"))?;
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            fs.as_ref(),
+            &session_dir,
+        )
+        .map_err(|e| anyhow::anyhow!("reading the session's record failed: {e}"))?;
         Ok(SessionActivity {
             display_name: metadata.display_name,
-            records: tddy_core::agent_activity::read_all_sequenced_agent_activity_on(
+            records: tddy_changeset_format::agent_activity::read_all_sequenced_agent_activity_on(
                 fs.as_ref(),
                 &session_dir,
             )?,
-            pending_question: tddy_core::pending_question::read_pending_question_on(
+            pending_question: tddy_changeset_format::pending_question::read_pending_question_on(
                 fs.as_ref(),
                 &session_dir,
             )?,

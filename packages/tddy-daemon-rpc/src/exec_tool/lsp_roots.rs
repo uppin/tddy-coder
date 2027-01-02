@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::is_orchestrator_role;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_metadata::is_orchestrator_role;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_tool_engine::lsp_root_tools::{
@@ -214,11 +214,14 @@ impl ExecToolRpcHandler {
             return Ok(None);
         }
         let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-        let is_orchestrator = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
-            .ok()
-            .and_then(|metadata| metadata.session_role)
-            .as_deref()
-            .is_some_and(is_orchestrator_role);
+        let is_orchestrator = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .ok()
+        .and_then(|metadata| metadata.session_role)
+        .as_deref()
+        .is_some_and(is_orchestrator_role);
         if !is_orchestrator {
             return Ok(None);
         }

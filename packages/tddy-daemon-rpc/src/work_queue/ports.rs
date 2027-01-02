@@ -69,7 +69,7 @@ impl WorkQueueHandler for WorkQueueRpcHandler {
     /// session can write it. A child spawned on another host writing its *own* sessions tree finds
     /// no such session and writes nothing at all — the node keeps neither a branch nor a child, and
     /// every descendant then stays unspawnable because
-    /// [`tddy_core::changeset::WorkQueue::base_ref_for_spawn`] gates on a parent owning a branch (D35).
+    /// [`tddy_changeset_format::changeset::WorkQueue::base_ref_for_spawn`] gates on a parent owning a branch (D35).
     ///
     /// Routed **before** the caller is authenticated, like every other peer-routed RPC: a token is
     /// verified by the daemon that serves the call, and a peer's user mapping is not this one's to

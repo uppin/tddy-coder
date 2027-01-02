@@ -26,7 +26,9 @@ use std::time::Duration;
 use tddy_host_service::peer_forwarding::PeerForwarding;
 
 use async_trait::async_trait;
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_changeset_format::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 use tddy_daemon_auth_session_tokens::SessionTokens;
 use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
@@ -488,7 +490,7 @@ fn holds_session_of_project(
     project_id: &str,
 ) -> bool {
     validate_session_id_segment(session_id).is_ok()
-        && tddy_core::read_session_metadata_on(
+        && tddy_changeset_api::api::session_metadata::read_session_metadata_on(
             fs.as_ref(),
             &unified_session_dir_path(sessions_base, session_id),
         )

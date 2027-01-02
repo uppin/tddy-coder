@@ -721,26 +721,33 @@ pub struct Host {
 
 impl Host {
     pub fn worktree_of(&self, session_id: &str) -> PathBuf {
-        let dir = tddy_core::session_lifecycle::unified_session_dir_path(
+        let dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
             self.sessions.path(),
             session_id,
         );
         PathBuf::from(
-            tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir)
-                .expect("session metadata")
-                .repo_path
-                .expect("worktree"),
+            tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+                &tddy_fs_testing::DiskFs,
+                &dir,
+            )
+            .expect("session metadata")
+            .repo_path
+            .expect("worktree"),
         )
     }
 
     pub fn make_project_home(&self, session_id: &str) {
-        let dir = tddy_core::session_lifecycle::unified_session_dir_path(
+        let dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
             self.sessions.path(),
             session_id,
         );
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
+        let mut meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+        )
+        .unwrap();
         meta.session_role = Some("project-home".to_string());
-        tddy_core::session_metadata::write_session_metadata_on(
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
             &tddy_fs_testing::DiskFs,
             &dir,
             &meta,

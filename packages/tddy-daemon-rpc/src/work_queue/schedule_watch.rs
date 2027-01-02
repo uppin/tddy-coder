@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use super::lineage::trunk_branch_of;
-use tddy_core::work_queue_store::WorkQueueStore;
+use tddy_changeset_format::work_queue_store::WorkQueueStore;
 use tddy_github_inbox_api::api::EventKind;
 use tddy_service_interface::proto::work_queue::WorkQueueAddress;
 use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
@@ -341,7 +341,7 @@ mod tests {
     use pretty_assertions::assert_eq;
     use tddy_changeset_fixtures::work_queue_fixtures::{a_stack_host, A_PROJECT};
     use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
-    use tddy_core::changeset::{WorkItem, WorkQueue};
+    use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
     use tddy_session_lifecycle::test_util::{signing_test_host_as, TEST_USER};
 
     use super::*;

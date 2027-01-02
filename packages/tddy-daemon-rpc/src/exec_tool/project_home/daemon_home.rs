@@ -8,7 +8,9 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tddy_changeset_api::api::session_names::SessionNames;
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_changeset_format::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_host_service::HostServiceImpl;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};

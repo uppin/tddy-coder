@@ -37,8 +37,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_agent_launch::conversation_spawn::session_tool_role;
+use tddy_changeset_format::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 use tddy_coding_agent_specs_api::api::{CodingAgents, NoCodingAgents};
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
@@ -302,7 +304,7 @@ impl ExecToolRpcHandler {
             .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir).map_err(|e| {
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(self.fs.as_ref(), &session_dir).map_err(|e| {
             Status::not_found(format!(
                 "session {session_id}: cannot read its record to tell which tools it is offered ({e})"
             ))

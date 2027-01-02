@@ -2,7 +2,7 @@
 //!
 //! Every write to a queue — an RPC of this daemon, an agent's tool, a schedule firing, a writer in
 //! another process — ends in one atomic rename of the queue's record
-//! ([`SessionWorkQueues::update`](tddy_core::session_work_queue::SessionWorkQueues::update)), and an
+//! ([`SessionWorkQueues::update`](tddy_changeset_format::session_work_queue::SessionWorkQueues::update)), and an
 //! update that changes nothing writes nothing. So the record's directory is watched: an event naming
 //! the record means "read it again". A reader compares the revision it reads with the one it last
 //! sent, so a burst of events, or an event for a write it already read, costs one read and sends

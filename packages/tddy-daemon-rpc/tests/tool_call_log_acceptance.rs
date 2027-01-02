@@ -9,8 +9,7 @@
 //! - `ListSessionToolCalls` reads from the JSONL log and is scoped to `session_id`.
 //! - Auth is enforced on `ListSessionToolCalls`.
 
-use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::testing::a_session_metadata;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::exec_tools::{
@@ -27,13 +26,21 @@ use tddy_tool_engine::tool_call_log::{read_tool_calls_on, TOOL_CALLS_FILENAME};
 fn seed_session(sessions_base: &std::path::Path, session_id: &str, repo_path: &std::path::Path) {
     let session_dir = unified_session_dir_path(sessions_base, session_id);
     std::fs::create_dir_all(&session_dir).expect("failed to create session dir in test");
-    let metadata = a_session_metadata()
-        .with_session_id(session_id)
-        .with_project_id("proj-tools-tab")
-        .with_repo_path(repo_path.to_str().expect("repo_path must be valid UTF-8"))
-        .build();
-    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
-        .expect("failed to write session metadata in test");
+    tddy_changeset_api::api::session_metadata::write_initial_tool_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        tddy_changeset_format::session_metadata::InitialToolSessionMetadataOpts {
+            project_id: "proj-tools-tab".to_string(),
+            repo_path: Some(
+                repo_path
+                    .to_str()
+                    .expect("repo_path must be valid UTF-8")
+                    .to_string(),
+            ),
+            ..Default::default()
+        },
+    )
+    .expect("failed to write session metadata in test");
 }
 
 // ---------------------------------------------------------------------------

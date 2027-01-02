@@ -147,7 +147,8 @@ pub(crate) struct QueryBranchLanes {
         BlockingLane<Option<tddy_worktree_service_rules::branch_owner::SessionClaim>>,
     pub(crate) worktree: BlockingLane<tddy_service_interface::proto::work_queue::BranchWorktree>,
     pub(crate) remote: BlockingLane<tddy_service_interface::proto::work_queue::BranchRemote>,
-    pub(crate) base_sync: BlockingLane<Result<tddy_core::base_sync::BranchBaseSync, String>>,
+    pub(crate) base_sync:
+        BlockingLane<Result<tddy_session_worktree_api::api::base_sync::BranchBaseSync, String>>,
 }
 
 impl QueryBranchLanes {

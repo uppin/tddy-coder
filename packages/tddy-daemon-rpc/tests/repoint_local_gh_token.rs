@@ -17,9 +17,7 @@ use std::sync::Arc;
 use tddy_changeset_api::api::session_github_source::{
     write_session_github_source_on, SessionGithubSource,
 };
-use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
-use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::testing::a_session_metadata;
+use tddy_changeset_format::changeset::{Changeset, WorkItem, WorkQueue};
 use tddy_daemon_kernel_api::api::{SessionUserResolver, SessionsBaseResolver};
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::GithubCli;
@@ -28,6 +26,7 @@ use tddy_rpc::{Code, Request, Status};
 use tddy_service_interface::proto::work_queue::{RepointWorkItemRequest, WorkQueueService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 use tddy_testing_commons::gh_cli::a_gh_cli;
 
 const ORCHESTRATOR: &str = "orchestrator-1";
@@ -86,13 +85,13 @@ fn a_repoint_of_a_started_node_in_a_project(local_gh: bool) -> World {
 
     let dir = world.session_dir();
     fs::create_dir_all(&dir).unwrap();
-    tddy_core::write_session_metadata_on(
+    tddy_changeset_api::api::session_metadata::write_initial_tool_session_metadata_on(
         &tddy_fs_testing::DiskFs,
         &dir,
-        &a_session_metadata()
-            .with_session_id(ORCHESTRATOR)
-            .with_project_id(PROJECT_ID)
-            .build(),
+        tddy_changeset_format::session_metadata::InitialToolSessionMetadataOpts {
+            project_id: PROJECT_ID.to_string(),
+            ..Default::default()
+        },
     )
     .unwrap();
     tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(

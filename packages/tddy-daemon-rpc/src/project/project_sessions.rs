@@ -4,8 +4,8 @@
 
 use std::path::Path;
 
-use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::PROJECT_HOME_ROLE;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_metadata::PROJECT_HOME_ROLE;
 use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_rpc::Status;
 use tddy_session_activity_api::api::session_records::{SessionEntry, SessionRecords};
@@ -42,7 +42,7 @@ pub(super) fn sessions_blocking_a_delete(
         .filter(|s| s.session_role != PROJECT_HOME_ROLE)
         .map(|s| {
             let dir = unified_session_dir_path(sessions_base, &s.session_id);
-            match tddy_core::read_changeset_on(fs.as_ref(), &dir)
+            match tddy_changeset_api::api::store::read_changeset_on(fs.as_ref(), &dir)
                 .ok()
                 .and_then(|c| c.name)
             {

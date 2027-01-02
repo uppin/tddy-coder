@@ -77,9 +77,12 @@ impl DaemonSessionMessages {
             }
         }
         if named.is_none() {
-            let here = tddy_core::read_session_metadata_on(
+            let here = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
                 self.fs.as_ref(),
-                &tddy_core::session_lifecycle::unified_session_dir_path(&self.sessions_base, to),
+                &tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+                    &self.sessions_base,
+                    to,
+                ),
             );
             if let Ok(metadata) = here {
                 return if metadata.project_id == caller.project_id {

@@ -120,11 +120,13 @@ async fn terminate_sends_sigterm_and_keeps_the_record_worktree_and_branch() {
     // Then its process got SIGTERM, and its record, worktree and branch are all still there
     assert!(!terminated.is_error, "{}", terminated.error_message);
     assert_eq!(process.exit_signal().await, Some(libc::SIGTERM));
-    assert!(tddy_core::session_lifecycle::unified_session_dir_path(
-        world.a.sessions.path(),
-        &world.on_a
-    )
-    .is_dir());
+    assert!(
+        tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            world.a.sessions.path(),
+            &world.on_a
+        )
+        .is_dir()
+    );
     assert!(worktree.is_dir());
     assert_eq!(
         git_stdout(&worktree, &["rev-parse", "--abbrev-ref", "HEAD"]),

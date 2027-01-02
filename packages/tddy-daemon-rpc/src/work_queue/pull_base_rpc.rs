@@ -101,12 +101,14 @@ impl WorkQueueRpcHandler {
         .map_err(Status::failed_precondition)?;
 
         // The branch the pull just moved, re-read from disk.
-        let branch =
-            tddy_core::changeset::read_session_stack(std::sync::Arc::clone(&self.fs), &session_dir)
-                .ok()
-                .flatten()
-                .and_then(|stack| stack.node(req.item_id.trim())?.branch.clone())
-                .unwrap_or_default();
+        let branch = tddy_changeset_api::api::store::read_session_stack(
+            std::sync::Arc::clone(&self.fs),
+            &session_dir,
+        )
+        .ok()
+        .flatten()
+        .and_then(|stack| stack.node(req.item_id.trim())?.branch.clone())
+        .unwrap_or_default();
 
         // A sessions-directory walk, two worktree probes and a `git merge-tree` — all blocking, so
         // they go to the blocking pool together rather than tying up a runtime thread for the length

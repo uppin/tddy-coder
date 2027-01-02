@@ -85,21 +85,28 @@ pub trait WorkQueueGithubClients: Send + Sync {
 struct NoStacks(String);
 
 impl GithubStackApi for NoStacks {
-    fn get_stack(&self, number: u64) -> Result<GithubStack, tddy_core::WorkflowError> {
-        Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "{} serves no stack #{number}",
-            self.0
-        )))
+    fn get_stack(
+        &self,
+        number: u64,
+    ) -> Result<GithubStack, tddy_session_store_api::api::error::WorkflowError> {
+        Err(
+            tddy_session_store_api::api::error::WorkflowError::WriteFailed(format!(
+                "{} serves no stack #{number}",
+                self.0
+            )),
+        )
     }
 
     fn stack_of_pr(
         &self,
         pull_number: u64,
-    ) -> Result<Option<GithubStack>, tddy_core::WorkflowError> {
-        Err(tddy_core::WorkflowError::WriteFailed(format!(
-            "{} serves no stack of #{pull_number}",
-            self.0
-        )))
+    ) -> Result<Option<GithubStack>, tddy_session_store_api::api::error::WorkflowError> {
+        Err(
+            tddy_session_store_api::api::error::WorkflowError::WriteFailed(format!(
+                "{} serves no stack of #{pull_number}",
+                self.0
+            )),
+        )
     }
 }
 
@@ -207,7 +214,7 @@ impl RecordingGithubClient {
     }
 
     /// Record `error` against the vault owner when it is GitHub refusing the token.
-    fn note_rejection(&self, error: &tddy_core::WorkflowError) {
+    fn note_rejection(&self, error: &tddy_session_store_api::api::error::WorkflowError) {
         let problem = error.to_string();
         if is_rejected_credential(&problem) {
             self.identity.report_github_rejection(&problem);
@@ -217,8 +224,10 @@ impl RecordingGithubClient {
     /// Run `call`, recording a rejected credential and returning the outcome unchanged.
     fn checked<T>(
         &self,
-        call: impl FnOnce(&dyn WorkQueueGithub) -> Result<T, tddy_core::WorkflowError>,
-    ) -> Result<T, tddy_core::WorkflowError> {
+        call: impl FnOnce(
+            &dyn WorkQueueGithub,
+        ) -> Result<T, tddy_session_store_api::api::error::WorkflowError>,
+    ) -> Result<T, tddy_session_store_api::api::error::WorkflowError> {
         let outcome = call(&*self.inner);
         if let Err(error) = &outcome {
             self.note_rejection(error);
@@ -228,23 +237,33 @@ impl RecordingGithubClient {
 }
 
 impl GithubPrApi for RecordingGithubClient {
-    fn get_open_pr(&self, head_branch: &str) -> Result<Option<PrRef>, tddy_core::WorkflowError> {
+    fn get_open_pr(
+        &self,
+        head_branch: &str,
+    ) -> Result<Option<PrRef>, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.get_open_pr(head_branch))
     }
     fn get_pr_by_head(&self, head_branch: &str) -> PrLookupOutcome {
         self.inner.get_pr_by_head(head_branch)
     }
-    fn merge_pr(&self, number: u64) -> Result<String, tddy_core::WorkflowError> {
+    fn merge_pr(
+        &self,
+        number: u64,
+    ) -> Result<String, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.merge_pr(number))
     }
     fn merge_pr_with(
         &self,
         number: u64,
         merge_method: &str,
-    ) -> Result<String, tddy_core::WorkflowError> {
+    ) -> Result<String, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.merge_pr_with(number, merge_method))
     }
-    fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), tddy_core::WorkflowError> {
+    fn patch_pr_base(
+        &self,
+        number: u64,
+        new_base: &str,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.patch_pr_base(number, new_base))
     }
     fn create_pr(
@@ -253,7 +272,7 @@ impl GithubPrApi for RecordingGithubClient {
         base: &str,
         title: &str,
         body: &str,
-    ) -> Result<u64, tddy_core::WorkflowError> {
+    ) -> Result<u64, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.create_pr(head, base, title, body))
     }
     fn create_draft_pr(
@@ -262,46 +281,64 @@ impl GithubPrApi for RecordingGithubClient {
         base: &str,
         title: &str,
         body: &str,
-    ) -> Result<u64, tddy_core::WorkflowError> {
+    ) -> Result<u64, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.create_draft_pr(head, base, title, body))
     }
-    fn disable_auto_merge(&self, number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn disable_auto_merge(
+        &self,
+        number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.disable_auto_merge(number))
     }
-    fn close_pr(&self, number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn close_pr(
+        &self,
+        number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.close_pr(number))
     }
 }
 
 impl GithubPrInsightApi for RecordingGithubClient {
-    fn get_pr(&self, number: u64) -> Result<PrDetail, tddy_core::WorkflowError> {
+    fn get_pr(
+        &self,
+        number: u64,
+    ) -> Result<PrDetail, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.get_pr(number))
     }
-    fn list_pr_files(&self, number: u64) -> Result<Vec<PrFile>, tddy_core::WorkflowError> {
+    fn list_pr_files(
+        &self,
+        number: u64,
+    ) -> Result<Vec<PrFile>, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.list_pr_files(number))
     }
-    fn list_check_runs(&self, head_sha: &str) -> Result<Vec<CheckRun>, tddy_core::WorkflowError> {
+    fn list_check_runs(
+        &self,
+        head_sha: &str,
+    ) -> Result<Vec<CheckRun>, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.list_check_runs(head_sha))
     }
-    fn list_reviews(&self, number: u64) -> Result<Vec<PrReview>, tddy_core::WorkflowError> {
+    fn list_reviews(
+        &self,
+        number: u64,
+    ) -> Result<Vec<PrReview>, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.list_reviews(number))
     }
     fn list_review_comments(
         &self,
         number: u64,
-    ) -> Result<Vec<PrReviewComment>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrReviewComment>, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.list_review_comments(number))
     }
     fn list_issue_comments(
         &self,
         number: u64,
-    ) -> Result<Vec<PrIssueComment>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrIssueComment>, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.list_issue_comments(number))
     }
     fn search_prs(
         &self,
         query: &PrSearchQuery,
-    ) -> Result<Vec<PrSearchHit>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrSearchHit>, tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.search_prs(query))
     }
     fn patch_pr_title_body(
@@ -309,7 +346,7 @@ impl GithubPrInsightApi for RecordingGithubClient {
         number: u64,
         title: Option<&str>,
         body: Option<&str>,
-    ) -> Result<(), tddy_core::WorkflowError> {
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         self.checked(|client| client.patch_pr_title_body(number, title, body))
     }
 }

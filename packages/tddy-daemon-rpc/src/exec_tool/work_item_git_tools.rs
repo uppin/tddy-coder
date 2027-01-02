@@ -30,7 +30,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde_json::Value;
-use tddy_core::work_queue_store::WorkQueueStore;
+use tddy_changeset_format::work_queue_store::WorkQueueStore;
 use tddy_host_service::GithubCli;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};

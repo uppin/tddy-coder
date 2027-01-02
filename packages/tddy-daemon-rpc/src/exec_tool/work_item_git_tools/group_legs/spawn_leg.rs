@@ -24,7 +24,7 @@ use super::{live_holder_of, the_branchs_worktree, DaemonStackGitTools};
 /// against it) and the first unmerged member's branch — the branch the session starts on, whose
 /// worktree it adopts.
 struct SpawnPreflight {
-    queue: tddy_core::changeset::WorkQueue,
+    queue: tddy_changeset_format::changeset::WorkQueue,
     trunk: String,
     branch: String,
 }
@@ -175,11 +175,15 @@ impl DaemonStackGitTools {
             trunk,
             branch,
         } = preflight;
-        let caller_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+        let caller_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
             &self.sessions_base,
             &caller.session_id,
         );
-        let caller_meta = tddy_core::read_session_metadata_on(self.fs.as_ref(), &caller_dir).ok();
+        let caller_meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &caller_dir,
+        )
+        .ok();
         let session_type = session_type
             .or_else(|| {
                 caller_meta

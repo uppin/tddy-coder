@@ -20,7 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
@@ -286,7 +286,10 @@ impl ExecToolRpcHandler {
             None => {
                 let cue_dir = unified_session_dir_path(&sessions_base, &cue.session_id);
                 let Ok(cue_metadata) =
-                    tddy_core::read_session_metadata_on(self.fs.as_ref(), &cue_dir)
+                    tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+                        self.fs.as_ref(),
+                        &cue_dir,
+                    )
                 else {
                     return Vec::new();
                 };
@@ -328,11 +331,14 @@ impl ExecToolRpcHandler {
         &self,
         owner: &WatchOwner,
         session_dir: &std::path::Path,
-        metadata: &tddy_core::SessionMetadata,
+        metadata: &tddy_changeset_format::session_metadata::SessionMetadata,
     ) -> bool {
         let waits_on_its_own_question =
-            tddy_core::pending_question::read_pending_question_on(self.fs.as_ref(), session_dir)
-                .is_ok_and(|pending| pending.is_some());
+            tddy_changeset_format::pending_question::read_pending_question_on(
+                self.fs.as_ref(),
+                session_dir,
+            )
+            .is_ok_and(|pending| pending.is_some());
         let main_terminal_live = self
             .project_home_host
             .terminals
@@ -350,7 +356,7 @@ impl ExecToolRpcHandler {
     /// agent takes no terminal turn this host can send.
     pub(in crate::exec_tool) fn wake_submit_key(
         &self,
-        metadata: &tddy_core::SessionMetadata,
+        metadata: &tddy_changeset_format::session_metadata::SessionMetadata,
         session_id: &str,
     ) -> Option<String> {
         let launch = self.session_launch.get()?;
@@ -376,8 +382,10 @@ impl ExecToolRpcHandler {
             return false;
         };
         let session_dir = unified_session_dir_path(&sessions_base, &owner.session_id);
-        let Ok(metadata) = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
-        else {
+        let Ok(metadata) = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        ) else {
             return false;
         };
         if !self.is_idle_now(owner, &session_dir, &metadata).await {

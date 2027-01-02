@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use tddy_core::changeset::{WorkItem, WorkQueue};
-use tddy_core::session_work_queue::SessionWorkQueues;
+use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_format::session_work_queue::SessionWorkQueues;
 use tddy_github_inbox_api::api::RepoSlug;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::work_queue::{

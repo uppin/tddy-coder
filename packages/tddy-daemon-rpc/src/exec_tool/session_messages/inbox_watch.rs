@@ -11,7 +11,7 @@ use std::path::Path;
 
 use serde_json::{json, Value};
 use tddy_agent_launch::conversation_spawn::session_tool_role;
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
@@ -49,10 +49,15 @@ impl ExecToolRpcHandler {
         {
             return false;
         }
-        let session_dir =
-            tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, &req.session_id);
-        tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
-            .is_ok_and(|metadata| session_tool_role(&metadata) != SessionToolRole::ProjectHome)
+        let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            sessions_base,
+            &req.session_id,
+        );
+        tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .is_ok_and(|metadata| session_tool_role(&metadata) != SessionToolRole::ProjectHome)
     }
 
     /// Serve a watch-tool call from a session that is not an orchestrator. `CreateSessionWatch`
@@ -68,15 +73,20 @@ impl ExecToolRpcHandler {
         sessions_base: &Path,
     ) -> Result<ExecuteToolResponse, Status> {
         let os_user = self.os_user_of(&req.session_token)?;
-        let session_dir =
-            tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, &req.session_id);
-        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
-            .map_err(|e| {
-                Status::permission_denied(format!(
-                    "tool {} is refused: cannot read session {}'s record ({e})",
-                    req.tool_name, req.session_id
-                ))
-            })?;
+        let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            sessions_base,
+            &req.session_id,
+        );
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .map_err(|e| {
+            Status::permission_denied(format!(
+                "tool {} is refused: cannot read session {}'s record ({e})",
+                req.tool_name, req.session_id
+            ))
+        })?;
         let owner = WatchOwner {
             project_id: metadata.project_id,
             session_id: req.session_id.clone(),
@@ -292,7 +302,13 @@ impl ExecToolRpcHandler {
                 .user_dirs
                 .sessions_base_for_user(&owner.os_user, Some(&self.tddy_data_dir))
                 .map(|base| unified_session_dir_path(&base, &owner.session_id))
-                .and_then(|dir| tddy_core::read_session_metadata_on(self.fs.as_ref(), &dir).ok())
+                .and_then(|dir| {
+                    tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+                        self.fs.as_ref(),
+                        &dir,
+                    )
+                    .ok()
+                })
                 .and_then(|metadata| self.wake_submit_key(&metadata, &owner.session_id))
                 .is_some();
             if !takes_a_turn {

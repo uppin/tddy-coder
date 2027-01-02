@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
 use tddy_github_api::api::pr_api::{CheckStatus, PrDetail, PrState};
 use tddy_service_interface::proto::work_queue::{ScheduleConditionView, ScheduleStatusView};
 use tddy_work_queue_api::api::commit_flow::{InboxEntry, Prediction};
@@ -128,12 +128,17 @@ pub(super) fn worktree_of(
         .session_id
         .as_deref()
         .ok_or_else(|| "the item has no session, so no worktree to check".to_string())?;
-    let session_dir =
-        tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let worktree = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir)
-        .map_err(|e| format!("session metadata: {e}"))?
-        .repo_path
-        .ok_or_else(|| "the item's session has no worktree".to_string())?;
+    let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+        sessions_base,
+        session_id,
+    );
+    let worktree = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        fs.as_ref(),
+        &session_dir,
+    )
+    .map_err(|e| format!("session metadata: {e}"))?
+    .repo_path
+    .ok_or_else(|| "the item's session has no worktree".to_string())?;
     let worktrees = worktrees.ok_or_else(|| {
         no_worktree_operations("the read of the item's worktree")
             .message()

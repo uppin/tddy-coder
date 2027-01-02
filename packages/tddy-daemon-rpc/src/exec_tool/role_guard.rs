@@ -8,8 +8,8 @@
 
 use std::path::Path;
 
-use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::is_orchestrator_role;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_metadata::is_orchestrator_role;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_session_activity_api::api::path_access::PathAccess;
@@ -54,7 +54,11 @@ fn reject_non_read_only_tool_for_project_home(
 ) -> Result<(), Status> {
     let (session_id, tool_name) = (&req.session_id, &req.tool_name);
     let session_dir = unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir).map_err(|e| {
+    let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        fs.as_ref(),
+        &session_dir,
+    )
+    .map_err(|e| {
         Status::failed_precondition(format!(
             "tool {tool_name} is refused: session {session_id}'s metadata cannot be read ({e})"
         ))

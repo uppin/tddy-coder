@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 
-use tddy_core::work_queue_store::WorkQueueStore;
+use tddy_changeset_format::work_queue_store::WorkQueueStore;
 use tddy_projects::project_storage::find_project_on;
 use tddy_tool_engine::project_home_tools::ProjectHomePort;
 use tddy_tool_engine::work_group_session_tools::{

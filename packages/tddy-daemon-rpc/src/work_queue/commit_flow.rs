@@ -12,7 +12,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use super::WorkQueueRpcHandler;
 use crate::exec_tool::work_queue_tools::AttachedEngine;
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset_format::changeset::WorkQueue;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
     GetWorkItemCommitFlowRequest, GetWorkQueueGraphRequest, InboxCommitView, ItemCommitCountsView,
@@ -81,7 +81,7 @@ pub(crate) async fn flow_site(
             status.message().to_string(),
         ),
     };
-    let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+    let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
         inputs.sessions_base,
         inputs.queue_id,
     );

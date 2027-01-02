@@ -12,7 +12,7 @@ use tddy_agent_launch::conversation_spawn::session_tool_role;
 use tddy_automations_api::api::model::{
     Action, AutomationPatch, NewAutomation, ProjectScope, Trigger,
 };
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
@@ -130,7 +130,11 @@ fn orchestrator_caller_of(
     req: &ExecuteToolRequest,
 ) -> Result<Option<HomeCaller>, Status> {
     let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-    let metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir).map_err(|e| {
+    let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        fs.as_ref(),
+        &session_dir,
+    )
+    .map_err(|e| {
         Status::permission_denied(format!(
             "tool {} is refused: cannot read session {}'s record ({e})",
             req.tool_name, req.session_id
@@ -206,12 +210,17 @@ impl DaemonProjectHome {
         session_id: &str,
         role: &str,
     ) -> Result<(), String> {
-        let session_dir =
-            tddy_core::session_lifecycle::unified_session_dir_path(&self.sessions_base, session_id);
-        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
-            .map_err(|e| {
-                format!("the {role} session {session_id} has no readable record on this host ({e})")
-            })?;
+        let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            &self.sessions_base,
+            session_id,
+        );
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .map_err(|e| {
+            format!("the {role} session {session_id} has no readable record on this host ({e})")
+        })?;
         if metadata.project_id == home.project_id {
             Ok(())
         } else {

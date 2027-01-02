@@ -36,14 +36,17 @@ pub(crate) fn session_file_read_of(
         .unwrap_or(queue_owner_session_id);
     let sessions_base =
         sessions_base.ok_or_else(|| "could not resolve the sessions path".to_string())?;
-    let session_dir: PathBuf =
-        tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let metadata =
-        tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir).map_err(|error| {
-            format!(
-                "session '{session_id}' is not a session of this project on this host ({error})"
-            )
-        })?;
+    let session_dir: PathBuf = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+        sessions_base,
+        session_id,
+    );
+    let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        fs.as_ref(),
+        &session_dir,
+    )
+    .map_err(|error| {
+        format!("session '{session_id}' is not a session of this project on this host ({error})")
+    })?;
     if metadata.project_id != queue_project_id {
         return Err(format!(
             "session '{session_id}' does not belong to the queue's project"

@@ -54,7 +54,7 @@ fallback to another language server. The request path and the end-to-end tests a
 `resolve_owned_session_dir` — token → OS user → `<sessions base>/sessions/<id>` must exist — before
 reading anything, so a foreign session and a missing one answer the same `NotFound`, and a progress
 `error` (which can carry paths) is never reachable by another user. It then reads the session's worktree
-from its `.session.yaml` (`tddy_core::read_session_metadata`; an unreadable record is
+from its `.session.yaml` (`tddy_changeset_api::api::session_metadata::read_session_metadata_on`; an unreadable record is
 `FailedPrecondition`) and follows `code_index.WatchRoot` for it, converting each message, until the
 client leaves or the index ends the stream. It never starts a load nor the index daemon: a session whose
 record names no worktree yet, a worktree that is not a Rust workspace (`tddy_index_daemon::is_rust_workspace`),

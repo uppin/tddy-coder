@@ -285,13 +285,17 @@ struct CallerReach {
 impl DaemonSessionMessages {
     /// `caller`'s reach, read from its session record, its changeset and the project registry.
     fn reach_of(&self, caller: &HomeCaller) -> Result<CallerReach, String> {
-        let caller_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+        let caller_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
             &self.sessions_base,
             &caller.session_id,
         );
-        let caller_metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &caller_dir)
-            .map_err(|e| format!("cannot read session {}'s record: {e}", caller.session_id))?;
-        let changeset = tddy_core::read_changeset_on(self.fs.as_ref(), &caller_dir).ok();
+        let caller_metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &caller_dir,
+        )
+        .map_err(|e| format!("cannot read session {}'s record: {e}", caller.session_id))?;
+        let changeset =
+            tddy_changeset_api::api::store::read_changeset_on(self.fs.as_ref(), &caller_dir).ok();
         let orchestrator = changeset
             .as_ref()
             .and_then(|changeset| changeset.orchestrator_session_id.clone());
@@ -391,9 +395,15 @@ fn message_caller(
     session_id: &str,
     tool_name: &str,
 ) -> Result<HomeCaller, Status> {
-    let session_dir =
-        tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir).map_err(|e| {
+    let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+        sessions_base,
+        session_id,
+    );
+    let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+        fs.as_ref(),
+        &session_dir,
+    )
+    .map_err(|e| {
         Status::permission_denied(format!(
             "tool {tool_name} is refused: cannot read session {session_id}'s record ({e})"
         ))

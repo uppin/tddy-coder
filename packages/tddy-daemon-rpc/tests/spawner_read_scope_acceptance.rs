@@ -17,8 +17,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use support::{a_host, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT};
-use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::pending_question::{write_pending_question_on, PendingQuestion};
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::{Request, Status};
 use tddy_service_interface::proto::activity::{
     ActivityService as _, AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse,
@@ -78,9 +78,13 @@ impl Host {
 
     fn with_recipe(&self, session_id: &str, recipe: &str) {
         let dir = self.session_dir(session_id);
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
+        let mut meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+        )
+        .unwrap();
         meta.recipe = Some(recipe.to_string());
-        tddy_core::session_metadata::write_session_metadata_on(
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
             &tddy_fs_testing::DiskFs,
             &dir,
             &meta,
@@ -92,20 +96,30 @@ impl Host {
     /// `orchestrator` on this host.
     fn make_claude_cli_child_of(&self, child: &str, orchestrator: &str) {
         let dir = self.session_dir(child);
-        let mut meta = tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &dir).unwrap();
+        let mut meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+        )
+        .unwrap();
         meta.session_type = Some("claude-cli".to_string());
         meta.hook_token = Some(HOOK_TOKEN.to_string());
-        tddy_core::session_metadata::write_session_metadata_on(
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
             &tddy_fs_testing::DiskFs,
             &dir,
             &meta,
         )
         .unwrap();
         let mut changeset =
-            tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &dir).unwrap_or_default();
+            tddy_changeset_api::api::store::read_changeset_on(&tddy_fs_testing::DiskFs, &dir)
+                .unwrap_or_default();
         changeset.orchestrator_session_id = Some(orchestrator.to_string());
         changeset.orchestrator_daemon_instance_id = None;
-        tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &changeset).unwrap();
+        tddy_changeset_api::api::store::write_changeset_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &changeset,
+        )
+        .unwrap();
     }
 
     /// `child`'s agent asks for a permission to run `cargo publish`, as `#home-inbox` 3/8 records it.

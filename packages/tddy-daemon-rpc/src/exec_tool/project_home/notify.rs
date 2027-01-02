@@ -1,6 +1,6 @@
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 use async_trait::async_trait;
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::activity::{
     ActivityService as _, ReportOperatorNotificationRequest,
@@ -21,8 +21,11 @@ impl ProjectHomeNotifyPort for DaemonProjectHome {
         notice: OperatorNotice,
     ) -> Result<(), String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &home.session_id);
-        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
-            .map_err(|e| format!("cannot read session {}'s record ({e})", home.session_id))?;
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .map_err(|e| format!("cannot read session {}'s record ({e})", home.session_id))?;
         // Whether the session's agent declares `operator_notify` is the activity service's to say:
         // it refuses a notification from a session whose agent does not, before the token.
         let hook_token = metadata

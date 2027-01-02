@@ -25,14 +25,14 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
-use tddy_core::output::SESSIONS_SUBDIR;
+use tddy_changeset_format::changeset::{Changeset, WorkItem, WorkQueue};
 use tddy_daemon_kernel_api::api::{SessionUserResolver, SessionsBaseResolver};
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::work_queue::{LinkWorkItemRequest, WorkQueueService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 
 const ORCHESTRATOR: &str = "orchestrator-1";
 const CHILD: &str = "dddddddd-0000-4000-8000-000000000004";

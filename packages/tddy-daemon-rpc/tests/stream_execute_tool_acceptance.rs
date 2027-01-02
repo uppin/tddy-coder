@@ -113,15 +113,18 @@ async fn a_workspace_session() -> Workspace {
         .expect("workspace session must start")
         .into_inner();
 
-    let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+    let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
         sessions.path(),
         &started.session_id,
     );
     let worktree = std::path::PathBuf::from(
-        tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir)
-            .expect("session metadata")
-            .repo_path
-            .expect("workspace worktree"),
+        tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &session_dir,
+        )
+        .expect("session metadata")
+        .repo_path
+        .expect("workspace worktree"),
     );
 
     Workspace {

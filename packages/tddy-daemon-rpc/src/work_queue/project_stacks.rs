@@ -11,9 +11,13 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use tddy_core::changeset::WorkQueue;
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore, WorkQueueStoreError};
+use tddy_changeset_format::changeset::WorkQueue;
+use tddy_changeset_format::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
+use tddy_changeset_format::work_queue_store::{
+    WorkQueueRecord, WorkQueueStore, WorkQueueStoreError,
+};
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_projects::project_storage;
 use tddy_rpc::Status;
@@ -118,7 +122,8 @@ pub(crate) fn require_a_stack(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
 ) -> Result<(), Status> {
-    match tddy_core::changeset::read_session_stack(std::sync::Arc::clone(fs), session_dir) {
+    match tddy_changeset_api::api::store::read_session_stack(std::sync::Arc::clone(fs), session_dir)
+    {
         Ok(Some(_)) => Ok(()),
         Ok(None) => Err(Status::failed_precondition(format!(
             "session {} has no work queue — {}",
@@ -126,7 +131,7 @@ pub(crate) fn require_a_stack(
                 .file_name()
                 .map(|n| n.to_string_lossy().into_owned())
                 .unwrap_or_default(),
-            tddy_core::session_work_queue::NO_WORK_QUEUE_HINT
+            tddy_changeset_format::session_work_queue::NO_WORK_QUEUE_HINT
         ))),
         Err(e) => Err(Status::invalid_argument(e.to_string())),
     }
@@ -153,7 +158,7 @@ pub fn referencing_sessions_by_stack_on(
     };
     for path in entries {
         let owns_a_queue = fs
-            .metadata(&path.join(tddy_core::session_work_queue::WORK_QUEUE_FILE))
+            .metadata(&path.join(tddy_changeset_format::session_work_queue::WORK_QUEUE_FILE))
             .is_ok_and(|m| m.kind == tddy_fs_contract::FsKind::File);
         if owns_a_queue {
             let session_id = path

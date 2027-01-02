@@ -139,7 +139,14 @@ impl WorkQueueRpcHandler {
     pub(super) fn read_queue_and_trunk(
         &self,
         call: &super::links::LinkCall,
-    ) -> Result<(std::path::PathBuf, tddy_core::changeset::WorkQueue, String), Status> {
+    ) -> Result<
+        (
+            std::path::PathBuf,
+            tddy_changeset_format::changeset::WorkQueue,
+            String,
+        ),
+        Status,
+    > {
         let sessions_base = self.sessions_base(&call.os_user)?;
         let store = self.stack_store(&sessions_base);
         let record = store
@@ -168,13 +175,15 @@ impl WorkQueueRpcHandler {
         &self,
         sessions_base: &Path,
         owner_session_id: &str,
-        queue: &tddy_core::changeset::WorkQueue,
+        queue: &tddy_changeset_format::changeset::WorkQueue,
     ) -> Vec<String> {
         let Some(branch) = queue.nodes.iter().find_map(|item| item.branch.clone()) else {
             return Vec::new();
         };
-        let session_dir =
-            tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, owner_session_id);
+        let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            sessions_base,
+            owner_session_id,
+        );
         let Some(repo_root) = tddy_changeset_api::api::session_metadata::repo_root_for_session(
             self.fs.as_ref(),
             &session_dir,

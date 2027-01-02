@@ -29,7 +29,7 @@ struct DaemonSessionFiles {
 
 impl DaemonSessionFiles {
     fn session_dir_of(&self, caller: &HomeCaller) -> PathBuf {
-        tddy_core::session_lifecycle::unified_session_dir_path(
+        tddy_changeset_format::session_lifecycle::unified_session_dir_path(
             &self.sessions_base,
             &caller.session_id,
         )

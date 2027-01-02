@@ -409,9 +409,13 @@ fn session_worktree(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
 ) -> Result<Option<std::path::PathBuf>, Status> {
-    let metadata = tddy_core::read_session_metadata_on(&**fs, session_dir).map_err(|err| {
-        Status::failed_precondition(format!("the session's .session.yaml cannot be read: {err}"))
-    })?;
+    let metadata =
+        tddy_changeset_api::api::session_metadata::read_session_metadata_on(&**fs, session_dir)
+            .map_err(|err| {
+                Status::failed_precondition(format!(
+                    "the session's .session.yaml cannot be read: {err}"
+                ))
+            })?;
     Ok(metadata.repo_path.map(std::path::PathBuf::from))
 }
 

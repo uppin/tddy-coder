@@ -7,7 +7,7 @@
 //! with `tddy_work_queue::group_rollup`.
 
 use serde_json::{json, Value};
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset_format::changeset::WorkQueue;
 use tddy_github_api::api::pr_api::{GithubPrInsightApi, PrDetail, PrState};
 use tddy_github_api::api::stacks::GithubStack;
 use tddy_tool_engine::work_group_tools::{GroupSlot, MemberSource, WorkGroupOp};
@@ -350,7 +350,7 @@ fn adopt_from(env: &OpEnv, pull_number: u64, pr: &PrDetail) -> Result<String, St
             vec![],
         )
         .map_err(|e| format!("adopting PR #{pull_number} as a work item: {e}"))?;
-    let assigned = tddy_core::changeset::AssignedPr {
+    let assigned = tddy_changeset_format::changeset::AssignedPr {
         number: pull_number,
         url: pr.url.clone(),
         head_branch: pr.head_branch.clone(),

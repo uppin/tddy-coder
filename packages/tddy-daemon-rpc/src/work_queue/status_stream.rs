@@ -77,7 +77,7 @@ impl WorkQueueRpcHandler {
         let git_env_source = self.git_env_source(&req.session_token);
         let repo_root = tddy_changeset_api::api::session_metadata::repo_root_for_session(
             self.fs.as_ref(),
-            &tddy_core::session_lifecycle::unified_session_dir_path(
+            &tddy_changeset_format::session_lifecycle::unified_session_dir_path(
                 &sessions_base,
                 &address.queue_id,
             ),
