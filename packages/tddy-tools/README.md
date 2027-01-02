@@ -45,6 +45,11 @@ things take on the wire: the clap surface, the `#[tool]` advertisement, and the 
 them into one server. The six `restructure_*` tool definitions are in `restructure_tools.rs`, merged by
 `PermissionServer::new` only when `TDDY_RESTRUCTURE_TOOLS` is set by the host.
 
+The crate names the interface of `tddy-tool-engine` only. The static catalog and `StartSession`'s
+arguments are read from it; the other exec tools' definitions are given to it as an `AgentToolDefs`,
+which `tddy-tools-cli` fills from the engine and passes to `PermissionServer`, `list-tools` and
+`call-tool`. A tool added to the engine needs no edit here.
+
 ## The rule that decides what lives here
 
 **The shape of an interface belongs to the crate that speaks that interface.** MCP shapes stay where
@@ -72,7 +77,7 @@ tell them apart from the socket. Only the host knows, so only the host says.
 and pins the difference as a difference. A tool added to both paths keeps it green; one added to only
 the claiming path fails.
 
-Exec-catalog tools (the daemon's `tool_catalog()` and the four project-home tools) are registered at
+Exec-catalog tools (the static `tool_catalog()` and the definitions the server is given) are registered at
 construction, so any of them dispatches by name, but `tools/list` advertises one only when the daemon
 admits it for this session: each listing asks `session_exec_tool_answer()`
 (`src/exec_tool_admission.rs`) and keeps the exec tools in the answer. A failed ask fails `tools/list`

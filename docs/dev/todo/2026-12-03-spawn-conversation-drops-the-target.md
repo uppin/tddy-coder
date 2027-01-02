@@ -7,7 +7,7 @@
   (`packages/tddy-tools/src/server.rs:99-130`). `StartSessionArgs` accepts `target`, a derived-host id.
 - But `conversation_spawn_handler.rs:82-106` (`packages/tddy-agent-launch/src/`) calls
   `args.into_request(...)`, and `into_request` does not map `target`
-  (`packages/tddy-tool-engine/src/start_session_args.rs:245-292`). Only the project-home
+  (`packages/tddy-tool-engine/api/start_session_args.rs:245-292`). Only the project-home
   `StartSession` port resolves it, through `HostService::resolve_derived_host`
   (`packages/tddy-daemon-rpc/src/exec_tool/project_home/port.rs:124-157`).
 - So an agent that asks `spawn_conversation` for a target gets a session on the serving host. No
