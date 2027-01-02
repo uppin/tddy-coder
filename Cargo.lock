@@ -16343,6 +16343,7 @@ dependencies = [
  "tddy-session-lifecycle-testing",
  "tddy-session-split",
  "tddy-spawn",
+ "tddy-stdio-testing",
  "tddy-subagent-worktree",
  "tddy-task",
  "tddy-terminal-rpc",

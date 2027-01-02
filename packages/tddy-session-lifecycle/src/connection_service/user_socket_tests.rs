@@ -20,7 +20,7 @@ use std::sync::Arc;
 use tddy_core::toolcall::{GithubCredentialHandler, GITHUB_TOKEN_METHOD, HOST_SESSION_SERVICE};
 use tddy_host_service::host_session_service::RegisteredSession;
 use tddy_rpc::bridge::{RpcResult, RpcService};
-use tddy_rpc::{RpcClientTransport, RpcMessage, Status};
+use tddy_rpc::{RpcMessage, Status};
 
 fn this_os_user() -> String {
     crate::user_sessions_path::username_for_uid(unsafe { libc::geteuid() })

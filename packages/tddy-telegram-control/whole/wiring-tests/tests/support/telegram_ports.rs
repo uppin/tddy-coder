@@ -69,7 +69,7 @@ impl SessionCatalog for RealSessionCatalog {
     }
 
     fn delete_session(&self, sessions_base: &Path, session_id: &str) -> anyhow::Result<()> {
-        let git = (tddy_session_lifecycle::connection_service::git_resolver())()?;
+        let git = tddy_workspace_bins::git_stub::git_program();
         tddy_session_activity::session_deletion::delete_session_directory_on(
             &git,
             &*self.fs,

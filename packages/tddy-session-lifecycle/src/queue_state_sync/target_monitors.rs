@@ -304,7 +304,7 @@ mod tests {
         // Given — a reconciler factory that finds no item
         let feeds: FollowedFeeds = Arc::new(|_: &str| {
             Some(HookFeed::new(
-                Arc::new(LocalShell::new()),
+                Arc::new(AShellOfThisMachine),
                 "/work".into(),
                 tddy_agent_launch::remote_hook_follower::FollowOffset::in_memory(),
             ))
