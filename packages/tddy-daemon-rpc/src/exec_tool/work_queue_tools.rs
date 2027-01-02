@@ -421,7 +421,7 @@ mod group_ops;
 mod item_file_ops;
 mod queue_legs;
 
-pub(crate) mod pr_watch_sync;
+mod pr_sync;
 
 mod group_stack_sync;
 mod group_status;

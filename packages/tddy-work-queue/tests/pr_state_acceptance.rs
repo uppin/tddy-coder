@@ -17,7 +17,7 @@ use tddy_work_queue::api::state_sync::{
     PrSnapshots, QueueActivity, QueueActivitySink, SessionItemRef,
 };
 use tddy_work_queue::state_sync::{QueuePrSync, StoreStateSync};
-use tddy_work_queue_rules::pr_changes::{PrChecks, PrSnapshot, PrState};
+use tddy_work_queue_rules::pr_changes::{AssignedItemPr, PrChecks, PrSnapshot, PrState};
 
 const OWNER: &str = "orchestrator";
 const REPO: &str = "uppin/tddy-coder";
@@ -251,4 +251,94 @@ async fn unassigning_a_pr_stops_its_sync_and_clears_its_signals() {
         queue.item().signals
     );
     assert_eq!(queue.sync.repositories(), Vec::<String>::new());
+}
+
+fn item_carrying(number: u64) -> AssignedItemPr {
+    AssignedItemPr {
+        item_id: ITEM.to_string(),
+        repo: REPO.to_string(),
+        number,
+    }
+}
+
+#[tokio::test]
+async fn an_assignment_edit_starts_the_sync_of_the_pr_an_item_now_carries() {
+    // Given — the queue's item carries no PR yet
+    let queue = a_queue_with_an_item();
+    queue.github_reports(an_open_pr_with(PrChecks::Failed {
+        names: vec!["lint".to_string()],
+    }));
+
+    // When — the edit says the item carries the PR
+    queue.sync.reconcile(OWNER, &[item_carrying(PR)]).await;
+
+    // Then — its state shows on the item and the queue listens to its repository
+    assert_eq!(
+        queue.signal("pr.checks").map(|s| s.tone),
+        Some(BadgeTone::Danger)
+    );
+    assert_eq!(queue.sync.repositories(), vec![REPO.to_string()]);
+}
+
+#[tokio::test]
+async fn an_assignment_edit_that_drops_the_pr_stops_its_sync_and_clears_its_signals() {
+    // Given
+    let queue = a_queue_with_an_item();
+    queue.github_reports(an_open_pr_with(PrChecks::Passed));
+    queue.sync.reconcile(OWNER, &[item_carrying(PR)]).await;
+
+    // When
+    queue.sync.reconcile(OWNER, &[]).await;
+
+    // Then
+    assert!(queue
+        .item()
+        .signals
+        .iter()
+        .all(|s| !s.key.starts_with("pr.")));
+    assert_eq!(queue.sync.repositories(), Vec::<String>::new());
+}
+
+#[tokio::test]
+async fn an_edit_that_leaves_the_assignment_as_it_was_writes_nothing() {
+    // Given
+    let queue = a_queue_with_an_item();
+    queue.github_reports(an_open_pr_with(PrChecks::Passed));
+    queue.sync.reconcile(OWNER, &[item_carrying(PR)]).await;
+    let revision = queue.queues.read(OWNER).unwrap().unwrap().queue.revision;
+
+    // When
+    queue.sync.reconcile(OWNER, &[item_carrying(PR)]).await;
+
+    // Then
+    assert_eq!(
+        queue.queues.read(OWNER).unwrap().unwrap().queue.revision,
+        revision
+    );
+}
+
+#[tokio::test]
+async fn an_item_re_pointed_at_another_pr_follows_the_new_one() {
+    // Given — the item carries PR 1703
+    let queue = a_queue_with_an_item();
+    queue.github_reports(an_open_pr_with(PrChecks::Passed));
+    queue.sync.reconcile(OWNER, &[item_carrying(PR)]).await;
+
+    // When — it is re-pointed at PR 1800, which is merged
+    queue.github_reports(PrSnapshot {
+        number: 1800,
+        state: PrState::Merged,
+        ..an_open_pr_with(PrChecks::Passed)
+    });
+    queue.sync.reconcile(OWNER, &[item_carrying(1800)]).await;
+
+    // Then — only the new PR is followed
+    assert_eq!(
+        queue.sync.watched_prs(REPO),
+        vec![(1800, "abc123".to_string())]
+    );
+    assert_eq!(
+        queue.signal("pr.state").map(|s| s.text).as_deref(),
+        Some("merged")
+    );
 }

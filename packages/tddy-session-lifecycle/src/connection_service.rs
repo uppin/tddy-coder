@@ -403,6 +403,7 @@ mod svc_metrics_store_wiring;
 mod svc_metrics_wiring;
 mod svc_pr_watch_wiring;
 mod svc_project_notification_log_wiring;
+mod svc_queue_pr_wiring;
 mod svc_reachable_sessions;
 mod svc_semantic_index_wiring;
 pub(crate) mod svc_session_files_wiring;
