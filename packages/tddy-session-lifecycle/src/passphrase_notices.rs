@@ -27,7 +27,7 @@ use tddy_daemon_kernel::session_notification::{
     SessionNotificationSource,
 };
 use tddy_daemon_kernel::{now_unix_ms, SessionsBaseResolver};
-use tddy_host_service::host_prompts::{
+use tddy_host_service_api::api::host_prompts::{
     PendingPrompt, PromptLifecycleSink, PromptOperation, PromptResolution,
 };
 use tddy_ssh_key_api::api::KeyOperation;

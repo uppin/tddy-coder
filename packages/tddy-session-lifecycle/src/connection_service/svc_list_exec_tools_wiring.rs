@@ -8,7 +8,7 @@
 use crate::connection_service::daemon_rpc_handler::BoundJailSession;
 use prost::Message as _;
 use tddy_coding_agent_specs_api::api::{Capability, CodingAgents};
-use tddy_host_service::peer_routing::PeerRouting;
+use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{
     ListExecToolsRequest, ListExecToolsResponse, ToolDef,

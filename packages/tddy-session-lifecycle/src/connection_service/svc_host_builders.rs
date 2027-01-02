@@ -4,15 +4,13 @@ use super::DaemonSessionHost;
 
 use std::time::Duration;
 
-use tddy_host_service::peer_routing::PeerRouting;
+use tddy_host_service_api::api::multi_host::EligibleDaemonSource;
+use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_session_lifecycle_contract::HostAssembly;
 use tddy_spawn::spawn_worker;
 use tddy_task_api::api::Tasks;
 
-use crate::{
-    connection_service::ROSTER_KEEPALIVE_INTERVAL, multi_host::EligibleDaemonSource,
-    CliSessionManager,
-};
+use crate::{connection_service::ROSTER_KEEPALIVE_INTERVAL, CliSessionManager};
 use tddy_daemon_extensions::SessionRooms;
 use tddy_worktree_service_api::api::host_worktrees::{HostWorktrees, ProjectWorktreeSizes};
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
@@ -29,6 +27,7 @@ use crate::connection_service::svc_host_builders::stores::build_host_stores;
 use crate::connection_service::svc_host_builders::stores::default_agent_tool_sockets;
 use crate::connection_service::svc_host_builders::stores::default_session_agent_rosters;
 use crate::connection_service::svc_host_builders::stores::HostStores;
+use crate::connection_service::svc_host_builders::stores::NoHostGithubCli;
 use crate::connection_service::svc_host_builders::stores::NoWorkspaceSandboxProvisioner;
 
 /// Directory name the staging base takes under the process temp dir.
@@ -84,7 +83,7 @@ impl DaemonSessionHost {
                 spawn_backend.clone(),
                 std::sync::Arc::clone(&fs),
             ));
-        tddy_cli_sessions::tmux::set_user_runner(user_runner.clone());
+        tddy_cli_sessions::tmux::set_user_runner(user_runner);
         // The manager's registry: its terminals and this host's tasks are listed in one place.
         let task_registry = cli_manager.tasks();
         Self {
@@ -116,10 +115,8 @@ impl DaemonSessionHost {
             framing,
             // None until the program installs one (`with_worktree_size_calculator`).
             worktree_size_calculator: None,
-            github_cli: tddy_host_service::GithubCli::on_spawn_child_path(
-                std::sync::Arc::clone(&fs),
-                user_runner,
-            ),
+            // None until the program installs one (`with_github_cli`).
+            github_cli: Arc::new(NoHostGithubCli),
             staging_base_dir: default_staging_base_dir(),
             session_agent_rosters: default_session_agent_rosters(
                 &session_agent_clones,

@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use tddy_host_service::askpass::AskpassEndpoint;
+use tddy_host_service::host_prompts::HostPromptRegistry;
 use tddy_host_service::ssh_agent::AgentSocketResolver as _;
-use tddy_session_lifecycle::host_prompts::HostPromptRegistry;
 
 use super::BuildContext;
 

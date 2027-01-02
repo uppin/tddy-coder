@@ -22,7 +22,7 @@ Tests that build one: `tddy-spawn` `tests/os_user_shell.rs`, `tests/brokered_use
 unit test of `brokered_user_runner.rs` (those that run a command move to its `whole/wiring-tests`);
 `tddy-agent-launch` `tests/support/rig.rs` and `session_acting_identity_tests.rs`; `tddy-daemon-rpc`
 `tests/support/mod.rs`, `repoint_local_gh_token.rs` and two unit-test files;
-`tddy-session-lifecycle` `tool_session_local_gh.rs`; two files of
+`tddy-session-lifecycle` `whole/wiring-tests/tests/tool_session_local_gh.rs`; two files of
 `tddy-telegram-control/whole/wiring-tests`.
 
 **What closing it takes:** first cut `P30`, `P148` and `P308`, so the callers in

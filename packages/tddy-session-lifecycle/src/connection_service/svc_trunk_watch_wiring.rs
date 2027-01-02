@@ -171,7 +171,7 @@ impl SubscriberLiveness for HostLiveness {
 
 /// `gh api -i` as an OS user, for the `gh` conditional transport.
 struct HostGh {
-    cli: tddy_host_service::GithubCli,
+    cli: Arc<dyn tddy_host_service_api::api::github_cli::HostGithubCli>,
     os_user: String,
     hostname: String,
 }

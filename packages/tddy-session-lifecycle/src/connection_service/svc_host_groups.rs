@@ -57,7 +57,7 @@ pub(crate) struct HostPorts {
     /// [`tddy_agent_launch::coder_target::NoCoderAccounts`] until
     /// [`DaemonSessionHost::with_coder_credentials`].
     pub(super) coder_credentials:
-        Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource>,
+        Arc<dyn tddy_host_service_api::api::coder_workspaces::CoderCredentialSource>,
     /// Where a start's harness profiles resolve from — the `<tddyhome>/agents` directory read
     /// through the discovery port.
     /// [`tddy_discovery_api::api::harness_profile::NoHarnessProfiles`] until
@@ -215,7 +215,7 @@ pub(crate) struct HostInstalls {
     pub(crate) rpc_families: Option<Arc<dyn crate::rpc_families::DaemonRpcFamilies>>,
     /// Where a clone's `SSH_ASKPASS` helper asks for a key passphrase. `None` on a host the
     /// daemon runtime did not build.
-    pub(super) askpass: Option<Arc<tddy_host_service::askpass::AskpassEndpoint>>,
+    pub(super) askpass: Option<tddy_agent_launch::launch_ports::OperatorAskers>,
     /// What starts a tab's jail in place of the launch topic's own; `None` but on a host a test
     /// gave a double ([`DaemonSessionHost::with_tab_jail_spawn`]).
     pub(super) tab_jail_spawn: Option<Arc<dyn tddy_daemon_sandbox::tab_jails::TabJailSpawn>>,

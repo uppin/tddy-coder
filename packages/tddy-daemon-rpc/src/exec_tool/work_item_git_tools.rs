@@ -31,7 +31,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde_json::Value;
 use tddy_changeset_format::work_queue_store::WorkQueueStore;
-use tddy_host_service::GithubCli;
+use tddy_host_service_api::api::github_cli::HostGithubCli;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
@@ -340,7 +340,7 @@ pub(super) struct DaemonStackGitTools {
     projects_dir: PathBuf,
     os_user: String,
     identity: SessionAccountAccess,
-    github_cli: GithubCli,
+    github_cli: Arc<dyn HostGithubCli>,
     github: AttachedGithub,
     /// Where a change of a work item is published for its queue's owner (`#workqueue` 8/14, 14/14).
     notification_bus: Option<crate::work_queue::activity::SessionPublisher>,

@@ -26,7 +26,7 @@ use super::super::work_queue_tools::{attached_github, AttachedEngine, AttachedGi
 
 use std::sync::Arc;
 
-use tddy_host_service::GithubCli;
+use tddy_host_service_api::api::github_cli::HostGithubCli;
 
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 
@@ -80,7 +80,7 @@ pub(crate) struct GitEnv {
     pub(crate) records: Vec<tddy_worktree_service_rules::session_target::TargetRecord>,
     pub(crate) os_user: String,
     pub(crate) identity: SessionAccountAccess,
-    pub(crate) github_cli: GithubCli,
+    pub(crate) github_cli: Arc<dyn HostGithubCli>,
     pub(crate) clients: AttachedGithub,
     /// Where landings, propagations and refusals are published for the queue's owner, and by whom
     /// (`#workqueue` 14/14); `None` publishes nothing.
@@ -131,7 +131,7 @@ pub(super) fn git(
 /// else `resolve` — the vault resolution the caller closes over.
 fn project_token_resolving(
     project: &ProjectData,
-    github_cli: &GithubCli,
+    github_cli: &dyn HostGithubCli,
     os_user: &str,
     resolve: impl FnOnce() -> Result<String, String>,
 ) -> Result<String, String> {
@@ -151,7 +151,7 @@ fn project_token_resolving(
 pub(super) fn project_token(
     project: &ProjectData,
     identity: &SessionAccountAccess,
-    github_cli: &GithubCli,
+    github_cli: &dyn HostGithubCli,
     os_user: &str,
 ) -> Result<String, String> {
     project_token_resolving(project, github_cli, os_user, || {
@@ -168,7 +168,7 @@ pub(super) fn project_token(
 pub(super) fn project_push_token(
     project: &ProjectData,
     identity: &SessionAccountAccess,
-    github_cli: &GithubCli,
+    github_cli: &dyn HostGithubCli,
     os_user: &str,
 ) -> Result<String, String> {
     project_token_resolving(project, github_cli, os_user, || {

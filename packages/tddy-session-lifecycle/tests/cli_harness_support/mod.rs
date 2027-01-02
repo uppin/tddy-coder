@@ -20,7 +20,7 @@ use tddy_actions_testing::a_tool_host;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_host_service::ssh_agent::AgentSocketResolver;
+use tddy_host_service_api::api::agent_sockets::AgentSocketResolver;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::service_util::set_agent_sockets;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;

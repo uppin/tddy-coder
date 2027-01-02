@@ -50,7 +50,8 @@ use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_host_service::{GithubCli, HostServiceImpl};
+use tddy_host_service::HostServiceImpl;
+use tddy_host_service_api::api::github_cli::HostGithubCli;
 use tddy_rpc::Status;
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
 use tddy_session_files_api::api::host_documents::HostDocuments;
@@ -143,7 +144,7 @@ pub(crate) struct ProjectHomeHost {
     pub(crate) queue_pr_syncs: Arc<OnceLock<Arc<dyn QueuePrSyncs>>>,
     /// The vaults a project-home git tool reads a target's GitHub identity from (`#project-home` 7/7).
     pub(crate) credential_vaults: Option<Arc<dyn CredentialVaults>>,
-    pub(crate) github_cli: GithubCli,
+    pub(crate) github_cli: Arc<dyn HostGithubCli>,
     /// The size calculator the Worktrees screen streams from, shared with the host, so a project-home
     /// `ListWorktrees` call reads the same calculation state (`#start-parity` 3/9).
     pub(crate) worktree_sizes: Option<Arc<dyn ProjectWorktreeSizes>>,

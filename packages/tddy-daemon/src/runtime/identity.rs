@@ -19,7 +19,7 @@ use tddy_daemon_livekit::livekit_peer_discovery::{AdvertisedSigningKey, CommonRo
 pub(super) struct Keys {
     pub(super) tddy_data_dir: PathBuf,
     pub(super) auth_config: DaemonConfig,
-    pub(super) host_registry: Arc<dyn tddy_session_lifecycle::host_registry::HostRegistry>,
+    pub(super) host_registry: Arc<dyn tddy_host_service::host_registry::HostRegistry>,
     pub(super) common_room_peers: Option<(CommonRoomTarget, Arc<CommonRoomPeerRegistry>)>,
     pub(super) room_tokens: Arc<dyn tddy_daemon_extensions::RoomTokenMinter>,
 }
@@ -183,12 +183,11 @@ impl Keys {
         // One registry of durable host sightings for the whole daemon: peer discovery writes into it
         // and the `ListKnownHosts` handler reads it back. Two instances over the same directory would
         // each hold their own write lock, so a sighting and an RPC-time read could disagree.
-        let host_registry: Arc<dyn tddy_session_lifecycle::host_registry::HostRegistry> = Arc::new(
-            tddy_session_lifecycle::host_registry::FileHostRegistry::with_fs(
-                tddy_session_lifecycle::host_registry::host_registry_dir(&tddy_data_dir),
+        let host_registry: Arc<dyn tddy_host_service::host_registry::HostRegistry> =
+            Arc::new(tddy_host_service::host_registry::FileHostRegistry::with_fs(
+                tddy_host_service::host_registry::host_registry_dir(&tddy_data_dir),
                 std::sync::Arc::new(tddy_fs::DiskFs),
-            ),
-        );
+            ));
         // The common room this daemon joins, if any, and its roster. Built before the identity because
         // the roster is also where peers' session-token keys are read from: a token a peer minted is
         // verified against the key that peer advertises here. Resolved once, so the key directory and

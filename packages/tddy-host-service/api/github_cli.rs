@@ -1,6 +1,8 @@
 //! The host's own GitHub CLI as a port: who it is logged in as, and its token. Running `gh` is the
 //! implementation's (`tddy_host_service::github_cli`).
 
+use std::sync::Arc;
+
 /// The GitHub user `gh` is logged in as, for one host.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GhUser {
@@ -41,4 +43,34 @@ pub trait HostGithubCli: Send + Sync {
     fn logged_in_user(&self, os_user: &str, hostname: &str) -> Result<GhUser, GithubCliRefusal>;
     /// The token of that login.
     fn auth_token(&self, os_user: &str, hostname: &str) -> Result<String, GithubCliRefusal>;
+    /// `gh api -i <path>` asked as `os_user`, with `If-None-Match: <etag>` when given: the status
+    /// line, headers and body as `gh` printed them, and its exit code.
+    fn api_with_headers(
+        &self,
+        os_user: &str,
+        hostname: &str,
+        path: &str,
+        if_none_match: Option<&str>,
+    ) -> Result<(String, i32), GithubCliRefusal>;
+}
+
+/// A shared `gh` is a `gh`.
+impl<T: HostGithubCli + ?Sized> HostGithubCli for Arc<T> {
+    fn logged_in_user(&self, os_user: &str, hostname: &str) -> Result<GhUser, GithubCliRefusal> {
+        (**self).logged_in_user(os_user, hostname)
+    }
+
+    fn auth_token(&self, os_user: &str, hostname: &str) -> Result<String, GithubCliRefusal> {
+        (**self).auth_token(os_user, hostname)
+    }
+
+    fn api_with_headers(
+        &self,
+        os_user: &str,
+        hostname: &str,
+        path: &str,
+        if_none_match: Option<&str>,
+    ) -> Result<(String, i32), GithubCliRefusal> {
+        (**self).api_with_headers(os_user, hostname, path, if_none_match)
+    }
 }

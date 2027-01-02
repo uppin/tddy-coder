@@ -3,6 +3,7 @@ use std::sync::Arc;
 use tddy_daemon_sandbox::api::{
     WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
+use tddy_host_service_api::api::github_cli::{GhUser, GithubCliRefusal, HostGithubCli};
 use tddy_sandbox_api::api::SandboxError;
 use tddy_stdio_contract::Framing;
 
@@ -55,6 +56,36 @@ impl WorkspaceSandboxProvisioner for NoWorkspaceSandboxProvisioner {
              builds it installs one with `DaemonSessionHost::with_workspace_sandbox_provisioner`",
             spec.session_id
         )))
+    }
+}
+
+/// The `gh` of a host that was handed none: every question is refused by name, and nothing is run.
+/// The program that builds the host installs one with `DaemonSessionHost::with_github_cli`.
+pub(super) struct NoHostGithubCli;
+
+impl NoHostGithubCli {
+    fn refusal() -> GithubCliRefusal {
+        GithubCliRefusal::Failed("this host was given no gh".to_string())
+    }
+}
+
+impl HostGithubCli for NoHostGithubCli {
+    fn logged_in_user(&self, _: &str, _: &str) -> Result<GhUser, GithubCliRefusal> {
+        Err(Self::refusal())
+    }
+
+    fn auth_token(&self, _: &str, _: &str) -> Result<String, GithubCliRefusal> {
+        Err(Self::refusal())
+    }
+
+    fn api_with_headers(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: Option<&str>,
+    ) -> Result<(String, i32), GithubCliRefusal> {
+        Err(Self::refusal())
     }
 }
 

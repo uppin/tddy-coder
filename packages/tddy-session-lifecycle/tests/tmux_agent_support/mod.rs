@@ -244,7 +244,7 @@ fn a_session_host_in(
             tddy_session_lifecycle::peer_routing::PeerRouting::new(
                 config.clone(),
                 Arc::new(
-                    tddy_host_service::multi_host::LocalOnlyEligibleDaemonSource::for_config(
+                    tddy_host_service_api::api::multi_host::LocalOnlyEligibleDaemonSource::for_config(
                         &config,
                     ),
                 ),

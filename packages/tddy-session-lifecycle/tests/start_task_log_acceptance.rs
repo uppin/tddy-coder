@@ -17,7 +17,7 @@ use std::time::Duration;
 use futures_util::{Stream, StreamExt};
 use pretty_assertions::assert_eq;
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_host_service::ssh_agent::AgentSocketResolver;
+use tddy_host_service_api::api::agent_sockets::AgentSocketResolver;
 use tddy_rpc::{Request, Status};
 use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
 use tddy_service_interface::proto::session::start_session_event::Event as StartEvent;

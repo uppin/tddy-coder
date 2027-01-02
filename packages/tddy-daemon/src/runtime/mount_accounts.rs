@@ -77,19 +77,18 @@ impl BuildContext {
         // the one `#hosts-screen 6/8` publishes and reads from the same directory — one key per
         // host, so a password the browser encrypted for a prompt is readable here too.
         let ss_host_targets: Arc<
-            dyn tddy_session_lifecycle::host_desktop_targets::HostDesktopTargetStore,
+            dyn tddy_host_service::host_desktop_targets::HostDesktopTargetStore,
         > = Arc::new(
-            tddy_session_lifecycle::host_desktop_targets::FileHostDesktopTargetStore::with_fs(
-                tddy_session_lifecycle::host_registry::host_registry_dir(tddy_data_dir),
+            tddy_host_service::host_desktop_targets::FileHostDesktopTargetStore::with_fs(
+                tddy_host_service::host_registry::host_registry_dir(tddy_data_dir),
                 std::sync::Arc::new(tddy_fs::DiskFs),
             ),
         );
-        let ss_host_keypair: Arc<dyn tddy_session_lifecycle::host_keypair::HostKeypair> = Arc::new(
-            tddy_session_lifecycle::host_keypair::FileHostKeypair::with_fs(
-                tddy_session_lifecycle::host_registry::host_registry_dir(tddy_data_dir),
+        let ss_host_keypair: Arc<dyn tddy_host_service::host_keypair::HostKeypair> =
+            Arc::new(tddy_host_service::host_keypair::FileHostKeypair::with_fs(
+                tddy_host_service::host_registry::host_registry_dir(tddy_data_dir),
                 std::sync::Arc::new(tddy_fs::DiskFs),
-            ),
-        );
+            ));
         let ss_svc = tddy_screen_sharing::ScreenSharingServiceImpl::new(
             std::sync::Arc::new(tddy_fs::DiskFs),
             ss_user_resolver,

@@ -556,6 +556,14 @@ impl BuildContext {
             },
         )
         .with_ssh_shells(std::sync::Arc::new(tddy_remote_shell::OpenSshShells))
+        // A Local gh project's identity and token come from the `gh` on the spawned child's `PATH`.
+        .with_github_cli(tddy_host_service::GithubCli::on_spawn_child_path(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                options.spawn_backend.clone(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            )),
+        ))
         .with_workspace_sandbox_provisioner(std::sync::Arc::new(workspace_sandboxes))
         // A commit identity a vault record lacks is asked of GitHub.
         .with_account_identity_probe(super::github_ports::account_identity_probe(

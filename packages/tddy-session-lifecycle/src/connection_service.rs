@@ -123,7 +123,7 @@ pub struct DaemonSessionHost {
         Option<Arc<dyn tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes>>,
     /// The host's GitHub CLI, asked as a session's OS user for a **Local gh** project's identity
     /// and token. Production looks `gh` up on the spawned child's `PATH` at each call.
-    github_cli: tddy_host_service::GithubCli,
+    github_cli: Arc<dyn tddy_host_service_api::api::github_cli::HostGithubCli>,
     /// Base of the pre-session attachment staging area; each caller's root is
     /// `{staging_base_dir}/{os_user}/`. Separate from `tddy_data_dir` so an abandoned batch is
     /// cleared by the host restart rather than living in the data dir forever. Defaults to

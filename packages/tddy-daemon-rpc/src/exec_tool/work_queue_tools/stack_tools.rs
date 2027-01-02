@@ -12,7 +12,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use tddy_changeset_format::work_queue_store::WorkQueueRecord;
 use tddy_changeset_format::work_queue_store::WorkQueueStore;
-use tddy_host_service::GithubCli;
+use tddy_host_service_api::api::github_cli::HostGithubCli;
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
@@ -69,7 +69,7 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     /// The signed-in person's vault, which the project's assigned GitHub account is read from.
     pub(super) identity: SessionAccountAccess,
     /// The `gh` a Local gh project's token is asked of.
-    pub(super) github_cli: GithubCli,
+    pub(super) github_cli: Arc<dyn HostGithubCli>,
     pub(super) github: AttachedGithub,
     /// What evaluates the queue's readiness holds again once its limits are edited; `None` on a
     /// host with nothing attached.

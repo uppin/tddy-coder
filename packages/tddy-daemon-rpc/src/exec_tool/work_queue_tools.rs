@@ -32,8 +32,6 @@ use tddy_github_api::api::pr_api::{
     PrRef, PrReview, PrReviewComment, PrSearchHit, PrSearchQuery,
 };
 use tddy_github_api::api::stacks::{GithubStack, GithubStackApi};
-#[cfg(test)]
-use tddy_host_service::GithubCli;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;

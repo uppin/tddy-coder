@@ -25,15 +25,15 @@ use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_toolcall_api::api::lsp::LspExecutorLookup;
 
 use super::agent_host_callbacks::AgentRoster;
-use super::launch_ports::{LaunchSessions, OperatorAskers};
+use super::launch_ports::LaunchSessions;
 use super::local_exec_tools::LocalExecToolsPorts;
 use super::split_ports::SplitSessions;
 use super::{DaemonSessionHost, LocalExecTools};
 use crate::config::DaemonConfig;
-use crate::multi_host::EligibleDaemonSource;
 use crate::peer_routing::PeerRouting;
 use crate::presenter_observer_task::presenter_observer_spawn::PresenterObserverDeps;
 use crate::relay_idle::RpcActivity;
+use tddy_host_service_api::api::multi_host::EligibleDaemonSource;
 
 impl DaemonSessionHost {
     /// The daemon's configuration.
@@ -139,8 +139,8 @@ impl DaemonSessionHost {
     /// The `gh` this host asks for a Local gh project's identity and token, for a handler sharing
     /// this host's state.
     #[must_use]
-    pub fn github_cli(&self) -> tddy_host_service::GithubCli {
-        self.github_cli.clone()
+    pub fn github_cli(&self) -> Arc<dyn tddy_host_service_api::api::github_cli::HostGithubCli> {
+        Arc::clone(&self.github_cli)
     }
 
     /// The git this host runs, resolved each time one is needed, for a handler sharing this host's
@@ -154,7 +154,7 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn coder_credentials(
         &self,
-    ) -> Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource> {
+    ) -> Arc<dyn tddy_host_service_api::api::coder_workspaces::CoderCredentialSource> {
         Arc::clone(&self.ports.coder_credentials)
     }
 
@@ -397,7 +397,7 @@ impl DaemonSessionHost {
             user_resolver: self.user_resolver.clone(),
             spawn_client: self.spawn_client.clone(),
             spawn_backend: self.spawn_backend.clone(),
-            askpass: self.installs.askpass.clone().map(OperatorAskers::of),
+            askpass: self.installs.askpass.clone(),
             workspace_sandboxes: Arc::clone(&self.workspace_sandboxes),
             rpc_activity: self.registries.rpc_activity.clone(),
             session_agent_inference: Arc::clone(&self.registries.session_agent_inference),

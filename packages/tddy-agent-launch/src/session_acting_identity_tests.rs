@@ -687,6 +687,18 @@ impl HostGithubCli for AGithubCli {
         self.login_on(os_user, hostname)?;
         Ok("gho_ada_from_the_hosts_gh".to_string())
     }
+
+    fn api_with_headers(
+        &self,
+        _os_user: &str,
+        _hostname: &str,
+        path: &str,
+        _if_none_match: Option<&str>,
+    ) -> Result<(String, i32), GithubCliRefusal> {
+        Err(GithubCliRefusal::Failed(format!(
+            "this double asks no gh for {path}"
+        )))
+    }
 }
 
 fn a_gh_logged_in_as_ada() -> AGithubCli {
