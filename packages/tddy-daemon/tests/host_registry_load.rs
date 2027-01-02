@@ -9,6 +9,8 @@ use std::sync::Arc;
 
 use tddy_daemon::config::DaemonConfig;
 use tddy_daemon::runtime::{self, DaemonRuntime, RuntimeOptions};
+use tddy_host_service::ssh_agent::AgentSocketResolver;
+use tddy_session_lifecycle::connection_service::service_util::InstalledAgentSockets;
 use tokio::net::TcpListener;
 
 const THE_OPERATOR: &str = "operator";
@@ -115,6 +117,28 @@ async fn a_daemon_without_a_telegram_bot_offers_no_telegram_registry() {
 
     // Then there is no Telegram registry to report
     assert!(runtime.tasks.telegram_coding_agents().is_none());
+}
+
+/// A session host names the ssh-agent lookup's port alone, so the runtime that assembles one has to
+/// install the lookup: without it every git run reaches its remote with the ambient environment.
+#[tokio::test]
+async fn a_daemon_that_hosts_sessions_installs_the_ssh_agent_lookup() {
+    // Given a daemon that hosts sessions
+    let tddy_home = a_tddy_home();
+    let config = a_daemon_config(tddy_home.path())
+        .with_a_signed_in_operator()
+        .build()
+        .await;
+
+    // When the daemon starts
+    let _runtime = start(config).await.expect("the daemon starts");
+
+    // Then a lookup answers, whatever it finds for the user
+    let answer = InstalledAgentSockets.socket_for(THE_OPERATOR);
+    assert_ne!(
+        answer,
+        Err("no ssh-agent lookup is installed in this process".to_string())
+    );
 }
 
 // ---------------------------------------------------------------------------

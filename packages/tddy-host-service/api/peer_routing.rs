@@ -1,7 +1,7 @@
 //! Which daemon serves an addressed request, and the common room a request for a peer is forwarded
 //! through — beside the [`EligibleDaemonSource`] it routes by. LiveKit-free: the room forwards
 //! through whatever transport it was built with. A value and its routing rules; carrying a call to
-//! the peer is the implementation's (`tddy_host_service::peer_forwarding`).
+//! the peer through that room is [`crate::api::peer_forwarding`]'s.
 //!
 //! Shared by the session host and the RPC families served above this crate (`tddy-daemon-rpc`),
 //! so a session RPC and an exec-tool RPC addressed at the same daemon cannot disagree about who

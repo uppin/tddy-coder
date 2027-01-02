@@ -28,8 +28,8 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_github_session_token::{
     Ed25519SigningKey, GitHubUser, SessionTokenSigner, SessionTokenVerifier, SESSION_TOKEN_TTL,
 };
-use tddy_host_service::multi_host::LocalOnlyEligibleDaemonSource;
-use tddy_host_service::peer_routing::PeerRouting;
+use tddy_host_service_api::api::multi_host::LocalOnlyEligibleDaemonSource;
+use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service_interface::proto::session::start_phase::{Boundary, Step};

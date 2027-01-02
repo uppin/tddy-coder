@@ -8,7 +8,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-extensions",
         "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-host-service",
+        "//packages/tddy-host-service/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
         "//packages/tddy-ssh-key/api:api",
@@ -16,8 +16,6 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-fs-testing",
         "//packages/tddy-livekit/api",
-        "//packages/tddy-sandbox-fixtures",
-        "//packages/tddy-testing-commons",
     ],
     # `dead_vnc_service_removed` reads `tddy-daemon/src` and `tests`, a sibling crate that is not on Bazel (its `-cargo-files` are in the root's `workspace-cargo-files`).
     test_data = ["//:workspace-cargo-files"],

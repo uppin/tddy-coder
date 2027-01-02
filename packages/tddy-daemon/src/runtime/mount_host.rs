@@ -142,6 +142,11 @@ impl BuildContext {
             tddy_session_lifecycle::connection_service::service_util::set_user_shells(
                 user_runner.clone(),
             );
+            // The ssh-agent a daemon-run git reaches its remote through, as a session host asks
+            // for it: it names the lookup's port alone, and the live lookup is injected here.
+            tddy_session_lifecycle::connection_service::service_util::set_agent_sockets(Arc::new(
+                tddy_host_service::ssh_agent::WellKnownAgentSockets::new(Arc::new(tddy_fs::DiskFs)),
+            ));
             host_service = host_readers::with_user_readers(host_service, config, &user_runner);
             if let Some(ref handles) = livekit_discovery {
                 host_service = host_service

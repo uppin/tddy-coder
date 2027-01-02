@@ -21,7 +21,7 @@ use tddy_daemon_extensions::{
 use tddy_daemon_kernel_api::api::{AgentToolSocketBinder, UserDirs};
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_sandbox_api::api::WorkspaceJails;
-use tddy_host_service::peer_routing::PeerRouting;
+use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, StartSessionRequest, StartSessionResponse,
