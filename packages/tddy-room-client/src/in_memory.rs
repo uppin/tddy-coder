@@ -101,6 +101,23 @@ pub struct DuplexPeer {
     pub to_client: mpsc::Sender<Result<Vec<u8>, tddy_rpc::Status>>,
 }
 
+impl DuplexPeer {
+    /// End the stream the way a room that went away does: nothing more is taken from the client, and
+    /// `reason` is the last thing it is told.
+    pub async fn fail(self, reason: &str) {
+        let Self {
+            from_client,
+            to_client,
+            ..
+        } = self;
+        drop(from_client);
+        to_client
+            .send(Err(tddy_rpc::Status::unavailable(reason)))
+            .await
+            .expect("the client still holds its end");
+    }
+}
+
 /// A joined in-memory room serving one duplex, whose far end the test plays.
 struct InMemoryDuplexSession {
     opened: Arc<Mutex<Vec<(String, String)>>>,

@@ -109,6 +109,10 @@ Mirrors `ssh`, because that is what git interprets:
 | `128` | The request was malformed or refused locally — a command outside the git pack whitelist, a missing host, an ssh option with no analogue here |
 | `255` | Transport, credential or authentication failure — the remote was never reached. Also what an unusable command line exits with, rather than clap's `2`, which git reads as nothing in particular |
 
+The daemon ends the stream right after the exit status, which can be before git's last stdin bytes are
+sent. The relay then sends nothing more and reads the stream to its end, so the status, or the reason
+the stream failed, is what it reports.
+
 ## What it will not do
 
 Only `git-upload-pack` and `git-receive-pack` are servable, and the whitelist is enforced **on the

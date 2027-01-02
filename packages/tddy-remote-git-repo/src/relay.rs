@@ -114,29 +114,29 @@ pub async fn relay_over_duplex(
         mut inbound,
     } = duplex;
 
-    send_frame(
+    let mut sending = send_frame(
         &outbound,
         GitClientFrame {
             open: Some(open),
             ..Default::default()
         },
     )
-    .await?;
+    .await;
 
     let mut stdin_chunks = spawn_stdin_reader(stdin);
-    let mut stdin_open = true;
 
     loop {
         tokio::select! {
-            chunk = stdin_chunks.recv(), if stdin_open => match chunk {
+            chunk = stdin_chunks.recv(), if sending => match chunk {
                 Some(bytes) => {
-                    send_frame(&outbound, GitClientFrame { stdin: bytes, ..Default::default() }).await?;
+                    sending =
+                        send_frame(&outbound, GitClientFrame { stdin: bytes, ..Default::default() }).await;
                 }
                 None => {
                     // The stream itself stays open — the daemon is still streaming the pack down it.
                     // Only the child's stdin is closed, which is what git waits for to finish.
-                    stdin_open = false;
-                    send_frame(&outbound, GitClientFrame { stdin_eof: true, ..Default::default() }).await?;
+                    sending = false;
+                    send_frame(&outbound, GitClientFrame { stdin_eof: true, ..Default::default() }).await;
                 }
             },
             // `Receiver::recv` is cancel-safe, so re-arming the deadline on every loop iteration
@@ -172,14 +172,13 @@ pub async fn relay_over_duplex(
     }
 }
 
-async fn send_frame(
-    outbound: &tokio::sync::mpsc::Sender<Vec<u8>>,
-    frame: GitClientFrame,
-) -> Result<(), RelayError> {
-    outbound
-        .send(frame.encode_to_vec())
-        .await
-        .map_err(|e| RelayError::Send(e.to_string()))
+/// Send one frame, and say whether the stream still takes any.
+///
+/// A stream that takes no more has ended, and that is not a failure by itself: git closes its stdin
+/// once it has the whole pack, which is also when the daemon reports the exit status and ends the
+/// stream. How it ended is the last thing in `inbound`, so the relay goes on reading there.
+async fn send_frame(outbound: &tokio::sync::mpsc::Sender<Vec<u8>>, frame: GitClientFrame) -> bool {
+    outbound.send(frame.encode_to_vec()).await.is_ok()
 }
 
 /// Relay one of the daemon's output streams onto ours. A write failure here is the local end
@@ -241,8 +240,6 @@ pub enum RelayError {
     ServerWentSilent { identity: String, after: Duration },
     /// The git stream could not be opened.
     Stream(String),
-    /// A frame could not be put on the wire.
-    Send(String),
     /// A frame arrived that is not a `GitServerFrame`.
     Decode(String),
     /// The remote's output could not be written locally — a closed pipe, a full disk.
@@ -287,7 +284,6 @@ impl std::fmt::Display for RelayError {
                 after.as_secs()
             ),
             RelayError::Stream(reason) => write!(f, "{reason}"),
-            RelayError::Send(reason) => write!(f, "could not send to the daemon: {reason}"),
             RelayError::Decode(reason) => {
                 write!(
                     f,
