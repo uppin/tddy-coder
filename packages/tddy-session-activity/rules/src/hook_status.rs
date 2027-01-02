@@ -29,6 +29,10 @@ pub enum SessionActivityStatus {
     Done,
     /// `SessionEnd` — session terminated.
     Ended,
+    /// `StopFailure` whose error is a usage limit (`#queue-truth` 8/12) — the turn ended because the
+    /// account hit its limit, not because the agent finished. Reported by `tddy-tools session-hook`
+    /// only once [`crate::usage_limit::classify_stop`] says so.
+    UsageLimited,
 }
 
 impl SessionActivityStatus {
@@ -44,6 +48,7 @@ impl SessionActivityStatus {
             SessionActivityStatus::WaitingForInput => "WaitingForInput",
             SessionActivityStatus::Done => "Done",
             SessionActivityStatus::Ended => "Ended",
+            SessionActivityStatus::UsageLimited => "UsageLimited",
         }
     }
 
@@ -59,6 +64,7 @@ impl SessionActivityStatus {
             "WaitingForInput" => Some(SessionActivityStatus::WaitingForInput),
             "Done" => Some(SessionActivityStatus::Done),
             "Ended" => Some(SessionActivityStatus::Ended),
+            "UsageLimited" => Some(SessionActivityStatus::UsageLimited),
             _ => None,
         }
     }
@@ -410,6 +416,7 @@ mod tests {
     #[case::waiting_for_input(SessionActivityStatus::WaitingForInput, "WaitingForInput")]
     #[case::done(SessionActivityStatus::Done, "Done")]
     #[case::ended(SessionActivityStatus::Ended, "Ended")]
+    #[case::usage_limited(SessionActivityStatus::UsageLimited, "UsageLimited")]
     fn wire_strings_are_stable(#[case] status: SessionActivityStatus, #[case] expected: &str) {
         // When / Then
         assert_eq!(status.as_wire(), expected);

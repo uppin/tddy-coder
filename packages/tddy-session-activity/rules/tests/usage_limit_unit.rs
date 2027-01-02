@@ -1,7 +1,9 @@
 //! Whether a failed turn stopped on a usage limit (`#queue-truth` 8/12).
 //!
-//! FIXME(usage-limit): the payloads below follow Claude Code's documented `StopFailure` fields; green
-//! replaces them with a payload recorded from the installed CLI before implementing the rule.
+//! FIXME(usage-limit): a real usage-limited payload could not be recorded on the build host (it needs
+//! an account at its limit). The field names (`error`, `error_details`, `error_message`,
+//! `last_assistant_message`) and the limit phrases are the ones in the installed CLI (2.1.352); replace
+//! these fixtures with a recorded payload the first time one is captured.
 
 use std::collections::HashMap;
 
@@ -57,5 +59,47 @@ fn an_ordinary_stop_is_not_a_failure() {
     assert_eq!(
         classify_stop(&an_event(r#"{"hook_event_name":"Stop","session_id":"s1"}"#)),
         None
+    );
+}
+
+#[test]
+fn the_limit_is_read_from_the_agents_last_words_when_no_details_come() {
+    let stop = an_event(
+        r#"{"hook_event_name":"StopFailure","session_id":"s1","error":"rate_limit","last_assistant_message":"You've hit your limit · resets 3pm (Europe/Vilnius)"}"#,
+    );
+
+    assert_eq!(
+        classify_stop(&stop),
+        Some(StopFailureKind::UsageLimited {
+            resets_at: Some("3pm (Europe/Vilnius)".to_string())
+        })
+    );
+}
+
+#[test]
+fn the_server_throttling_requests_is_not_the_accounts_usage_limit() {
+    let stop = an_event(
+        r#"{"hook_event_name":"StopFailure","session_id":"s1","error":"rate_limit","error_details":"Server is temporarily limiting requests (not your usage limit)"}"#,
+    );
+
+    assert_eq!(
+        classify_stop(&stop),
+        Some(StopFailureKind::Other {
+            reason: "Server is temporarily limiting requests (not your usage limit)".to_string()
+        })
+    );
+}
+
+#[test]
+fn a_usage_limit_phrase_under_another_error_is_not_a_usage_limit() {
+    let stop = an_event(
+        r#"{"hook_event_name":"StopFailure","session_id":"s1","error":"server_error","error_details":"usage limit"}"#,
+    );
+
+    assert_eq!(
+        classify_stop(&stop),
+        Some(StopFailureKind::Other {
+            reason: "usage limit".to_string()
+        })
     );
 }

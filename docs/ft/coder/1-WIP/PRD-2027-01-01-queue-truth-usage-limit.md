@@ -44,7 +44,7 @@ One pull request, `feature/queue-truth/usage-limit` — see the changeset
 
 ## Acceptance Criteria
 
-- [ ] A usage-limited Claude Code stop shows on the item within one hook report and wakes the owner.
+- [x] A usage-limited Claude Code stop shows on the item within one hook report and wakes the owner.
 
 ## Decisions
 

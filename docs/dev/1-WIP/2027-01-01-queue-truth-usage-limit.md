@@ -66,12 +66,18 @@ accurate; a file added later is added here.
 
 | Path | Change | Overlapping flat-deps rows |
 |---|---|---|
-| `packages/tddy-session-activity/rules/src/usage_limit.rs` | new — classify a stop as usage-limited | none (rules crate) |
+| `packages/tddy-session-activity/rules/src/usage_limit.rs` | new — classify a stop as usage-limited; read its reset time and instant | none (rules crate) |
+| `packages/tddy-session-activity/rules/src/hook_status.rs` | edit — status `UsageLimited` | none |
 | `packages/tddy-agent-backend/hooks/src/claude_hooks.rs` | edit — install `StopFailure` | none (flat-deps confirmed 2027-01-01; P90 nearby, low rebase risk) |
-| `packages/tddy-session-activity/rules/src/{lib.rs, hook status vocabulary}` | edit | none |
-| `packages/tddy-tools/src/session_hook/{transport.rs, mod}` | edit — carry the stop reason | P373/P380 (row 2) |
-| `packages/tddy-work-queue/src/state_sync/lifecycle.rs` | edit — map `UsageLimited` (n1's file) | none |
-| `packages/tddy-work-queue/tests/state_sync_acceptance.rs` | edit — new case (n1's file) | none |
+| `packages/tddy-session-activity/api/hook_request.rs` | edit — `StopFailure` → `UsageLimited` (the mapping `tddy-tools session-hook` and the target follower share; not `tddy-tools/src/session_hook/`, so row 2 (P373/P380) is not touched) | none |
+| `packages/tddy-session-activity/src/{session_notifications.rs, service/hook_reports.rs}` | edit — the status's notification carries the reset time | P303 item 5 names `session_notifications.rs` (re-exports only); this edit adds a constructor and a match arm |
+| `packages/tddy-session-lifecycle/src/queue_state_sync/lifecycle_of.rs` | edit — read the status as a lifecycle | P303 is the lifecycle → `tddy-session-activity` edge; this file takes none (it uses the `-rules` crate, a dependency since before) |
+| `packages/tddy-session-agents/src/{session_agent_status.rs, session_agent_inference.rs}` | edit — exhaustive matches | none |
+| `packages/tddy-work-queue/rules/src/item_signals.rs` | edit — `SessionLifecycle::UsageLimited`, `lifecycle_signals`, `usage_limit.resets_at` | none |
+| `packages/tddy-work-queue/src/state_sync/{lifecycle.rs, routed_lifecycle.rs}` | edit — write `lifecycle_signals` | none |
+| `packages/tddy-work-queue/tests/state_sync_acceptance.rs` | edit — new cases (n1's file) | none |
+| `packages/tddy-tools/tests/session_hook_usage_limit_acceptance.rs` | new — the hook reports `UsageLimited` | none |
+| `docs/dev/todo/2027-01-02-usage-limit-detection-for-codex-cursor-muse-and-target-zones.md` | new — the TODO the Boundaries name | none |
 
 ## Responsibility
 
@@ -151,6 +157,11 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - **The `StopFailure` fixtures are marked FIXME.** They follow the documented fields (`error`, `error_message`). Green's first step records a real payload from the installed CLI (2.1.352) and replaces them before implementing the rule. No fallback: an unrecognised `StopFailure` is `Other`, never a guessed usage limit.
 - **`state_sync_acceptance.rs` (state-sync's file) gains one case** rather than a new suite, because the case is the lifecycle mapping that file pins.
 - **Detection source: the `StopFailure` hook** (operator asked to decide in pass 2, 2027-01-01). Evidence: the identifier is in the installed Claude Code 2.1.352 binary; tddy installs 9 Claude hook events today (`CLAUDE_HOOK_EVENTS`) and not this one. Alternatives: scan the transcript tail for the limit message (text-matching a UI string; breaks on rewording), scan the agent's final message at `Stop` (same), or poll an account usage endpoint (needs credentials tddy does not hold). No fallback between sources (AGENTS.md: no fallbacks without consent): a session whose agent has no `StopFailure` (Cursor, Codex, Muse) gets no usage-limit signal — TODO per agent. Green captures the payload's exact shape from the CLI's hook schema into the fixture before writing the classifier.
+- **The reset instant is a structured signal, `usage_limit.resets_at` (orchestrator, 2027-01-02).** The queue view and readiness read the item, not notification text, so `lifecycle_signals` writes the instant (epoch ms, decimal text, `info`) beside `session.lifecycle` and clears it under every other lifecycle. It is worked out from the agent's own time (`15:00`, `3pm`) as the next such time after the record's timestamp on the session host's clock; a time with a parenthesised zone, no time, or an unreadable clock records **no** instant — never a guess. Alternatives: a field on `SessionNotification` (66 struct literals in 54 files, unverifiable without a local build), parsing the operator text in the queue (the queue may be on another host). Consequences: a target session's time is read on the daemon's clock (TODO per target zone); nothing clears the signal at the reset itself — the session stays stopped until its next turn.
+- **The idle crossing of a usage-limited status is not a lifecycle** (`lifecycle_of`): `BecameIdle` would record the session idle over the limit. Any later `Running` clears both signals.
+- **`Other` `StopFailure`s report nothing**, as before the hook was installed: no guessed status for an API error that is not a limit.
+- **Fixtures are not recorded payloads.** A usage-limited turn cannot be provoked on the build host. The classifier reads the field names and limit phrases found in the installed CLI (2.1.352: `error_details`, `last_assistant_message`, *You've hit your (usage) limit*, *(not your usage limit)* for server throttling); the fixtures stay marked FIXME until one is recorded.
+- **`activity.proto`'s status-list comment is left as it is** (it names six statuses; the wire string is free text on the request): editing it regenerates two TypeScript packages, and the generator's tools could not be installed on the build host. The vocabulary is documented in `session-notifications.md`.
 - Claude Code first; other agents TODO.
 - Risk: row 2 (P373/P380, `tddy-tools/src/session_hook`) — a `needs` gate.
 - Risk (low): flat-deps P90 (`tddy-core` → `tddy-agent-backend`) lies outside the current cut order and edits `tddy-core`'s imports of the backend, not `hooks/src/claude_hooks.rs`; at most a rebase. Flat-deps confirmed (2027-01-01) that no row names the hooks crate or the session-activity rules crate as its source, so no new gate.

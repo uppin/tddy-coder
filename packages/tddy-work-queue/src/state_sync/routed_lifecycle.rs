@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_work_queue_rules::item_signals::{
-    lifecycle_signal, SessionLifecycle, SESSION_LIFECYCLE_SOURCE,
+    lifecycle_signals, SessionLifecycle, SESSION_LIFECYCLE_SOURCE,
 };
 
 use super::route::RoutedStateSync;
@@ -38,13 +38,9 @@ impl SessionLifecycleRecorder for RoutedLifecycleSync {
             );
             return Ok(());
         };
-        let write = lifecycle_signal(lifecycle);
+        let writes = lifecycle_signals(lifecycle);
         self.door
-            .apply(
-                &item,
-                std::slice::from_ref(&write),
-                SESSION_LIFECYCLE_SOURCE,
-            )
+            .apply(&item, &writes, SESSION_LIFECYCLE_SOURCE)
             .await
             .map(|_| ())
     }

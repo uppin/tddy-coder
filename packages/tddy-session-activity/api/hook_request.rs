@@ -15,6 +15,9 @@ use tddy_session_activity_rules::hook_status::{
     activity_status_from_hook_with_tool, hook_event_asks_a_question, hook_event_fields,
     parse_hook_event, SessionActivityStatus, ASK_USER_QUESTION_TOOL, REQUEST_USER_INPUT_TOOL,
 };
+use tddy_session_activity_rules::usage_limit::{
+    classify_failure, StopFailureKind, STOP_FAILURE_EVENT,
+};
 
 /// The `NOT_FOUND` message a hook report carries when its session's `.session.yaml` is not on
 /// disk yet: the start writes it after the launch, and the session's followers start inside the
@@ -42,11 +45,22 @@ pub fn session_status_request(
         .map(|ev| ev.hook_event_name.as_str())
         .filter(|s| !s.is_empty())
         .unwrap_or(event);
-    let status = activity_status_from_hook_with_tool(
-        hook_event_name,
-        notification_type.as_deref(),
-        tool_name.as_deref(),
-    )?;
+    let hook_fields = hook_event_fields(stdin_json);
+    // A `StopFailure` is a status only when its error is a usage limit (`#queue-truth` 8/12): any
+    // other API error reports nothing, as every hook event with no status does. The daemon reads the
+    // reset time off the `hook_fields` this report carries.
+    let status = if hook_event_name == STOP_FAILURE_EVENT {
+        match classify_failure(hook_event_name, &hook_fields)? {
+            StopFailureKind::UsageLimited { .. } => SessionActivityStatus::UsageLimited,
+            StopFailureKind::Other { .. } => return None,
+        }
+    } else {
+        activity_status_from_hook_with_tool(
+            hook_event_name,
+            notification_type.as_deref(),
+            tool_name.as_deref(),
+        )?
+    };
 
     // Which conversation reports, and every top-level string field of the event: the daemon matches
     // the session's agent spec's `conversation.rotation` against them.
@@ -54,7 +68,6 @@ pub fn session_status_request(
         .as_ref()
         .and_then(|ev| ev.session_id.clone())
         .unwrap_or_default();
-    let hook_fields = hook_event_fields(stdin_json);
 
     // A permission or a question carries what is asked — the event, the tool and that tool's input —
     // and none of the agent's own words: the `Notification` hook that follows the same prompt says

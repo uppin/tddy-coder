@@ -87,7 +87,7 @@ pub(crate) fn daemon_socket_arg(p: &HookCommandParams<'_>) -> String {
 }
 
 /// The `(event, matcher)` pairs [`build_claude_hooks_settings`] installs.
-const CLAUDE_HOOK_EVENTS: [(&str, &str); 9] = [
+const CLAUDE_HOOK_EVENTS: [(&str, &str); 10] = [
     ("SessionStart", ""),
     ("UserPromptSubmit", ""),
     ("PostToolUse", ""),
@@ -96,6 +96,9 @@ const CLAUDE_HOOK_EVENTS: [(&str, &str); 9] = [
     ("PreToolUse", ""),
     ("PreToolUse", "AskUserQuestion"),
     ("Stop", ""),
+    // A turn that ended on an API error — what says a session stopped on a usage limit
+    // (`#queue-truth` 8/12). Claude Code fires it *instead of* `Stop`.
+    ("StopFailure", ""),
     ("SessionEnd", ""),
 ];
 
@@ -312,9 +315,9 @@ mod tests {
         assert_eq!(value.get("env"), None);
     }
 
-    /// The generated settings must contain all eight hook event keys.
+    /// The generated settings must contain all nine hook event keys.
     #[test]
-    fn build_claude_hooks_settings_emits_all_eight_events() {
+    fn build_claude_hooks_settings_emits_all_nine_events() {
         // When
         let value = build_claude_hooks_settings(&test_params());
         let hooks = value
@@ -336,6 +339,7 @@ mod tests {
                 "SessionEnd",
                 "SessionStart",
                 "Stop",
+                "StopFailure",
                 "UserPromptSubmit",
             ]
         );
@@ -390,6 +394,7 @@ mod tests {
                 ("SessionEnd".to_string(), one("")),
                 ("SessionStart".to_string(), one("")),
                 ("Stop".to_string(), one("")),
+                ("StopFailure".to_string(), one("")),
                 ("UserPromptSubmit".to_string(), one("")),
             ])
         );

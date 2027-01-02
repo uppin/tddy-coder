@@ -13,6 +13,7 @@ use crate::service::ActivityServiceImpl;
 use crate::session_notifications::{
     notification_for_activity_status, notification_for_agent_tool_call,
     notification_for_idle_transition, notification_for_pending_question,
+    notification_for_usage_limit,
 };
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
@@ -34,6 +35,7 @@ use tddy_service_interface::proto::activity::{
     ReportSessionStatusResponse,
 };
 use tddy_session_activity_rules::hook_status::SessionActivityStatus;
+use tddy_session_activity_rules::usage_limit::{classify_failure, StopFailureKind};
 use tddy_session_worktree_head::read_head_commit_on;
 
 /// The provenance label a hook row carries for a session that recorded no type of its
@@ -61,15 +63,23 @@ impl PendingChange {
         product: &str,
         now: u64,
     ) -> Option<SessionNotification> {
-        let status = || {
-            notification_for_activity_status(
+        let status = || match usage_limit_reset(req) {
+            Some(resets_at) => Some(notification_for_usage_limit(
+                &req.session_id,
+                &req.os_user,
+                label,
+                product,
+                resets_at.as_deref(),
+                now,
+            )),
+            None => notification_for_activity_status(
                 &req.session_id,
                 &req.os_user,
                 label,
                 product,
                 &req.status,
                 now,
-            )
+            ),
         };
         match self {
             Self::Recorded(question) => Some(notification_for_pending_question(
@@ -93,6 +103,19 @@ impl PendingChange {
             Self::Recorded(question) => question.request_id,
             Self::Kept(_) | Self::Plain => String::new(),
         }
+    }
+}
+
+/// For a `UsageLimited` report, the reset time its `StopFailure` event gave (`Some(None)` when it
+/// gave none); `None` for every other report (`#queue-truth` 8/12). The hook reports the status and
+/// carries the event's fields; the daemon reads the time off them, as it reads a rotation's.
+fn usage_limit_reset(req: &ReportSessionStatusRequest) -> Option<Option<String>> {
+    if req.status != SessionActivityStatus::UsageLimited.as_wire() {
+        return None;
+    }
+    match classify_failure(&req.hook_event_name, &req.hook_fields) {
+        Some(StopFailureKind::UsageLimited { resets_at }) => Some(resets_at),
+        _ => Some(None),
     }
 }
 

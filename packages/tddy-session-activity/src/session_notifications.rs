@@ -253,6 +253,10 @@ pub fn notification_for_activity_status(
             SessionNotificationKind::Activity,
             format!("Session {label}: agent is running a tool"),
         ),
+        SessionActivityStatus::UsageLimited => (
+            SessionNotificationKind::AttentionRequired,
+            format!("⛔ Session {label}: {product} stopped by a usage limit."),
+        ),
         SessionActivityStatus::Ended => return None,
     };
 
@@ -273,6 +277,31 @@ pub fn notification_for_activity_status(
         captured: None,
         passphrase: None,
     })
+}
+
+/// The `UsageLimited` status notification of a session (`#queue-truth` 8/12), carrying the reset
+/// time the agent gave as *— resets HH:MM* in its text: the work queue reads it back with
+/// [`tddy_session_activity_rules::usage_limit::resets_at_in`], so the time needs no field of its
+/// own on every notification.
+pub fn notification_for_usage_limit(
+    session_id: &str,
+    os_user: &str,
+    label: &str,
+    product: &str,
+    resets_at: Option<&str>,
+    at_unix_ms: u64,
+) -> SessionNotification {
+    let wire = SessionActivityStatus::UsageLimited.as_wire();
+    let stopped =
+        notification_for_activity_status(session_id, os_user, label, product, wire, at_unix_ms)
+            .expect("a usage limit is a status that notifies");
+    match resets_at {
+        Some(time) => SessionNotification {
+            text: format!("⛔ Session {label}: {product} stopped by a usage limit — resets {time}"),
+            ..stopped
+        },
+        None => stopped,
+    }
 }
 
 /// The notification for a session's agent crossing the active/idle line: machine signal for

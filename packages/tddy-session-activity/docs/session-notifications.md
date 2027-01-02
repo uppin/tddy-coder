@@ -86,7 +86,7 @@ consult it: this runs on every reported hook, twice per agent tool call.
 
 | Source | Input | Kind |
 |---|---|---|
-| `ActivityStatus` | `WaitingForInput`, `Done` | `AttentionRequired` |
+| `ActivityStatus` | `WaitingForInput`, `Done`, `UsageLimited` | `AttentionRequired` |
 | `ActivityStatus` | `Started`, `Running`, `ExecutingTool` | `Activity` |
 | `ActivityStatus` | `Ended`, unknown, empty | *no notification* |
 | `AgentToolCall` | any `ReportAgentActivity` tool call | `Activity` |
@@ -372,6 +372,28 @@ Propagated { onto }, Refused { action, reason }, ScheduleFired { action }}` and
   A session's daemon that cannot reach the daemon holding its queue for two minutes publishes one
   `ATTENTION_REQUIRED` `WorkQueue` record on each local session it holds waiting state for (`RouteNoticePublisher`), and one `ACTIVITY` record when the
   host answers (`#queue-truth` 4/12).
+- **A usage-limited stop** (`#queue-truth` 8/12). Claude Code reports a turn that ended on an API error
+  as a `StopFailure` hook event, installed beside the other Claude hooks (`CLAUDE_HOOK_EVENTS`).
+  `tddy_session_activity_rules::usage_limit::classify_failure` says whether its `error` is a usage limit —
+  `rate_limit` whose text (`error_details`, else `error_message`, else `last_assistant_message`) says
+  *usage limit* or *hit your limit*, and is not the server throttling requests (*not your usage limit*) —
+  and reads the reset time after `resets`. The shared hook mapping (`hook_request::session_status_request`,
+  used by `tddy-tools session-hook` and a target's hook-log follower alike) reports it as the status
+  `UsageLimited`; any other `StopFailure` reports nothing. The `ReportSessionStatus` handler raises an
+  `ATTENTION_REQUIRED` `ActivityStatus` notification (`notification_for_usage_limit`) whose text ends
+  *— resets HH:MM* when the event gave the time, and `lifecycle_of` reads that status as
+  `SessionLifecycle::UsageLimited { resets_at }`, which the queue records on the item as *stopped by a
+  usage limit — resets HH:MM* (`danger`). The idle crossing the same status makes is not read as a
+  lifecycle, so it cannot record the session idle over the limit; the next `Running` does.
+  The reset time is also a structured value: `lifecycle_of` reads the agent's `HH:MM` / `3pm` as the
+  next such time on the session host's clock after the record's `at_unix_ms`
+  (`usage_limit::resets_at_unix_ms`), and the recorders write it under `usage_limit.resets_at` as epoch
+  milliseconds (`lifecycle_signals`) — cleared by every other lifecycle, absent when the agent gave no
+  time or one with a zone in parentheses (no zone database, so none is guessed). A target session's time
+  is read on the daemon's clock, not the target's. Nothing clears the signal at the reset itself: the
+  session stays stopped until its next turn, and a reader compares the instant with now. An agent with
+  no `StopFailure` (Cursor, Codex, Muse) gets no usage-limit signal (`TODO` per agent); a session watch
+  has no kind for the status — the queue's own `work_queue` record is what wakes the owner.
 
 ## Messages between sessions (`session_messages`)
 
