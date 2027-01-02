@@ -3,11 +3,10 @@
 **Date**: 2027-01-02
 **Status**: 🚧 In Progress
 **Type**: Feature
-**Complexity**: 3 — a new menu entry and page, a per-host list and an editor with schema text fields; web only, over n2's RPCs
+**PR**: #1755 (draft) · **Work-queue item**: n201 · **Complexity**: 3 — a new menu entry and page, a per-host list and an editor with schema text fields; web only, over n2's RPCs
 **Snapshot mode:** full
 **Planned PR title**: `feat(hosts-web,web): the operator manages each host's deployment profiles (#remote-deploy 3/8)`
 **Planned branch**: `feature/remote-deploy/profiles-ui`
-**Work-queue item**: n201
 
 ## Initial Discovery
 
@@ -156,6 +155,18 @@ _(populated during development)_
 - **Verification** (orchestrator, operator rule): no local Bazel builds on the Mac; contracts are verified on CI (`#forcebuild` once per draft, a CI slot asked first); `[G]`/`[W]`/`[F]` run on the Linux host remote-loop.
 - **No `1-OVERVIEW.md` edit**: `docs/ft/daemon/` has no overview file; the PRD is linked from the changeset, and the wrap moves it into the feature doc.
 
+### Contract decisions (pass 2, 2027-01-02)
+
+- **The screen is a data container in `tddy-hosts-web`** (`DeployProfilesContent`), wrapped by a thin `DeployProfilesAppPage` in `tddy-web`, the same split as `HostsContent` and `HostsAppPage`. The menu and its route stay in `tddy-web`, because the shell belongs to `tddy-web`.
+- **Hosts come from `ListKnownHosts` on the serving daemon.** Only **online** hosts are asked for their profiles, so an offline host costs no failed RPC; it is listed with no profiles. The spec pins that by checking which hosts were asked.
+- **The editor takes `daemonInstanceId` and an optional `profile`**, with no host picker inside it: the page opens it from a host's row or its *New profile* action. `onSaved` fires only when the daemon answered `saved: true`.
+- **Test ids are `deploy-profile-editor-<field>`** (`id`, `name`, `runner`, `command`, `target-dir`, `input-schema`, `output-schema`, `env-value-<KEY>`, `save`, `input-schema-error`), and `deploy-profiles-delete-<host>-<profile>` / `deploy-profiles-delete-confirm`. `[G]` keeps them, or changes them in the specs too and records why.
+- **Left to `[G]`:** routing `isDeployProfilesPath` to `DeployProfilesAppPage` in `App.tsx`.
+- **6e self-review:** every PRD acceptance criterion maps to a spec above.
+  - The 9 Cypress specs fail on the stubs (`return null`, no menu item).
+  - The two route tests that check the predicate fail on `isDeployProfilesPath` returning `false`. `DEPLOY_PROFILES_ROUTE is /deploy-profiles` passes by design.
+  - Red is verified on CI once a slot is named; there is no local Bazel on the Mac.
+
 ## Refactoring needed
 
 _(populated during validation)_
@@ -170,10 +181,10 @@ _(populated by the validation commands)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
+- [x] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

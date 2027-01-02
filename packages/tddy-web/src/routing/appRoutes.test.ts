@@ -10,6 +10,8 @@ import {
   ACCOUNTS_ROUTE,
   isAccountsPath,
   HOSTS_ROUTE,
+  DEPLOY_PROFILES_ROUTE,
+  isDeployProfilesPath,
   isHostsPath,
   LIVEKIT_ROUTE,
   isLiveKitPath,
@@ -551,5 +553,19 @@ describe("sessions project settings route (#orchestrators 11/11)", () => {
 
     // Then
     expect([composerPath, withoutProject, setupPath]).toEqual([null, null, null]);
+  });
+});
+
+describe("appRoutes — Deployment profiles route helpers (#remote-deploy 3/8)", () => {
+  it("DEPLOY_PROFILES_ROUTE is /deploy-profiles", () => {
+    expect(DEPLOY_PROFILES_ROUTE).toBe("/deploy-profiles");
+  });
+
+  it("recognises /deploy-profiles as the deployment profiles path", () => {
+    expect(isDeployProfilesPath(DEPLOY_PROFILES_ROUTE)).toBe(true);
+  });
+
+  it("does not match /hosts as the deployment profiles path", () => {
+    expect(isDeployProfilesPath(HOSTS_ROUTE)).toBe(false);
   });
 });
