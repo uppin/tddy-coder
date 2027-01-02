@@ -404,6 +404,7 @@ mod svc_metrics_wiring;
 mod svc_pr_watch_wiring;
 mod svc_project_notification_log_wiring;
 mod svc_queue_pr_wiring;
+pub use svc_queue_pr_wiring::queue_pr_snapshots_over;
 mod svc_reachable_sessions;
 mod svc_semantic_index_wiring;
 pub(crate) mod svc_session_files_wiring;

@@ -297,8 +297,8 @@ pub trait PrSnapshots: Send + Sync {
     ) -> Result<tddy_work_queue_rules::pr_changes::PrSnapshot, String>;
 }
 
-/// What an assignment edit tells the queue's PR sync: the pull requests the queue's items now
-/// carry. The sync starts the ones it did not have, re-points the ones that moved and stops the
+/// What an assignment edit tells the queue's PR sync: the queue as edited, whose items now carry
+/// their pull requests. The sync starts the ones it did not have, re-points the ones that moved and stops the
 /// rest, clearing their `pr.*` signals. Best effort — the queue is the source of truth, so a
 /// failure here changes no answer.
 #[async_trait]
@@ -306,7 +306,7 @@ pub trait QueuePrAssignments: Send + Sync {
     async fn reconcile(
         &self,
         queue_owner_session_id: &str,
-        assigned: &[tddy_work_queue_rules::pr_changes::AssignedItemPr],
+        queue: &tddy_changeset_format::changeset::WorkQueue,
     );
 }
 

@@ -215,6 +215,14 @@ impl RpcHandlers {
         tokio::spawn(async move { work_queue.reattach_armed_schedules().await })
     }
 
+    /// Start the PR sync of every work queue that already has PRs assigned (`#queue-truth` 7/12),
+    /// so an assignment survives a daemon restart. Runs once, at startup, after
+    /// [`Self::attach_queue_pr_syncs`].
+    pub fn start_queue_pr_syncs(&self) -> tokio::task::JoinHandle<usize> {
+        let work_queue = Arc::clone(&self.work_queue);
+        tokio::spawn(async move { work_queue.reattach_queue_pr_syncs().await })
+    }
+
     /// Re-attach the stack followers of every work queue that still has a group stack registered
     /// (`#pr-groups` 4/5), so a registration survives a daemon restart. Runs once, at startup.
     pub fn start_stack_followers(&self) -> tokio::task::JoinHandle<usize> {

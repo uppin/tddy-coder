@@ -92,6 +92,11 @@ pub(crate) fn slug_of(repo: &str) -> Result<RepoSlug, String> {
     }
 }
 
+/// The queue's [`PrSnapshots`] over `inbox` — the host's own, or a suite's stand-in.
+pub fn queue_pr_snapshots_over(inbox: Arc<dyn GithubInboxReads>) -> Arc<dyn PrSnapshots> {
+    Arc::new(InboxQueuePrSnapshots { inbox })
+}
+
 impl DaemonSessionHost {
     /// The GitHub inbox the host reads pull requests through, or `None` on a host with none —
     /// what the queue's PR sync subscribes to.
@@ -104,8 +109,7 @@ impl DaemonSessionHost {
 
     /// The queue's [`PrSnapshots`] over the host's inbox, or `None` on a host with none.
     pub fn queue_pr_snapshots(&self) -> Option<Arc<dyn PrSnapshots>> {
-        self.github_inbox()
-            .map(|inbox| Arc::new(InboxQueuePrSnapshots { inbox }) as Arc<dyn PrSnapshots>)
+        self.github_inbox().map(queue_pr_snapshots_over)
     }
 }
 

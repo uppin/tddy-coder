@@ -11,7 +11,7 @@ use tddy_changeset_api::api::session_work_queue::{SessionWorkQueueError, Session
 use tddy_work_queue_rules::pr_changes::{cleared_pr_signals, pr_signals, PrState};
 
 use async_trait::async_trait;
-use tddy_work_queue_rules::pr_changes::AssignedItemPr;
+use tddy_work_queue_rules::pr_changes::{assigned_prs, AssignedItemPr};
 
 use crate::api::state_sync::{
     PrSnapshots, QueuePrAssignments, QueueStateSync, SessionItemRef, StateSyncError,
@@ -100,6 +100,18 @@ impl QueuePrSync {
             .lock()
             .unwrap()
             .retain(|key, _| assigned.contains_key(key));
+    }
+
+    /// The repositories `queue`'s items carry PRs on — what an edit adds to the queue's inbox
+    /// subscriptions before the PRs are first read.
+    pub fn repositories_in(queue: &WorkQueue) -> Vec<String> {
+        let mut repositories: Vec<String> = assigned_prs(queue)
+            .into_iter()
+            .map(|assigned| assigned.repo)
+            .collect();
+        repositories.sort();
+        repositories.dedup();
+        repositories
     }
 
     /// The assigned PRs of `repo` with the head each was last read at (empty before its first
@@ -199,8 +211,8 @@ impl QueuePrSync {
 
 #[async_trait]
 impl QueuePrAssignments for QueuePrSync {
-    async fn reconcile(&self, queue_owner_session_id: &str, assigned: &[AssignedItemPr]) {
-        QueuePrSync::reconcile(self, queue_owner_session_id, assigned).await;
+    async fn reconcile(&self, queue_owner_session_id: &str, queue: &WorkQueue) {
+        QueuePrSync::reconcile(self, queue_owner_session_id, &assigned_prs(queue)).await;
     }
 }
 

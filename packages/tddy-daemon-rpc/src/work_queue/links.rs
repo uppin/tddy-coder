@@ -187,9 +187,42 @@ impl WorkQueueRpcHandler {
         };
         let queue: WorkQueue = serde_json::from_str(&response.get_ref().work_queue_json)
             .map_err(|e| Status::internal(format!("the edited queue cannot be re-read: {e}")))?;
-        sync.reconcile(&call.address.queue_id, &assigned_prs(&queue))
-            .await;
+        sync.reconcile(&call.address.queue_id, &queue).await;
         Ok(())
+    }
+
+    /// Start the PR sync of every queue that already has PRs assigned (`#queue-truth` 7/12), so a
+    /// daemon restart does not leave an assigned PR unwatched until its queue is next edited.
+    /// Answers how many queues had any. Runs once, at startup, after the syncs are attached.
+    pub async fn reattach_queue_pr_syncs(&self) -> usize {
+        let Some(syncs) = self.queue_pr_syncs.get() else {
+            return 0;
+        };
+        let mut synced = 0;
+        for (mapping, sessions_base) in self.sessions_bases_of(&self.config.users.snapshot()) {
+            let Some(sync) = syncs.for_user(&mapping.os_user) else {
+                continue;
+            };
+            let store = self.stack_store(&sessions_base);
+            let projects = tddy_projects::project_storage::read_projects_on(
+                self.fs.as_ref(),
+                &store.projects_dir(),
+            )
+            .unwrap_or_default();
+            for project in projects {
+                for record in store.list(&project.project_id).unwrap_or_default() {
+                    if assigned_prs(&record.stack).is_empty() {
+                        continue;
+                    }
+                    sync.reconcile(&record.queue_id, &record.stack).await;
+                    synced += 1;
+                }
+            }
+        }
+        if synced > 0 {
+            log::info!("re-attached the PR sync of {synced} work queue(s)");
+        }
+        synced
     }
 
     pub(super) async fn link_work_item_session_rpc(
